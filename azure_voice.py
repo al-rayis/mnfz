@@ -83,7 +83,7 @@ def _voice_locale(voice: str) -> str:
     return "ar-SA"
 
 
-def synthesize(text: str, voice: str, output_path: str) -> None:
+def synthesize(text: str, voice: str, output_path: str, timeout: float = 120) -> None:
     key = os.getenv("AZURE_SPEECH_KEY", "").strip()
     if not key:
         raise RuntimeError("AZURE_SPEECH_KEY is not set")
@@ -111,7 +111,7 @@ def synthesize(text: str, voice: str, output_path: str) -> None:
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=120) as res:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
             data = res.read()
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "ignore").strip()
