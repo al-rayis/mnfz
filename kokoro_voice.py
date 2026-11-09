@@ -14,6 +14,7 @@ Voice naming convention from the Kokoro project:
 from __future__ import annotations
 
 import threading
+import warnings
 
 SAMPLE_RATE = 24000
 REQUIRED_IMPORTS = ("kokoro", "soundfile", "numpy", "torch")
@@ -30,8 +31,11 @@ VOICES = [
     ("b", "bm_george",    "George · UK male"),
 ]
 
+_REPO_ID = "hexgrad/Kokoro-82M"
+
 _pipelines: dict = {}        # lang_code -> KPipeline (kept warm)
 _load_lock = threading.Lock()
+_inference_lock = threading.Lock()   # pipelines share one model
 
 
 def availability() -> dict:
@@ -79,13 +83,28 @@ def _pipeline(lang_code: str):
         if lang_code in _pipelines:
             return _pipelines[lang_code]
         from kokoro import KPipeline
+        from huggingface_hub.utils import logging as hf_logging
+        hf_logging.set_verbosity_error()
         # CPU is reliable; MPS is faster on Apple Silicon but Kokoro's
         # MPS backend has had stability issues. Stick with CPU for now.
-        _pipelines[lang_code] = KPipeline(lang_code=lang_code, device="cpu")
+        shared = next(iter(_pipelines.values())).model if _pipelines else True
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")   # torch deprecation notices from Kokoro's model
+            _pipelines[lang_code] = KPipeline(lang_code=lang_code, repo_id=_REPO_ID,
+                                              model=shared, device="cpu")
     return _pipelines[lang_code]
 
 
-def synthesize(text: str, voice: str, output_path: str) -> None:
+def warm() -> None:
+    """Load every catalog language and run one short inference."""
+    for lang_code in sorted({lang for lang, _, _ in VOICES}):
+        _pipeline(lang_code)
+    with _inference_lock:
+        for _ in _pipeline(VOICES[0][0])("Ready.", voice=VOICES[0][1]):
+            pass
+
+
+def synthesize(text: str, voice: str, output_path: str, should_cancel=None) -> None:
     """Render `text` to a WAV at `output_path` using the named Kokoro voice."""
     status = availability()
     if not status["available"]:
@@ -101,9 +120,12 @@ def synthesize(text: str, voice: str, output_path: str) -> None:
     pipe = _pipeline(lang_code)
 
     chunks = []
-    for _gs, _ps, audio in pipe(text, voice=voice):
-        # Kokoro yields one chunk per synthesized sentence; concatenate them all.
-        chunks.append(audio.cpu().numpy() if hasattr(audio, "cpu") else audio)
+    with _inference_lock:
+        for _gs, _ps, audio in pipe(text, voice=voice):
+            if should_cancel is not None and should_cancel():
+                raise RuntimeError("Kokoro synthesis cancelled")
+            # Kokoro yields one chunk per synthesized sentence; concatenate them all.
+            chunks.append(audio.cpu().numpy() if hasattr(audio, "cpu") else audio)
 
     if not chunks:
         raise RuntimeError("Kokoro produced no audio for the given text")

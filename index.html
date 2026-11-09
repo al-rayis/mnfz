@@ -1414,7 +1414,6 @@ let pdfPages   = [];        // [{text, words, width, height}]
 let pdfDoc     = null;
 let currentPage   = 1;
 let isPlaying     = false;
-let audioBlobUrl  = null;
 let currentFileName = '';
 let currentFileSize = 0;
 let serverPdfDocId = '';
@@ -1505,8 +1504,25 @@ let speechEnd           = 0;
 let internalGaps        = [];
 let speechOnlyDuration  = 0;
 
-// Pre-fetch
-let prefetchState = null;   // {page, blob, win} | null
+// Lookahead audio pipeline
+const PREFETCH_DEPTH = 3;        // chunks ahead before any timing is known
+const PREFETCH_DEPTH_FAST = 2;   // synthesis outruns playback
+const PREFETCH_DEPTH_SLOW = 5;   // playback outruns synthesis
+const PREFETCH_MAX_IN_FLIGHT = 2;
+const pipeline = {
+    generation: 0,
+    entries: new Map(),   // key → {key, chunk, voice, state, controller, url, win, ready, settle}
+    current: null,
+    previous: null,
+    inFlight: 0,
+    depth: PREFETCH_DEPTH,
+    synthRatio: null,     // smoothed synth seconds per audio second
+    switching: false,
+};
+const synthCharsPerSec = {};   // engine → rolling average for this session
+const pageChunks = new Map();  // page number → chunk plan
+let standbyEntry = null;
+let boundaryTimer = null;
 
 // Audio context (lazy)
 let audioCtx  = null;
@@ -1539,7 +1555,15 @@ let persistDocTimer = null;
 /* ═══════════════════════════════════════════════════════
    DOM refs
 ═══════════════════════════════════════════════════════ */
-const player      = document.getElementById('player');
+let player        = document.getElementById('player');
+let standbyPlayer = new Audio();   // holds the next chunk, already decoded and seeked
+standbyPlayer.preload = 'auto';
+// Listen on both elements, but only the one currently audible counts.
+function onPlayer(type, handler) {
+    for (const el of [player, standbyPlayer]) {
+        el.addEventListener(type, e => { if (e.target === player) handler(e); });
+    }
+}
 const statusEl    = document.getElementById('statusEl');
 const statusTxt   = document.getElementById('statusTxt');
 const appEl       = document.querySelector('.app');
@@ -1598,28 +1622,39 @@ function ringSet(p) {
     pctTxt.textContent = Math.floor(p) + '%';
 }
 
-function progressStart(text, engine) {
-    // Per-engine throughput estimate (chars/sec on this hardware).
-    // Kokoro is slower; Azure is cloud-backed but still has network latency.
-    const cps = engine === 'piper' ? 60 : engine === 'azure' ? 110 : 28;
-    const warm = (engine === 'kokoro' && !window._kokoroWarmed) ? 8 : 0;
-    progressEta = Math.max(1.5, text.length / cps + warm);
+function progressStart(text, engine, pageNum) {
+    // Rolling chars/sec measured this session, else a per-engine starting guess.
+    const cps = synthCharsPerSec[engine] || (engine === 'piper' ? 60 : engine === 'azure' ? 110 : 28);
+    progressEta = Math.max(1, text.length / cps);
     progressT0  = performance.now();
     statusEl.classList.add('gen');
     ringSet(0);
     cancelAnimationFrame(progressRaf);
+    let shownSecond = -1;
     const tick = () => {
         const elapsed = (performance.now() - progressT0) / 1000;
         ringSet(Math.min(95, (elapsed / progressEta) * 100));
+        const second = Math.floor(elapsed) + 1;
+        if (second !== shownSecond) {
+            shownSecond = second;
+            const total = Math.max(second, Math.ceil(progressEta));
+            setStatus(`جارٍ توليد صوت الصفحة ${pageNum} (الثانية ${second}/${total})`, 'busy');
+        }
         progressRaf = requestAnimationFrame(tick);
     };
     progressRaf = requestAnimationFrame(tick);
 }
 
-function progressDone(engine) {
+function recordSynthRate(engine, chars, seconds) {
+    if (seconds <= 0) return;
+    const measured = chars / seconds;
+    const prior = synthCharsPerSec[engine];
+    synthCharsPerSec[engine] = prior ? prior * 0.7 + measured * 0.3 : measured;
+}
+
+function progressDone() {
     cancelAnimationFrame(progressRaf); progressRaf = null;
     ringSet(100);
-    if (engine === 'kokoro') window._kokoroWarmed = true;
     setTimeout(() => statusEl.classList.remove('gen'), 250);
 }
 
@@ -1671,6 +1706,7 @@ function uploadFormData(url, formData, onProgress) {
         const xhr = new XMLHttpRequest();
         xhr.open('POST', url);
         xhr.responseType = 'json';
+        if (_authToken) xhr.setRequestHeader('Authorization', 'Bearer ' + _authToken);
         if (xhr.upload) xhr.upload.onprogress = e => {
             if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
         };
@@ -1827,7 +1863,7 @@ document.getElementById('voiceSelect').addEventListener('change', e => {
         catch (_) { selectedVoice = { name: e.target.value, engine: 'piper' }; }
     }
     if (!selectedVoice.auto && !selectedVoice.name) return;
-    prefetchState = null;
+    cancelPrefetches();
     scheduleCurrentDocPersist({
         voiceName: selectedVoice.name,
         voiceEngine: selectedVoice.engine,
@@ -1846,6 +1882,7 @@ function showLibraryHome() {
     if (player && !player.paused) player.pause();
     stopLoop();
     isPlaying = false;
+    cancelPipeline();
     if (viewer) viewer.classList.add('home-mode');
     if (appEl) appEl.classList.add('library-mode');
     if (libraryHome) libraryHome.classList.add('show');
@@ -2485,9 +2522,9 @@ function updatePlayIcon() {
     if (!playMain) return;
     playMain.textContent = (player.paused || player.ended) ? '▶' : '⏸';
 }
-player.addEventListener('play',  updatePlayIcon);
-player.addEventListener('pause', updatePlayIcon);
-player.addEventListener('ended', updatePlayIcon);
+onPlayer('play',  updatePlayIcon);
+onPlayer('pause', updatePlayIcon);
+onPlayer('ended', updatePlayIcon);
 
 /* ═══════════════════════════════════════════════════════
    Auto-idle: dim the floating sidebar when the reader isn't
@@ -2547,7 +2584,7 @@ function changeRate(delta) {
     rateDisplay.textContent = playbackRate.toFixed(2) + '×';
     player.playbackRate = playbackRate;
 }
-player.addEventListener('play', () => { player.playbackRate = playbackRate; });
+onPlayer('play', () => { player.playbackRate = playbackRate; });
 
 /* ═══════════════════════════════════════════════════════
    Word weighting
@@ -2608,10 +2645,6 @@ function buildParagraphs(words) {
         out.push({ startSpeakIdx: startSI, endSpeakIdx: endSI, text: joinWordTexts(parts) });
     }
     return out;
-}
-
-function paragraphAt(speakIdx) {
-    return paragraphs.findIndex(p => speakIdx >= p.startSpeakIdx && speakIdx <= p.endSpeakIdx);
 }
 
 function bsearch(target) {
@@ -2704,20 +2737,23 @@ function unlockAudioPlayback() {
         const ctx = getAudioCtx();
         if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     } catch (_) {}
-    try {
-        const prevSrc = player.src;
-        player.muted = true;
-        player.src = _SILENT_WAV;
-        const p = player.play();
-        const finish = () => {
-            try { player.pause(); } catch (_) {}
-            player.muted = false;
-            // Don't leave the silent clip loaded if no real audio is queued yet.
-            if (!prevSrc) { try { player.removeAttribute('src'); player.load(); } catch (_) {} }
-        };
-        if (p && p.then) p.then(finish).catch(() => { player.muted = false; });
-        else finish();
-    } catch (_) { player.muted = false; }
+    for (const el of [player, standbyPlayer]) {
+        try {
+            const prevSrc = el.src;
+            el.muted = true;
+            el.src = _SILENT_WAV;
+            const p = el.play();
+            const finish = () => {
+                el.muted = false;
+                if (el.getAttribute('src') !== _SILENT_WAV) return;   // real audio took over
+                try { el.pause(); } catch (_) {}
+                // Don't leave the silent clip loaded if no real audio is queued yet.
+                if (!prevSrc) { try { el.removeAttribute('src'); el.load(); } catch (_) {} }
+            };
+            if (p && p.then) p.then(finish).catch(() => { el.muted = false; });
+            else finish();
+        } catch (_) { el.muted = false; }
+    }
 }
 // First-gesture unlock (capture so it runs before app click handlers).
 document.addEventListener('pointerdown', unlockAudioPlayback, { capture: true });
@@ -2746,52 +2782,6 @@ function safePlay() {
                 setStatus('تعذّر تشغيل الصوت: ' + (err && err.message ? err.message : err), 'err');
             }
         });
-    }
-}
-
-async function detectSpeechWindow(blob) {
-    try {
-        const buf     = await blob.arrayBuffer();
-        const decoded = await getAudioCtx().decodeAudioData(buf.slice(0));
-        const data    = decoded.getChannelData(0);
-        const sr      = decoded.sampleRate;
-        const total   = decoded.duration;
-        const win     = Math.max(1, Math.floor(sr * 0.02));
-        const thresh  = 0.018;
-        const minGap  = 0.08;
-
-        // Build silence mask (20 ms windows)
-        const mask = [];
-        for (let i = 0; i + win <= data.length; i += win) {
-            let peak = 0;
-            for (let j = 0; j < win; j++) { const v = Math.abs(data[i+j]); if (v > peak) peak = v; }
-            mask.push(peak < thresh);
-        }
-
-        // Coalesce into gap list
-        const gaps = [];
-        let inG = false, gs = 0;
-        for (let k = 0; k < mask.length; k++) {
-            if (mask[k] && !inG)        { gs = k; inG = true; }
-            else if (!mask[k] && inG)   {
-                const s = (gs * win) / sr, e = (k * win) / sr;
-                if (e - s >= minGap) gaps.push({start:s, end:e});
-                inG = false;
-            }
-        }
-        if (inG) { const s = (gs * win) / sr; if (total - s >= minGap) gaps.push({start:s, end:total}); }
-
-        let sStart = 0, sEnd = total;
-        if (gaps.length && gaps[0].start <= 0.01)                           { sStart = gaps[0].end;       gaps.shift(); }
-        if (gaps.length && gaps[gaps.length-1].end >= total - 0.01)         { sEnd   = gaps.pop().start; }
-
-        const internal  = gaps.filter(g => g.start >= sStart && g.end <= sEnd);
-        const gapTime   = internal.reduce((a, g) => a + (g.end - g.start), 0);
-        const speechOnly = Math.max(0, (sEnd - sStart) - gapTime);
-
-        return { start: Math.max(0, sStart - 0.02), end: Math.min(total, sEnd + 0.05), internal, speechOnly };
-    } catch(e) {
-        return { start:0, end:0, internal:[], speechOnly:0 };
     }
 }
 
@@ -2838,32 +2828,32 @@ function startLoop() {
 }
 function stopLoop() { cancelAnimationFrame(rafHandle); rafHandle = null; }
 
-player.addEventListener('play',   startLoop);
-player.addEventListener('pause',  stopLoop);
-player.addEventListener('seeked', updateHighlight);
+onPlayer('play',   startLoop);
+onPlayer('pause',  stopLoop);
+onPlayer('seeked', updateHighlight);
+onPlayer('play',       armChunkBoundary);
+onPlayer('seeked',     armChunkBoundary);
+onPlayer('ratechange', armChunkBoundary);
+onPlayer('timeupdate', armChunkBoundary);
+onPlayer('pause', () => clearTimeout(boundaryTimer));
 
 /* ═══════════════════════════════════════════════════════
    Page auto-advance
 ═══════════════════════════════════════════════════════ */
-player.onended = async () => {
-    if (!isPlaying) return;
-    const curIdx = paragraphAt(playStartIdx);
-    if (curIdx >= 0 && curIdx < paragraphs.length - 1) {
-        const next = paragraphs[curIdx + 1];
-        generateAndPlay(currentPage, next.startSpeakIdx);
-    } else if (currentPage < pdfPages.length) {
-        const nextPage = currentPage + 1;
-        await renderPageInto(nextPage);   // ensure rendered before we walk its words
-        setActivePage(nextPage);
-        generateAndPlay(nextPage, 0);
-    } else {
-        isPlaying = false;
-        stopLoop();
-        clearHighlights();
-        currentHLIdx = -1;
-        setStatus('اكتمل التشغيل.', 'ok');
-    }
-};
+onPlayer('ended', () => {
+    if (!isPlaying || pipeline.switching || !pipeline.current) return;
+    const next = nextChunkAfter(pipeline.current.chunk);
+    if (next) playEntry(ensureEntry(next));
+    else finishPlayback();
+});
+
+function finishPlayback() {
+    isPlaying = false;
+    stopLoop();
+    clearHighlights();
+    currentHLIdx = -1;
+    setStatus('اكتمل التشغيل.', 'ok');
+}
 
 /* ═══════════════════════════════════════════════════════
    Pagination
@@ -2890,7 +2880,7 @@ async function jumpToPage() {
 }
 
 async function goToPage(n) {
-    prefetchState = null;
+    cancelPipeline();
     await renderPageInto(n);
     if (isPlaying) {
         player.pause();
@@ -3166,7 +3156,8 @@ async function loadPDF(explicitFile, options = {}) {
     if (!file) return alert('اختر ملف PDF أولًا.');
 
     if (isPlaying) stopAudio();
-    prefetchState = null;
+    cancelPipeline();
+    pageChunks.clear();
 
     playMain.disabled = true;
     setStatus('جارٍ التحميل…', 'busy');
@@ -3307,7 +3298,7 @@ function stopAudio() {
     stopLoop();
     progressHide();
     clearHighlights(); currentHLIdx = -1;
-    prefetchState = null;
+    cancelPipeline();
     scheduleCurrentDocPersist({
         progressPage: currentPage || 1,
         progressWordIdx: playStartIdx || 0,
@@ -3319,7 +3310,8 @@ function stopAudio() {
 
 function togglePlayPause() {
     if (!pdfPages.length) return;
-    if (!player.paused && !player.ended) {
+    // The first tap's silent unlock clip can still be playing here; it isn't audio.
+    if (!player.paused && !player.ended && player.getAttribute('src') !== _SILENT_WAV) {
         player.pause();
         setStatus('متوقف مؤقتًا.', '');
     } else if (isPlaying && !player.ended) {
@@ -3334,143 +3326,398 @@ function togglePlayPause() {
    Core: generate audio + sync state
 ═══════════════════════════════════════════════════════ */
 async function generateAndPlay(pageNum, startIdx) {
-    const pd = pdfPages[pageNum - 1];
-    if (!pd || !speakable.length || !paragraphs.length) {
-        setStatus(`تخطي الصفحة الفارغة ${pageNum}…`, 'busy');
-        player.dispatchEvent(new Event('ended'));
-        return;
+    cancelPipeline();
+    player.pause();
+
+    const chunk = (pdfPages[pageNum - 1] && speakable.length)
+        ? chunkAt(pageNum, Math.max(0, Math.min(startIdx | 0, speakable.length - 1)))
+        : null;
+    const next = chunk || firstChunkFrom(pageNum + 1);
+    if (!next) { finishPlayback(); return; }
+    if (!chunk) setStatus(`تخطي الصفحة الفارغة ${pageNum}…`, 'busy');
+    playEntry(ensureEntry(next));
+}
+
+/* Make `entry` the audible chunk, waiting for its audio if necessary. */
+async function playEntry(entry) {
+    const generation = pipeline.generation;
+    const isStale = () => generation !== pipeline.generation || pipeline.current !== entry;
+    const chunk = entry.chunk;
+
+    pipeline.switching = true;
+    if (pipeline.current !== entry) {
+        pipeline.previous = pipeline.current;
+        pipeline.current = entry;
+    }
+    if (entry.state === 'failed') resetEntry(entry);
+
+    if (chunk.page !== currentPage) {
+        await renderPageInto(chunk.page);
+        if (isStale()) return;
+        setActivePage(chunk.page);
     }
 
-    playStartIdx = Math.max(0, Math.min(startIdx | 0, speakable.length - 1));
-
-    // Snap end-of-range to the paragraph containing playStartIdx so each
-    // synth call covers one paragraph (or the tail of one if user clicked
-    // mid-paragraph). On audio-end, onended advances to the next paragraph.
-    const paraIdx = paragraphAt(playStartIdx);
-    if (paraIdx < 0) { player.dispatchEvent(new Event('ended')); return; }
-    playEndIdx = paragraphs[paraIdx].endSpeakIdx;
-
-    const text = joinWordTexts(
-        speakMap.slice(playStartIdx, playEndIdx + 1).map(fi => pd.words[fi].text)
-    );
-
-    if (!text) {
-        setStatus('تخطي الفقرة الفارغة…', 'busy');
-        player.dispatchEvent(new Event('ended'));
-        return;
-    }
-
+    playStartIdx = chunk.startSpeakIdx;
+    playEndIdx   = chunk.endSpeakIdx;
     buildOffsets(playStartIdx, playEndIdx);
-    speechStart = 0; speechEnd = 0; internalGaps = []; speechOnlyDuration = 0;
+    syncPipeline();
 
-    // In auto mode, pick an Arabic or English voice based on this chunk's text.
-    const voice = voiceForText(text);
-    const isPremium = voice.engine !== 'piper';
-    setStatus(`جارٍ توليد صوت الصفحة ${pageNum}…`, 'busy');
-
-    let blob, win;
-    const usePrefetch = prefetchState
-        && prefetchState.page === pageNum
-        && prefetchState.startSpeakIdx === playStartIdx;
-
-    if (usePrefetch) {
-        blob = prefetchState.blob;
-        win  = prefetchState.win;
-        prefetchState = null;
-    } else {
-        progressStart(text, voice.engine);
-        try {
-            const res = await fetch('/synthesize', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    text,
-                    voice:  voice.name,
-                    engine: voice.engine,
-                })
-            });
-            if (!res.ok) {
-                const err = await res.json().catch(() => ({}));
-                throw new Error(err.error || res.statusText);
-            }
-            blob = await res.blob();
-            progressDone(voice.engine);
-            win  = await detectSpeechWindow(blob);
-        } catch(e) {
+    if (entry.state !== 'ready') {
+        speechStart = 0; speechEnd = 0; internalGaps = []; speechOnlyDuration = 0;
+        setStatus(`جارٍ توليد صوت الصفحة ${chunk.page}…`, 'busy');
+        progressStart(chunk.text, entry.voice.engine, chunk.page);
+        await entry.ready;
+        if (isStale()) return;
+        if (entry.state !== 'ready') {
             progressHide();
-            console.error(e);
-            setStatus('فشل توليد الصوت: ' + e.message, 'err');
+            console.error(entry.error);
+            setStatus('فشل توليد الصوت: ' + (entry.error && entry.error.message), 'err');
             isPlaying = false;
+            pipeline.switching = false;
             return;
         }
+        progressDone();
     }
 
-    speechStart        = win.start;
-    speechEnd          = win.end;
-    internalGaps       = win.internal   || [];
-    speechOnlyDuration = win.speechOnly || 0;
+    speechStart        = entry.win.start;
+    speechEnd          = entry.win.end;
+    internalGaps       = entry.win.internal   || [];
+    speechOnlyDuration = entry.win.speechOnly || 0;
 
-    if (audioBlobUrl) URL.revokeObjectURL(audioBlobUrl);
-    audioBlobUrl = URL.createObjectURL(blob);
-    player.src   = audioBlobUrl;
+    startEntryAudio(entry);
+    pipeline.switching = false;
+    setStatus(`يتم تشغيل الصفحة ${chunk.page}.`, 'busy');
+    saveProgress(chunk.page, playStartIdx);
+    syncPipeline();
+}
 
-    const startPlayback = () => {
-        if (speechStart > 0.05) { try { player.currentTime = speechStart; } catch(_){} }
+function startEntryAudio(entry) {
+    if (standbyEntry === entry && standbyPlayer.readyState >= 2 && !standbyPlayer.seeking) {
+        const outgoing = player;
+        player = standbyPlayer;
+        standbyPlayer = outgoing;
+        standbyEntry = null;
         player.playbackRate = playbackRate;
         safePlay();
-        player.removeEventListener('loadedmetadata', startPlayback);
-    };
-    if (player.readyState >= 1) startPlayback();
-    else player.addEventListener('loadedmetadata', startPlayback);
+        outgoing.pause();
+        return;
+    }
+    clearStandby();
+    player.src = entry.url;
+    player.addEventListener('loadedmetadata', () => {
+        if (pipeline.current !== entry) return;
+        if (speechStart > 0.05) { try { player.currentTime = speechStart; } catch (_) {} }
+        player.playbackRate = playbackRate;
+        safePlay();
+    }, { once: true });
+}
 
-    setStatus(`يتم تشغيل الصفحة ${pageNum}.`, 'busy');
-    saveProgress(pageNum, playStartIdx);
-    prefetchNextPara(pageNum, playStartIdx);   // fire-and-forget
+/* Cut to the next chunk at the end of speech rather than playing out trailing
+   silence. A timer is only a best effort (hidden tabs throttle it), so the
+   'ended' event remains the fallback. */
+function armChunkBoundary() {
+    clearTimeout(boundaryTimer);
+    if (!isPlaying || player.paused || pipeline.switching || !(speechEnd > 0)) return;
+    const remaining = (speechEnd - player.currentTime) / (player.playbackRate || 1);
+    if (remaining > 0.005) {
+        boundaryTimer = setTimeout(armChunkBoundary, remaining * 1000);
+        return;
+    }
+    const nextChunk = pipeline.current && nextChunkAfter(pipeline.current.chunk);
+    if (!nextChunk) return;
+    const next = pipeline.entries.get(entryKey(nextChunk));
+    if (next && next === standbyEntry && next.state === 'ready'
+        && standbyPlayer.readyState >= 2 && !standbyPlayer.seeking) {
+        playEntry(next);
+    }
+}
+
+function clearStandby() {
+    standbyEntry = null;
+    standbyPlayer.pause();
+    standbyPlayer.removeAttribute('src');
+    standbyPlayer.load();
+}
+
+function primeStandby() {
+    const current = pipeline.current;
+    if (!current || current.state !== 'ready') return;
+    const nextChunk = nextChunkAfter(current.chunk);
+    const next = nextChunk && pipeline.entries.get(entryKey(nextChunk));
+    if (!next || next.state !== 'ready' || standbyEntry === next) return;
+    standbyEntry = next;
+    const el = standbyPlayer;
+    el.addEventListener('loadedmetadata', () => {
+        if (standbyEntry === next && next.win.start > 0.05) {
+            try { el.currentTime = next.win.start; } catch (_) {}
+        }
+    }, { once: true });
+    el.src = next.url;
 }
 
 /* ═══════════════════════════════════════════════════════
-   Pre-fetch
+   Sentence-level chunk plan
 ═══════════════════════════════════════════════════════ */
-async function prefetchNextPara(pageNum, curStartIdx) {
-    // Resolve "what plays after the currently-playing paragraph":
-    //   1) next paragraph on this page, if any
-    //   2) first paragraph of the next page, otherwise
-    let nextPage, nextStartIdx, nextText;
+// synth_pipeline.split_paragraph is the Python twin of this: prewarmed audio is
+// only found if both produce identical chunk text.
+const CHUNK_MIN = 80;
+const CHUNK_MAX = 500;
+const NOT_SENTENCE_END = /^(?:[A-Za-z]{1,2}\.|\d+\.|(?:[A-Za-z]\.)+)$/;
+const TRAILING_CLOSERS = /["'”’»)\]}]+$/;
 
-    const curIdx = paragraphAt(curStartIdx);
-    if (curIdx >= 0 && curIdx < paragraphs.length - 1) {
-        const np      = paragraphs[curIdx + 1];
-        nextPage      = pageNum;
-        nextStartIdx  = np.startSpeakIdx;
-        nextText      = np.text;
-    } else if (pageNum < pdfPages.length) {
-        const pd      = pdfPages[pageNum];          // pageNum is 1-indexed; this is the next page
-        if (!pd) return;
-        const npParas = buildParagraphs(pd.words);
-        if (!npParas.length) return;
-        nextPage      = pageNum + 1;
-        nextStartIdx  = npParas[0].startSpeakIdx;   // 0
-        nextText      = npParas[0].text;
-    } else {
-        return; // last paragraph of last page
+function isSentenceEnd(word) {
+    if (NOT_SENTENCE_END.test(word)) return false;
+    return /[.!؟?:؛]$/.test(word.replace(TRAILING_CLOSERS, ''));
+}
+
+function splitParagraphWords(words, firstSpeakIdx) {
+    const sizes = words.map(w => w.length + 1);
+    let remaining = sizes.reduce((a, b) => a + b, 0);
+    const spans = [];
+    let start = 0, size = 0, soft = -1;
+
+    words.forEach((word, i) => {
+        if (size + sizes[i] > CHUNK_MAX && i > start) {
+            const cut = soft >= start ? soft : i - 1;
+            spans.push([start, cut]);
+            start = cut + 1;
+            size = sizes.slice(start, i).reduce((a, b) => a + b, 0);
+            soft = -1;
+        }
+        size += sizes[i];
+        remaining -= sizes[i];
+        const sentenceEnd = isSentenceEnd(word);
+        if (sentenceEnd && size >= CHUNK_MIN && (remaining === 0 || remaining >= CHUNK_MIN)) {
+            spans.push([start, i]);
+            start = i + 1; size = 0; soft = -1;
+            return;
+        }
+        if (sentenceEnd || /[،,]$/.test(word.replace(TRAILING_CLOSERS, ''))) soft = i;
+    });
+    if (start < words.length) spans.push([start, words.length - 1]);
+
+    return spans
+        .map(([a, b]) => ({
+            startSpeakIdx: firstSpeakIdx + a,
+            endSpeakIdx: firstSpeakIdx + b,
+            text: joinWordTexts(words.slice(a, b + 1)),
+        }))
+        .filter(c => /[\p{L}\p{N}]/u.test(c.text));
+}
+
+function chunksForPage(pageNum) {
+    if (pageChunks.has(pageNum)) return pageChunks.get(pageNum);
+    const pd = pdfPages[pageNum - 1];
+    const plan = [];
+    if (pd) {
+        const words = pd.words.filter(w => !w.skip).map(w => w.text);
+        for (const para of buildParagraphs(pd.words)) {
+            const pieces = splitParagraphWords(words.slice(para.startSpeakIdx, para.endSpeakIdx + 1), para.startSpeakIdx);
+            // One voice per paragraph, so auto mode can't flip mid-paragraph.
+            for (const piece of pieces) plan.push({ ...piece, page: pageNum, voiceText: para.text });
+        }
+    }
+    pageChunks.set(pageNum, plan);
+    return plan;
+}
+
+function chunkAt(pageNum, speakIdx) {
+    const plan = chunksForPage(pageNum);
+    const i = plan.findIndex(c => c.endSpeakIdx >= speakIdx);
+    if (i < 0) return null;
+    const chunk = plan[i];
+    if (speakIdx <= chunk.startSpeakIdx) return chunk;
+    // Started mid-chunk: play its tail, then rejoin the regular plan.
+    const words = pdfPages[pageNum - 1].words.filter(w => !w.skip).map(w => w.text);
+    const text = joinWordTexts(words.slice(speakIdx, chunk.endSpeakIdx + 1));
+    return /[\p{L}\p{N}]/u.test(text)
+        ? { ...chunk, startSpeakIdx: speakIdx, text }
+        : (plan[i + 1] || null);
+}
+
+function firstChunkFrom(pageNum) {
+    for (let p = pageNum; p <= pdfPages.length; p++) {
+        const plan = chunksForPage(p);
+        if (plan.length) return plan[0];
+    }
+    return null;
+}
+
+function nextChunkAfter(chunk) {
+    const following = chunksForPage(chunk.page).find(c => c.startSpeakIdx > chunk.endSpeakIdx);
+    return following || firstChunkFrom(chunk.page + 1);
+}
+
+/* ═══════════════════════════════════════════════════════
+   Lookahead pipeline
+═══════════════════════════════════════════════════════ */
+function entryKey(chunk) {
+    const voice = voiceForText(chunk.voiceText);
+    return `${chunk.page}:${chunk.startSpeakIdx}:${chunk.endSpeakIdx}:${voice.engine}:${voice.name}`;
+}
+
+function resetEntry(entry) {
+    entry.state = 'queued';
+    entry.error = null;
+    entry.ready = new Promise(resolve => { entry.settle = resolve; });
+}
+
+function ensureEntry(chunk) {
+    const key = entryKey(chunk);
+    let entry = pipeline.entries.get(key);
+    if (!entry) {
+        const voice = voiceForText(chunk.voiceText);
+        entry = { key, chunk, voice: { name: voice.name, engine: voice.engine }, controller: null, url: null, win: null };
+        resetEntry(entry);
+        pipeline.entries.set(key, entry);
+    }
+    return entry;
+}
+
+function dropEntry(entry) {
+    pipeline.entries.delete(entry.key);
+    if (entry.controller) entry.controller.abort();
+    if (entry.url) URL.revokeObjectURL(entry.url);
+    entry.url = null;
+    entry.state = 'dropped';
+    entry.settle();
+}
+
+function cancelPipeline() {
+    pipeline.generation++;
+    pipeline.switching = false;
+    clearTimeout(boundaryTimer);
+    for (const entry of [...pipeline.entries.values()]) dropEntry(entry);
+    pipeline.current = null;
+    pipeline.previous = null;
+    clearStandby();
+}
+
+function cancelPrefetches() {
+    for (const entry of [...pipeline.entries.values()]) {
+        if (entry !== pipeline.current && entry !== pipeline.previous) dropEntry(entry);
+    }
+    clearStandby();
+}
+
+/* Reconcile what is loaded with what should be: the current chunk first, then
+   the lookahead in playback order. */
+function syncPipeline() {
+    const current = pipeline.current;
+    if (!current) return;
+
+    const ahead = [];
+    let chunk = current.chunk;
+    for (let i = 0; i < PREFETCH_DEPTH_SLOW; i++) {
+        chunk = nextChunkAfter(chunk);
+        if (!chunk) break;
+        ahead.push(chunk);
     }
 
-    if (!nextText) return;
-    const voice = voiceForText(nextText);
-    try {
-        const res = await fetch('/synthesize', {
-            method: 'POST', headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({
-                text:   nextText,
-                voice:  voice.name,
-                engine: voice.engine,
-            })
+    // Keep the largest window loaded so a depth change never discards audio.
+    const keep = new Set([current.key, pipeline.previous && pipeline.previous.key, ...ahead.map(entryKey)]);
+    for (const entry of [...pipeline.entries.values()]) {
+        if (!keep.has(entry.key)) dropEntry(entry);
+    }
+
+    // Nothing competes with the chunk the listener is waiting to hear.
+    const wanted = current.state === 'ready'
+        ? ahead.slice(0, pipeline.depth).map(ensureEntry)
+        : [current];
+    for (const entry of wanted) {
+        if (pipeline.inFlight >= PREFETCH_MAX_IN_FLIGHT) break;
+        if (entry.state === 'queued') loadEntry(entry);
+        if (entry.chunk.page !== current.chunk.page) renderPageInto(entry.chunk.page).catch(() => {});
+    }
+    primeStandby();
+}
+
+function adaptPrefetchDepth(synthSeconds, audioSeconds) {
+    if (!(audioSeconds > 0)) return;
+    const ratio = synthSeconds / audioSeconds;
+    pipeline.synthRatio = pipeline.synthRatio === null ? ratio : pipeline.synthRatio * 0.6 + ratio * 0.4;
+    pipeline.depth = pipeline.synthRatio > 1 ? PREFETCH_DEPTH_SLOW : PREFETCH_DEPTH_FAST;
+}
+
+async function readChunkResult(response, id) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffered = '', result = null;
+    for (;;) {
+        const { value, done } = await reader.read();
+        buffered += decoder.decode(value || new Uint8Array(), { stream: !done });
+        const lines = buffered.split('\n');
+        buffered = lines.pop();
+        for (const line of lines) {
+            if (!line.trim()) continue;
+            const parsed = JSON.parse(line);
+            if (parsed.id === id) result = parsed;
+        }
+        if (done) return result;
+    }
+}
+
+async function fetchEntryAudio(entry, audioUrl, signal) {
+    let res = await fetch(audioUrl, { signal });
+    if (res.status === 404) {   // evicted, or served by a replica without this cache
+        res = await fetch('/synthesize', {
+            method: 'POST',
+            signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: entry.chunk.text, voice: entry.voice.name, engine: entry.voice.engine }),
         });
-        if (!res.ok) return;
-        const blob = await res.blob();
-        const win  = await detectSpeechWindow(blob);
-        prefetchState = { page: nextPage, startSpeakIdx: nextStartIdx, blob, win };
-    } catch(_) { /* silent */ }
+    }
+    if (!res.ok) throw new Error(res.statusText);
+    return res.blob();
+}
+
+async function loadEntry(entry) {
+    entry.state = 'loading';
+    entry.controller = new AbortController();
+    const { signal } = entry.controller;
+    pipeline.inFlight++;
+    try {
+        const started = performance.now();
+        const res = await fetch('/synthesize/chunks', {
+            method: 'POST',
+            signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                foreground: entry === pipeline.current,
+                chunks: [{ id: entry.key, text: entry.chunk.text, voice: entry.voice.name, engine: entry.voice.engine }],
+            }),
+        });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || res.statusText);
+        }
+        const result = await readChunkResult(res, entry.key);
+        if (!result) throw new Error('انقطع الاتصال بالخادم');
+        if (result.status !== 'ok') throw new Error(result.error);
+
+        if (!result.cached) {
+            const seconds = (performance.now() - started) / 1000;
+            recordSynthRate(entry.voice.engine, entry.chunk.text.length, seconds);
+            adaptPrefetchDepth(seconds, result.window.end - result.window.start);
+        }
+
+        const blob = await fetchEntryAudio(entry, result.audio, signal);
+        if (entry.state === 'dropped') return;
+        entry.url = URL.createObjectURL(blob);
+        entry.win = result.window;
+        entry.state = 'ready';
+        entry.settle();
+    } catch (err) {
+        if (entry.state !== 'dropped') {
+            entry.state = 'failed';
+            entry.error = err;
+            entry.settle();
+        }
+    } finally {
+        entry.controller = null;
+        pipeline.inFlight--;
+        syncPipeline();
+    }
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -3826,7 +4073,7 @@ async function openVoiceNote(noteId) {
     stopLoop();
     progressHide();
     isPlaying = false;
-    prefetchState = null;
+    cancelPipeline();
 
     await renderPageInto(pageNum);
     setActivePage(pageNum, /*scroll*/ false);

@@ -1,20 +1,29 @@
 from fastapi import FastAPI, UploadFile, File, BackgroundTasks, HTTPException, Header, Request
-from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 from pydub import AudioSegment, effects
 import fitz
+import asyncio
 import subprocess
 import shutil
 import hashlib
+import json
+import logging
 import os
 import re
 import threading
+import time
 import uuid
 import unicodedata
 import html as _html
 import secrets
 from datetime import datetime, timezone
 from collections import Counter, OrderedDict
+from contextlib import asynccontextmanager
+
+import anyio.to_thread
 
 _env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
 if os.path.isfile(_env_path):
@@ -32,10 +41,31 @@ if os.path.isfile(_env_path):
 import azure_voice
 import kokoro_voice
 import auth
+import synth_pipeline as pipeline
 
 auth.init_db()
 
-app = FastAPI()
+log = logging.getLogger("uvicorn.error")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    threading.Thread(target=_warm_engines, daemon=True, name="tts-warm").start()
+    pipeline.start_cache_sweeper(CACHE_DIR, _env_int("AUDIO_CACHE_MAX_MB", 500),
+                                 _env_int("AUDIO_CACHE_SWEEP_SECONDS", 300))
+    yield
+    for worker in _piper_workers.values():
+        worker.close()
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+app = FastAPI(lifespan=lifespan)
 
 MODEL_PATH = os.path.abspath("models/en_US-lessac-medium.onnx")
 # Resolve piper: explicit PIPER_EXEC env var → `piper` on PATH (pip install
@@ -44,7 +74,7 @@ PIPER_EXEC = (os.environ.get("PIPER_EXEC")
               or shutil.which("piper")
               or os.path.expanduser("~/OpenWebTTS/venv/bin/piper"))
 MODELS_DIR = os.path.abspath("models")
-CACHE_DIR  = os.path.abspath("audio_cache")
+CACHE_DIR  = os.path.abspath(os.environ.get("AUDIO_CACHE_DIR", "audio_cache"))
 os.makedirs(CACHE_DIR, exist_ok=True)
 
 _BIDI_CONTROL_RE = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
@@ -64,10 +94,32 @@ _SID_COOKIE = "mnfz_sid"
 _SID_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
 
 
+ENGINES = ("piper", "kokoro", "azure")
+SYNTH_MAX_CHARS = 10_000
+SYNTH_MAX_CHUNKS = 32
+SYNTH_TIMEOUT_S = _env_int("SYNTH_TIMEOUT_SECONDS", 60)
+PREWARM_PARAGRAPHS = _env_int("PREWARM_PARAGRAPHS", 3)
+_SYNTH_PATHS = ("/synthesize", "/synthesize/chunks")
+_CACHE_KEY_RE = re.compile(r"[0-9a-f]{64}")
+
+_piper_workers: dict[str, pipeline.PiperWorker] = {}
+_piper_workers_lock = threading.Lock()
+_first_synth_logged: set[str] = set()
+
+
 class SynthRequest(BaseModel):
     text:   str
     voice:  str = ""
     engine: str = "piper"
+
+
+class SynthChunk(SynthRequest):
+    id: str
+
+
+class SynthChunksRequest(BaseModel):
+    chunks: list[SynthChunk]
+    foreground: bool = False
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -135,17 +187,97 @@ def join_extracted_tokens(tokens: list[str]) -> str:
             out += " " + token
     return out
 
-def piper_synth(text: str, voice: str, output_path: str) -> None:
+def _piper_worker(model_path: str) -> pipeline.PiperWorker | None:
+    if os.environ.get("PIPER_WARM", "1") == "0":
+        return None
+    with _piper_workers_lock:
+        worker = _piper_workers.get(model_path)
+        if worker is None:
+            worker = _piper_workers[model_path] = pipeline.PiperWorker(PIPER_EXEC, model_path)
+        return worker
+
+def piper_synth(text: str, voice: str, output_path: str,
+                cancel: threading.Event | None = None) -> None:
     model_path = MODEL_PATH
     if voice:
         candidate = os.path.join(MODELS_DIR, voice + ".onnx")
         if os.path.isfile(candidate):
             model_path = candidate
+
+    worker = _piper_worker(model_path)
+    if worker is not None:
+        try:
+            worker.synthesize(text, output_path, SYNTH_TIMEOUT_S, cancel)
+            return
+        except RuntimeError as e:
+            if cancel is not None and cancel.is_set():
+                raise pipeline.SynthCancelled() from e
+            log.warning("Warm piper worker unavailable, running one-shot: %s", e)
+
     proc = subprocess.Popen(
         [PIPER_EXEC, "--model", model_path, "--output_file", output_path],
         stdin=subprocess.PIPE,
     )
-    proc.communicate(input=text.encode("utf-8"))
+    deadline = time.monotonic() + SYNTH_TIMEOUT_S
+    payload = text.encode("utf-8")
+    while True:
+        try:
+            proc.communicate(input=payload, timeout=0.2)
+            break
+        except subprocess.TimeoutExpired:
+            payload = None
+            if (cancel is not None and cancel.is_set()) or time.monotonic() > deadline:
+                proc.kill()
+                proc.wait()
+                raise pipeline.SynthCancelled()
+    if proc.returncode != 0:
+        raise RuntimeError(f"piper exited with status {proc.returncode}")
+
+def _warm_engines() -> None:
+    """Load models once at startup so the first listener doesn't pay for it."""
+    started = time.perf_counter()
+    try:
+        for name in sorted(os.listdir(MODELS_DIR)):
+            if name.endswith(".onnx"):
+                worker = _piper_worker(os.path.join(MODELS_DIR, name))
+                if worker is not None:
+                    worker.start()
+    except Exception as e:
+        log.warning("Piper warm-up skipped: %s", e)
+    try:
+        if kokoro_voice.is_available():
+            kokoro_voice.warm()
+    except Exception as e:
+        log.warning("Kokoro warm-up skipped: %s", e)
+    log.info("TTS engines warmed in %.2fs", time.perf_counter() - started)
+
+def _render_job(job: pipeline.Job) -> None:
+    """Thread-pool body of one synthesis: engine, normalize, window, publish."""
+    text, voice, engine = job.payload
+    dest = cached_path(job.key)
+    tmp = os.path.join(CACHE_DIR, f"tmp_{uuid.uuid4().hex}.wav")
+    started = time.perf_counter()
+    try:
+        if engine == "kokoro":
+            kokoro_voice.synthesize(text, voice, tmp, should_cancel=job.cancel.is_set)
+        elif engine == "azure":
+            azure_voice.synthesize(text, voice, tmp, timeout=SYNTH_TIMEOUT_S)
+        else:
+            piper_synth(text, voice, tmp, job.cancel)
+        if job.cancel.is_set():
+            raise pipeline.SynthCancelled()
+        normalize_wav(tmp)
+        pipeline.store_window(tmp)
+        os.replace(pipeline.window_path(tmp), pipeline.window_path(dest))
+        os.replace(tmp, dest)
+    finally:
+        cleanup_file(tmp)
+        cleanup_file(pipeline.window_path(tmp))
+    if engine not in _first_synth_logged:
+        _first_synth_logged.add(engine)
+        log.info("First %s synth took %.2fs (%d chars)", engine, time.perf_counter() - started, len(text))
+
+_scheduler = pipeline.Scheduler(_render_job, _env_int("SYNTH_CONCURRENCY", 2), SYNTH_TIMEOUT_S)
 
 
 # ── Auth Routes ───────────────────────────────────────────────────────────────
@@ -373,7 +505,8 @@ def list_voices():
     return {"voices": voices, "kokoro": kokoro_status}
 
 @app.post("/extract")
-async def extract_pdf(request: Request, response: Response, file: UploadFile = File(...)):
+async def extract_pdf(request: Request, response: Response, background_tasks: BackgroundTasks,
+                      file: UploadFile = File(...), authorization: str | None = Header(None)):
     pdf_bytes = await file.read()
     doc_id = hashlib.sha256(pdf_bytes).hexdigest()
     # Bind this upload to the caller's private session. Mint a session id on
@@ -452,6 +585,8 @@ async def extract_pdf(request: Request, response: Response, file: UploadFile = F
         pages.append({"text": text, "words": words,
                       "width": pd["width"], "height": pd["height"]})
 
+    if PREWARM_PARAGRAPHS > 0:
+        background_tasks.add_task(_prewarm_document, pages, _saved_voice(authorization))
     return {"doc_id": doc_id, "total_pages": total_pages, "pages": pages}
 
 @app.get("/page-image/{doc_id}/{page_num}")
@@ -486,44 +621,168 @@ def page_image(doc_id: str, page_num: int, request: Request, scale: float = 1.6)
     finally:
         doc.close()
 
-@app.post("/synthesize")
-async def synthesize(req: SynthRequest, bg_tasks: BackgroundTasks):
-    text = req.text.strip()
+class _Rejected(Exception):
+    def __init__(self, status: int, message: str):
+        self.status = status
+        self.message = message
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path in _SYNTH_PATHS:
+        first = exc.errors()[0] if exc.errors() else {}
+        field = ".".join(str(part) for part in first.get("loc", ()) if part != "body")
+        return JSONResponse({"error": f"Invalid request: {field} {first.get('msg', '')}".strip()},
+                            status_code=422)
+    return await request_validation_exception_handler(request, exc)
+
+
+def _voice_is_known(voice: str, engine: str) -> bool:
+    if not voice:
+        return True
+    if engine == "kokoro":
+        return voice in {vid for _, vid, _ in kokoro_voice.VOICES}
+    if engine == "azure":
+        return voice in {name for name, _, _ in azure_voice.ARABIC_VOICES}
+    return voice in _piper_voice_names()
+
+
+def _piper_voice_names() -> list[str]:
+    try:
+        return sorted(f[:-5] for f in os.listdir(MODELS_DIR) if f.endswith(".onnx"))
+    except OSError:
+        return []
+
+
+def _check_request(raw_text: str, voice: str, raw_engine: str) -> tuple[str, str, str, str]:
+    """Validate one synthesis request; returns (text, voice, engine, cache key)."""
+    engine = (raw_engine or "piper").lower()
+    if engine not in ENGINES:
+        raise _Rejected(422, f"Unknown engine: {engine}")
+    text = raw_text.strip()
     if not text:
-        return JSONResponse({"error": "No text"}, status_code=400)
+        raise _Rejected(400, "No text")
+    if len(text) > SYNTH_MAX_CHARS:
+        raise _Rejected(422, f"Text too long (max {SYNTH_MAX_CHARS} characters)")
+    key = cache_key(text, voice, engine)
+    # Azure neural TTS bills per character — refuse unless explicitly
+    # enabled (AZURE_TTS_ENABLED=1), so it can never be hit by accident.
+    if engine == "azure" and not azure_voice.is_available() and not os.path.exists(cached_path(key)):
+        raise _Rejected(403, "Azure TTS is disabled. Set AZURE_TTS_ENABLED=1 to enable paid Azure voices.")
+    if not _voice_is_known(voice, engine):
+        raise _Rejected(422, f"Unknown voice: {voice}")
+    return text, voice, engine, key
 
-    engine = (req.engine or "piper").lower()
 
-    # ── Cache check ──────────────────────────────────────────────────────────
-    key  = cache_key(text, req.voice, engine)
+async def _ensure_cached(text: str, voice: str, engine: str, key: str, priority: int) -> bool:
+    """Make sure `key` is in the cache. Returns True if it was already there."""
     dest = cached_path(key)
     if os.path.exists(dest):
-        return FileResponse(dest, media_type="audio/wav")
+        pipeline.touch(dest)
+        return True
+    await _scheduler.run(key, (text, voice, engine), priority)
+    return False
 
-    # ── Synthesize ───────────────────────────────────────────────────────────
-    tmp = os.path.join(CACHE_DIR, f"tmp_{uuid.uuid4().hex}.wav")
+
+@app.post("/synthesize")
+async def synthesize(req: SynthRequest):
     try:
-        if engine == "kokoro":
-            kokoro_voice.synthesize(text, req.voice, tmp)
-        elif engine == "azure":
-            # Azure neural TTS bills per character — refuse unless explicitly
-            # enabled (AZURE_TTS_ENABLED=1), so it can never be hit by accident.
-            if not azure_voice.is_available():
-                cleanup_file(tmp)
-                return JSONResponse(
-                    {"error": "Azure TTS is disabled. Set AZURE_TTS_ENABLED=1 to enable paid Azure voices."},
-                    status_code=403,
-                )
-            azure_voice.synthesize(text, req.voice, tmp)
-        else:
-            piper_synth(text, req.voice, tmp)
-    except Exception as e:
-        cleanup_file(tmp)
-        return JSONResponse(
-            {"error": f"{engine} synthesis failed: {e}"},
-            status_code=503,
-        )
+        text, voice, engine, key = _check_request(req.text, req.voice, req.engine)
+    except _Rejected as r:
+        return JSONResponse({"error": r.message}, status_code=r.status)
 
-    normalize_wav(tmp)
-    os.replace(tmp, dest)
-    return FileResponse(dest, media_type="audio/wav")
+    try:
+        await _ensure_cached(text, voice, engine, key, pipeline.PRIORITY_PLAYBACK)
+    except pipeline.SynthTimeout:
+        return JSONResponse({"error": f"{engine} synthesis timed out"}, status_code=503)
+    except Exception as e:
+        return JSONResponse({"error": f"{engine} synthesis failed: {e}"}, status_code=503)
+    return FileResponse(cached_path(key), media_type="audio/wav")
+
+
+async def _chunk_result(chunk: SynthChunk, priority: int) -> dict:
+    try:
+        text, voice, engine, key = _check_request(chunk.text, chunk.voice, chunk.engine)
+        cached = await _ensure_cached(text, voice, engine, key, priority)
+    except _Rejected as r:
+        return {"id": chunk.id, "status": "error", "error": r.message, "code": r.status}
+    except pipeline.SynthTimeout:
+        return {"id": chunk.id, "status": "error", "error": "synthesis timed out", "code": 503}
+    except Exception as e:
+        return {"id": chunk.id, "status": "error", "error": f"synthesis failed: {e}", "code": 503}
+
+    dest = cached_path(key)
+    window = pipeline.load_window(dest)
+    if window is None:   # audio cached before windows were stored alongside it
+        window = await anyio.to_thread.run_sync(pipeline.store_window, dest)
+    return {"id": chunk.id, "status": "ok", "audio": f"/audio/{key}",
+            "window": window, "cached": cached}
+
+
+@app.post("/synthesize/chunks")
+async def synthesize_chunks(req: SynthChunksRequest):
+    if not 1 <= len(req.chunks) <= SYNTH_MAX_CHUNKS:
+        return JSONResponse({"error": f"Send between 1 and {SYNTH_MAX_CHUNKS} chunks"}, status_code=422)
+
+    priority = pipeline.PRIORITY_PLAYBACK if req.foreground else pipeline.PRIORITY_PREFETCH
+
+    async def lines():
+        # Cancelling these on disconnect releases their scheduler jobs, which
+        # is what stops work nobody is waiting for any more.
+        tasks = [asyncio.create_task(_chunk_result(c, priority)) for c in req.chunks]
+        try:
+            for finished in asyncio.as_completed(tasks):
+                yield json.dumps(await finished, ensure_ascii=False) + "\n"
+            yield json.dumps({"done": True}) + "\n"
+        finally:
+            for task in tasks:
+                task.cancel()
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
+
+
+@app.get("/audio/{key}")
+def cached_audio(key: str):
+    path = cached_path(key)
+    if not _CACHE_KEY_RE.fullmatch(key) or not os.path.exists(path):
+        return JSONResponse({"error": "Audio not found"}, status_code=404)
+    pipeline.touch(path)
+    return FileResponse(path, media_type="audio/wav")
+
+
+# ── Document prewarm ──────────────────────────────────────────────────────────
+
+def _saved_voice(authorization: str | None) -> tuple[str, str] | None:
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    payload = auth.verify_app_token(authorization[7:])
+    if payload is None:
+        return None
+    prefs = auth.get_preferences(int(payload["sub"]))
+    return (prefs["voice"], prefs["engine"]) if prefs.get("voice") else None
+
+
+def _prewarm_voice(text: str, saved: tuple[str, str] | None) -> tuple[str, str] | None:
+    """Saved preference if any, else what the client's auto mode would choose."""
+    if saved:
+        # Prewarmed audio may never be played, so never spend money on it.
+        return None if saved[1] == "azure" else saved
+    voices = _piper_voice_names()
+    if not voices:
+        return None
+    lang = pipeline.detect_text_lang(text)
+    matching = [v for v in voices if v.lower().startswith((lang + "_", lang + "-"))]
+    return (matching or voices)[0], "piper"
+
+
+async def _prewarm_document(pages: list[dict], saved: tuple[str, str] | None) -> None:
+    for words in pipeline.first_paragraphs(pages, PREWARM_PARAGRAPHS):
+        choice = _prewarm_voice(pipeline._join_words(words), saved)
+        if choice is None:
+            return
+        for chunk_text in pipeline.split_paragraph(words):
+            try:
+                text, voice, engine, key = _check_request(chunk_text, *choice)
+                await _ensure_cached(text, voice, engine, key, pipeline.PRIORITY_PREWARM)
+            except Exception as e:
+                log.warning("Prewarm skipped a chunk: %s", getattr(e, "message", e) or type(e).__name__)
