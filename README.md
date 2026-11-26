@@ -92,7 +92,7 @@ docker run -p 8001:8001 mnfz
 | Piper | 2 (إنجليزية) | بدون إنترنت |
 | Kokoro | 8 (متعدد اللغات) | بدون إنترنت |
 | Azure | 10 (تشمل العربية) | سحابي (اختياري) |
-| tiny-voca | 1 (عربية فصحى، يضيف التشكيل تلقائياً) | بدون إنترنت (اختياري، النص غير العربي يُقرأ بصوت Piper) |
+| tiny-voca | 8 (عربية فصحى بأربعة أساليب، يضيف التشكيل تلقائياً) | بدون إنترنت (اختياري، النص غير العربي يُقرأ بصوت Piper) |
 
 ---
 
@@ -122,7 +122,7 @@ SimpleTTS/
 
 مستوحى أصلاً من [Gyyyn/OpenWebTTS](https://github.com/Gyyyn/OpenWebTTS). أُعيد بناؤه وتوسيعه بشكل كبير مع واجهة عربية أولاً، ومحركات نطق متعددة، وملاحظات صوتية، ونظام مكتبة، وطلب جائزة مدى للابتكار.
 
-صوت tiny-voca العربي من [oddadmix/tiny-voca-arabic](https://huggingface.co/oddadmix/tiny-voca-arabic) المبني على [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) لمحمد نظيم، مع مُشكِّل [CATT](https://github.com/abjadai/catt). التفاصيل في `third_party/README.md`.
+صوت tiny-voca العربي من [oddadmix/tiny-voca-arabic-v2.1](https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1) المبني على [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) لمحمد نظيم، مع مُشكِّل [CATT](https://github.com/abjadai/catt). التفاصيل في `third_party/README.md`.
 
 ---
 
@@ -198,7 +198,7 @@ docker run -p 8001:8001 mnfz
 | Piper | 2 (English) | Offline |
 | Kokoro | 8 (multi-language) | Offline |
 | Azure | 10 (incl. Arabic) | Cloud (optional) |
-| tiny-voca | 1 (Modern Standard Arabic, auto-diacritized) | Offline (optional; non-Arabic text is read by Piper) |
+| tiny-voca | 8 (Modern Standard Arabic, four styles, auto-diacritized) | Offline (optional; non-Arabic text is read by Piper) |
 
 ## Project Structure
 
@@ -224,4 +224,4 @@ SimpleTTS/
 
 Originally inspired by [Gyyyn/OpenWebTTS](https://github.com/Gyyyn/OpenWebTTS). Rebuilt and significantly extended with Arabic-first UX, multi-engine TTS, voice notes, library system, and Mada Innovation Award application.
 
-The tiny-voca Arabic voice is [oddadmix/tiny-voca-arabic](https://huggingface.co/oddadmix/tiny-voca-arabic), based on [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) by Muhammed Nazeem, with the [CATT](https://github.com/abjadai/catt) diacritizer. Details in `third_party/README.md`.
+The tiny-voca Arabic voice is [oddadmix/tiny-voca-arabic-v2.1](https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1), based on [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) by Muhammed Nazeem, with the [CATT](https://github.com/abjadai/catt) diacritizer. Details in `third_party/README.md`.

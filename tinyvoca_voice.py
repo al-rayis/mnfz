@@ -1,5 +1,7 @@
 """
-tiny-voca-arabic: a small Modern Standard Arabic voice that runs on the CPU.
+tiny-voca-arabic v2.1: small Modern Standard Arabic voices that run on the CPU.
+
+Eight voices in four styles (assistant, news, story, promo; female and male each).
 
 Text goes through numbers-to-words, the CATT diacritizer and MSA phoneme rules
 (third_party/), then one ONNX model makes 24 kHz audio. Available when its model
@@ -16,13 +18,25 @@ import threading
 import wave
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-MODEL_DIR = os.path.join(_HERE, "models", "tiny-voca-arabic")
+MODEL_DIR = os.path.join(_HERE, "models", "tiny-voca-arabic-v2.1")
 CATT_DIR = os.path.join(_HERE, "models", "catt-ed")
 _FILES = (os.path.join(MODEL_DIR, "model.onnx"), os.path.join(MODEL_DIR, "model.json"),
           os.path.join(CATT_DIR, "encoder.onnx"), os.path.join(CATT_DIR, "decoder.onnx"))
 
-VOICE = "tiny-voca-arabic"
-LABEL = "tiny-voca · عربي فصيح"
+# Voice id in model.json -> menu label. The model picks a voice by its position in
+# model.json's "voices" list, which _voice_index reads, so this order doesn't matter.
+_LABELS = {
+    "a000": "مساعِدة · صوت أنثى",
+    "am6": "مساعد · صوت ذكر",
+    "nf2": "أخبار · صوت أنثى",
+    "nm2": "أخبار · صوت ذكر",
+    "sf1": "قصص · صوت أنثى",
+    "sm3": "قصص · صوت ذكر",
+    "pf4": "إعلانات · صوت أنثى",
+    "pm2": "إعلانات · صوت ذكر",
+}
+_PREFIX = "tiny-voca-"
+DEFAULT_VOICE = _PREFIX + "a000"
 _THREADS = 2
 _PHRASE_CACHE_LIMIT = 5000
 
@@ -49,8 +63,28 @@ def is_available() -> bool:
     return True
 
 
+def _model_voices() -> list[str]:
+    try:
+        with open(os.path.join(MODEL_DIR, "model.json"), encoding="utf-8") as f:
+            return list(json.load(f)["voices"])
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def voice_names() -> list[str]:
+    return [_PREFIX + v for v in _model_voices()]
+
+
+def _voice_index(name: str) -> int:
+    voices = _model_voices()
+    return voices.index((name or DEFAULT_VOICE).removeprefix(_PREFIX))
+
+
 def list_voices() -> list[dict]:
-    return [{"name": VOICE, "engine": "tinyvoca", "label": LABEL}] if is_available() else []
+    if not is_available():
+        return []
+    return [{"name": _PREFIX + v, "engine": "tinyvoca", "label": _LABELS.get(v, v)}
+            for v in _model_voices()]
 
 
 class _Model:
@@ -79,17 +113,17 @@ class _Model:
         self.text = text
         self.expand_numbers = expand_numbers
 
-    def _run(self, phones):
+    def _run(self, phones, voice: int):
         np = self.np
         one = lambda v: np.array([v], dtype=np.float32)
         audio, _ = self.session.run(None, {
             "tokens": np.array([phones.ids], dtype=np.int64),
             "stress": np.array([phones.stress], dtype=np.int64),
-            "voice": np.array([0], dtype=np.int64),
+            "voice": np.array([voice], dtype=np.int64),
             "speed": one(1.0), "pitch_shift": one(0.0), "pitch_range": one(1.0)})
         return audio[0]
 
-    def speak(self, text: str, should_cancel=None):
+    def speak(self, text: str, voice: int = 0, should_cancel=None):
         text = text.strip()
         if text and text[-1] not in ".!?؟…":
             text += "."
@@ -104,7 +138,7 @@ class _Model:
             except self.text.NothingToPronounce:
                 return
             if len(phones) <= self.max_tokens:
-                waves.extend([self._run(phones), gap])
+                waves.extend([self._run(phones, voice), gap])
                 return
             for part in _pieces(piece):
                 read(part)
@@ -144,14 +178,16 @@ def _get_model() -> _Model:
 
 def warm() -> None:
     with _lock:
-        _get_model().speak("مرحبا.")
+        _get_model().speak("مرحبا.", 0)
 
 
-def synthesize(text: str, output_path: str, should_cancel=None) -> None:
-    """Render `text` to a 24 kHz 16-bit mono WAV. Raises NothingToSay if it has no Arabic."""
+def synthesize(text: str, voice: str, output_path: str, should_cancel=None) -> None:
+    """Render `text` with `voice` (a name from voice_names(); empty means the default)
+    to a 24 kHz 16-bit mono WAV. Raises NothingToSay if it has no Arabic."""
+    index = _voice_index(voice)
     with _lock:
         model = _get_model()
-        audio = model.speak(text, should_cancel)
+        audio = model.speak(text, index, should_cancel)
         rate = model.rate
         samples = (audio * 32767).astype("<i2").tobytes()
     with wave.open(output_path, "wb") as out:

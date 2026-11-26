@@ -11,9 +11,10 @@ extra packages. Model weights are not here: the Dockerfile downloads them into
 
 Models used with them:
 
-- [oddadmix/tiny-voca-arabic](https://huggingface.co/oddadmix/tiny-voca-arabic) at
-  `30da3c16a88655862a5eb815e9995e71d7eb227c`: `onnx/model.onnx`, `onnx/model.json`
-  (Apache-2.0). Based on [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) by
+- [oddadmix/tiny-voca-arabic-v2.1](https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1) at
+  `76286d814a7384ecd7fc0dc527034d8e6a2e2494`: `onnx/model.onnx`, `onnx/model.json`
+  (Apache-2.0), eight voices. Its `code/` front end is byte-identical to `tiny_voca_ar/` here
+  and its `frontend_fingerprint` matches. Based on [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) by
   Muhammed Nazeem, trained from scratch on Arabic.
 - CATT encoder-decoder diacritizer `ed_model_onnx.zip` from the
   [abjadai/catt v2 release](https://github.com/abjadai/catt/releases/tag/v2) (Apache-2.0).

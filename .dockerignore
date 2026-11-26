@@ -22,3 +22,13 @@ QA_REPORT_*.md
 README.md
 Dockerfile
 .dockerignore
+
+# Cloudflare Worker files (not part of the image)
+node_modules
+.wrangler
+worker
+wrangler.jsonc
+package.json
+package-lock.json
+tsconfig.json
+worker-configuration.d.ts

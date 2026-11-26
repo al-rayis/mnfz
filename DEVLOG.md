@@ -1019,3 +1019,78 @@ text, and is 2 to 3× slower on garbled extraction text.
 `third_party/` (code + LICENSE + README). Local only (gitignored):
 `models/tiny-voca-arabic/`, `models/catt-ed/`; `onnxruntime` installed into
 `.venv311`.
+
+---
+
+## Session 23: Cloudflare Containers setup + tiny-voca v2.1 (2026-11-26)
+
+**Context:** after Session 22 was pushed, the Azure deploy failed twice at
+"Azure Login: No subscriptions found" (build and container update skipped),
+mnfz.tech stopped answering (TCP connects, then 408 after 75 s), and the Azure
+CLI login on this Mac had expired. Rayis can't recover the Azure account, so
+the request became: move Mnfz to Cloudflare. Then: upgrade to
+[oddadmix/tiny-voca-arabic-v2.1](https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1).
+
+33. **Cloudflare Containers (local only so far).**
+   - `wrangler.jsonc` + `worker/index.ts`: a Worker with one Durable Object
+     (`Mnfz`, `scheduling_policy: durable_object`) that starts the repo's
+     Dockerfile as a container (`standard-2`: 1 vCPU, 6 GiB; internet on for
+     Google token checks; 15 min inactivity timeout), waits for `GET /voices`,
+     and forwards requests to port 8001. Uses the Durable Object Container API
+     (`ctx.container.start`, `getTcpPort().fetch`, `setInactivityTimeout`); the
+     `@cloudflare/containers` package is deprecated.
+   - Container disk is wiped on every sleep, so the waitlist moved to the
+     Worker: `POST /waitlist` and `GET /admin/waitlist?key=` are served there
+     from D1 (`worker/migrations/0001_waitlist.sql`) with the same validation,
+     Arabic messages, added/exists result and admin page as `app.py`. Users DB
+     and audio cache stay ephemeral (as they already were on Azure).
+   - The Worker sets `X-Forwarded-For` to `CF-Connecting-IP` (rate limiting uses
+     its last entry) and `X-Forwarded-Proto`; the Dockerfile CMD now runs
+     uvicorn with `--proxy-headers --forwarded-allow-ips "*"` so the session
+     cookie stays `Secure` on https (checked: `http` → no Secure, `https` →
+     Secure).
+   - Secrets (`JWT_SECRET`, `ADMIN_KEY`, Azure keys) go through
+     `wrangler secret put`, never the config; `GOOGLE_CLIENT_ID` is a public var.
+     `package.json` (wrangler, typescript), `tsconfig.json`; `node_modules/`,
+     `.wrangler/`, `.dev.vars`, `worker-configuration.d.ts` gitignored; Worker
+     files excluded from the image via `.dockerignore`.
+   - Verified with `wrangler dev` (local Docker, amd64 emulation): cold start
+     3.8 s, every endpoint as on the plain server, waitlist validate / add /
+     dedupe / admin 403 and listing from D1, `tsc --noEmit` clean.
+   - **Not deployed.** `wrangler login` timed out twice (the browser approval
+     never reached `localhost:8976` on this Mac; no callback in wrangler's log).
+     `cf deploy` can't deploy this project (its dry run wanted to turn the repo
+     into a static-assets Worker). Next: an API token Rayis creates and saves to
+     `~/.config/mnfz/cloudflare.env`, then `d1 create`, secrets, deploy to
+     `workers.dev`, then move mnfz.tech's DNS (at Namify) to Cloudflare.
+     Containers need the Workers Paid plan; not confirmed on the account.
+   - The old waitlist entries are on Azure Files and can't be copied without
+     the Azure login.
+
+34. **tiny-voca v2.1: eight voices.**
+   - Drop-in: v2.1's `code/` front end is byte-identical to
+     `third_party/tiny_voca_ar/`, same symbols, inputs, `max_tokens` and
+     `frontend_fingerprint`; only `model.onnx` changes, and `voice` picks one of
+     8 voices by its position in `model.json`'s `voices`.
+   - `tinyvoca_voice.py`: model from `models/tiny-voca-arabic-v2.1/`; voices
+     `tiny-voca-<id>` for a000, am6, nf2, nm2, sf1, sm3, pf4, pm2 with Arabic
+     labels (assistant / news / story / promo, female and male); index read
+     from `model.json`; `synthesize(text, voice, path)`. The v1 name
+     `tiny-voca-arabic` is no longer accepted (it was never deployed).
+     `app.py` passes the voice through.
+   - Dockerfile pins revision `76286d8…` with new checksums (build: all OK);
+     README and `third_party/README.md` updated.
+   - Verified: 36 tests OK (new: 8 voices listed in order, two voices give
+     different audio, old/unknown names rejected). Each voice synthesizes via
+     `/synthesize` (first 0.68 s incl. diacritization, then about 0.2 s);
+     peaks after Mnfz's normalization within about 2.4 dB of each other.
+     Browser: news male voice selected, Arabic PDF played with highlight, stop
+     clean, no errors. Image: 8 voices listed, `sf1` synthesizes, engines warmed
+     in 1.33 s. Listening page with all 8 voices plus v1:
+     `~/mnfz-tts-compare/v21/index.html`.
+
+**Files changed:** `tinyvoca_voice.py`, `app.py`, `Dockerfile`, `.gitignore`,
+`.dockerignore`, `README.md`, `third_party/README.md`, `tests/test_api.py`,
+`DEVLOG.md`; added `wrangler.jsonc`, `worker/index.ts`,
+`worker/migrations/0001_waitlist.sql`, `package.json`, `package-lock.json`,
+`tsconfig.json`. Not committed.

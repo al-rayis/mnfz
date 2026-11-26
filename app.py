@@ -261,11 +261,11 @@ def _warm_engines() -> None:
         log.warning("tiny-voca warm-up skipped: %s", e)
     log.info("TTS engines warmed in %.2fs", time.perf_counter() - started)
 
-def _tinyvoca_synth(text: str, output_path: str, cancel: threading.Event) -> None:
+def _tinyvoca_synth(text: str, voice: str, output_path: str, cancel: threading.Event) -> None:
     # tiny-voca only reads Arabic, so other text goes to the Piper voice for its language.
     if pipeline.detect_text_lang(text) == "ar":
         try:
-            tinyvoca_voice.synthesize(text, output_path, should_cancel=cancel.is_set)
+            tinyvoca_voice.synthesize(text, voice, output_path, should_cancel=cancel.is_set)
             return
         except tinyvoca_voice.NothingToSay:
             pass
@@ -286,7 +286,7 @@ def _render_job(job: pipeline.Job) -> None:
         elif engine == "azure":
             azure_voice.synthesize(text, voice, tmp, timeout=SYNTH_TIMEOUT_S)
         elif engine == "tinyvoca":
-            _tinyvoca_synth(text, tmp, job.cancel)
+            _tinyvoca_synth(text, voice, tmp, job.cancel)
         else:
             piper_synth(text, voice, tmp, job.cancel)
         if job.cancel.is_set():
@@ -753,7 +753,7 @@ def _voice_is_known(voice: str, engine: str) -> bool:
     if engine == "azure":
         return voice in {name for name, _, _ in azure_voice.ARABIC_VOICES}
     if engine == "tinyvoca":
-        return voice == tinyvoca_voice.VOICE
+        return voice in tinyvoca_voice.voice_names()
     return voice in _piper_voice_names()
 
 

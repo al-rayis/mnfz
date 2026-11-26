@@ -1,0 +1,40 @@
+// Mnfz on Cloudflare: a Worker in front of one container running the existing Dockerfile.
+// The Worker answers /waitlist and /admin/waitlist itself (stored in D1, so sign-ups survive
+// the container sleeping) and forwards everything else to the container.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "mnfz",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-11-26",
+	"observability": { "enabled": true },
+
+	"containers": [
+		{
+			"class_name": "Mnfz",
+			"scheduling_policy": "durable_object",
+			"images": { "base": { "dockerfile": "./Dockerfile" } },
+		},
+	],
+	"durable_objects": {
+		"bindings": [{ "name": "MNFZ", "class_name": "Mnfz" }],
+	},
+	"exports": {
+		"Mnfz": { "type": "durable-object", "storage": "sqlite" },
+	},
+
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "mnfz",
+			// Filled in after `wrangler d1 create mnfz`.
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "worker/migrations",
+		},
+	],
+
+	// Public, non-secret settings. Secrets (JWT_SECRET, ADMIN_KEY, Azure keys) are set with
+	// `wrangler secret put`, never written here.
+	"vars": {
+		"GOOGLE_CLIENT_ID": "",
+	},
+}
