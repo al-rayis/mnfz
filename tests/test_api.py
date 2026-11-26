@@ -117,5 +117,104 @@ class ExtractApi(unittest.TestCase):
         self.assertEqual(TestClient(server.app).get(f"/page-image/{doc_id}/1").status_code, 404)
 
 
+def _char(c, x0, x1, y0=105.7, y1=131.56):
+    return {"c": c, "bbox": (x0, y0, x1, y1)}
+
+
+class _FakePage:
+    def __init__(self, chars):
+        self._chars = chars
+
+    def get_text(self, kind, textpage=None):
+        assert kind == "rawdict"
+        return {"blocks": [{"number": 0, "lines": [{"spans": [{"chars": self._chars}]}]}]}
+
+
+class ReversedLamAlef(unittest.TestCase):
+    # Character boxes as PyMuPDF reports them for "األساس" in a real journal PDF.
+    GARBLED = [_char("ا", 397.39, 400.76), _char("أ", 397.39, 397.39), _char("ل", 390.81, 397.39),
+               _char("س", 380.71, 390.81), _char("ا", 378.09, 380.71), _char("س", 370.0, 378.09)]
+
+    def word(self, chars):
+        text = "".join(c["c"] for c in chars)
+        return (min(c["bbox"][0] for c in chars), 105.7, max(c["bbox"][2] for c in chars), 131.56, text, 0, 0, 0)
+
+    def fix(self, chars):
+        return server._fix_reversed_lam_alef(_FakePage(chars), None, [self.word(chars)])[0][4]
+
+    def test_swaps_the_zero_width_alef_back_behind_the_lam(self):
+        self.assertEqual(self.fix(self.GARBLED), "الأساس")
+
+    def test_plain_alef_lam_is_left_alone(self):
+        # A real definite article: the alef has its own width.
+        chars = [_char("ا", 397.39, 400.76), _char("ل", 390.81, 397.39), _char("ك", 380.0, 390.81)]
+        self.assertEqual(self.fix(chars), "الك")
+
+    def test_word_whose_characters_dont_line_up_is_left_alone(self):
+        word = (*self.word(self.GARBLED)[:4], "األساسي", 0, 0, 0)
+        result = server._fix_reversed_lam_alef(_FakePage(self.GARBLED), None, [word])
+        self.assertEqual(result[0][4], "األساسي")
+
+    def test_page_words_uses_the_fix(self):
+        with mock.patch.object(server, "_fix_reversed_lam_alef", side_effect=lambda p, t, w: w) as fix:
+            document = fitz.open()
+            document.new_page().insert_text((40, 40), "x")
+            server._page_words(document, 0)
+        fix.assert_called_once()
+
+    def test_extract_keeps_correct_pdfs_unchanged(self):
+        document = fitz.open()
+        document.new_page().insert_text((40, 40), "alpha beta")
+        words, _, _ = server._page_words(document, 0)
+        self.assertEqual([w[4] for w in words], ["alpha", "beta"])
+
+
+class TinyVocaEngine(unittest.TestCase):
+    def test_unknown_voice_is_rejected(self):
+        with self.assertRaises(server._Rejected) as caught:
+            server._check_request("مرحبا", "someone-else", "tinyvoca")
+        self.assertEqual(caught.exception.status, 422)
+
+    def test_missing_model_gives_503(self):
+        with mock.patch.object(server.tinyvoca_voice, "is_available", return_value=False):
+            with self.assertRaises(server._Rejected) as caught:
+                server._check_request("مرحبا بكم", server.tinyvoca_voice.VOICE, "tinyvoca")
+        self.assertEqual(caught.exception.status, 503)
+
+    def test_arabic_goes_to_tinyvoca(self):
+        with mock.patch.object(server.tinyvoca_voice, "synthesize") as tiny, \
+             mock.patch.object(server, "piper_synth") as piper:
+            server._tinyvoca_synth("مرحبا بكم في منفذ", "out.wav", server.threading.Event())
+        tiny.assert_called_once()
+        piper.assert_not_called()
+
+    def test_english_falls_back_to_the_english_piper_voice(self):
+        with mock.patch.object(server.tinyvoca_voice, "synthesize") as tiny, \
+             mock.patch.object(server, "piper_synth") as piper, \
+             mock.patch.object(server, "_piper_voice_names", return_value=["ar_JO-kareem-medium", "en_US-lessac-medium"]):
+            server._tinyvoca_synth("Hello and welcome to Mnfz", "out.wav", server.threading.Event())
+        tiny.assert_not_called()
+        self.assertEqual(piper.call_args.args[1], "en_US-lessac-medium")
+
+    def test_nothing_to_say_falls_back_to_piper(self):
+        with mock.patch.object(server.tinyvoca_voice, "synthesize", side_effect=server.tinyvoca_voice.NothingToSay()), \
+             mock.patch.object(server, "piper_synth") as piper, \
+             mock.patch.object(server, "_piper_voice_names", return_value=["ar_JO-kareem-medium"]):
+            server._tinyvoca_synth("ـــ مرحبا", "out.wav", server.threading.Event())
+        self.assertEqual(piper.call_args.args[1], "ar_JO-kareem-medium")
+
+    @unittest.skipUnless(server.tinyvoca_voice.is_available(), "tiny-voca model files not in models/")
+    def test_listed_and_really_speaks(self):
+        voices = TestClient(server.app).get("/voices").json()["voices"]
+        self.assertIn({"name": "tiny-voca-arabic", "engine": "tinyvoca", "label": server.tinyvoca_voice.LABEL}, voices)
+        import wave
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "a.wav")
+            server.tinyvoca_voice.synthesize("مرحبا بكم في منفذ.", path)
+            with wave.open(path) as w:
+                self.assertEqual(w.getframerate(), 24000)
+                self.assertGreater(w.getnframes() / 24000, 0.5)
+
+
 if __name__ == "__main__":
     unittest.main()

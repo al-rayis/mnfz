@@ -1624,7 +1624,7 @@ function ringSet(p) {
 
 function progressStart(text, engine, pageNum) {
     // Rolling chars/sec measured this session, else a per-engine starting guess.
-    const cps = synthCharsPerSec[engine] || (engine === 'piper' ? 60 : engine === 'azure' ? 110 : 28);
+    const cps = synthCharsPerSec[engine] || (engine === 'piper' ? 60 : engine === 'azure' ? 110 : engine === 'tinyvoca' ? 90 : 28);
     progressEta = Math.max(1, text.length / cps);
     progressT0  = performance.now();
     statusEl.classList.add('gen');
@@ -1769,6 +1769,7 @@ async function loadVoices() {
         piper:'بايبر (سريع)',
         azure:'أزور سبيتش (عربي عصبي)',
         kokoro:'كوكورو (مميز)',
+        tinyvoca:'تايني فوكا (فصحى)',
     }[eng] || eng);
 
     Object.keys(groups).forEach(eng => {
@@ -1812,6 +1813,7 @@ function voiceLangOf(v) {
     if (!v) return 'other';
     if (v.locale) return String(v.locale).split('-')[0].toLowerCase();   // azure: ar-EG → ar
     const n = String(v.name || '');
+    if (v.engine === 'tinyvoca') return 'ar';   // Arabic only; the server hands other text to Piper
     if ((v.engine || 'piper') === 'kokoro') {
         // Kokoro ids: <lang><gender>_name — a=US, b=UK English; e=es, f=fr, …
         const c = n[0];
@@ -1984,6 +1986,7 @@ function voiceEngineLabel(engine) {
         piper: 'بايبر',
         kokoro: 'كوكورو',
         azure: 'أزور',
+        tinyvoca: 'تايني فوكا',
     }[engine] || 'صوت');
 }
 

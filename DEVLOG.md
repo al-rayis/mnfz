@@ -935,3 +935,87 @@ commit, push or merge (main auto-deploys to production).
 
 **Files changed:** `app.py`, `synth_pipeline.py`, `index.html`,
 `requirements.txt`, `DEVLOG.md`; `tests/` added (untracked).
+
+---
+
+## Session 22: tiny-voca Arabic voice + lam-alef extraction fix (2026-11-26)
+
+**Request:** after a listening comparison of Piper `ar_JO-kareem-medium`
+against [oddadmix/tiny-voca-arabic](https://huggingface.co/oddadmix/tiny-voca-arabic)
+(files in `~/mnfz-tts-compare/`, outside the repo), add tiny-voca to Mnfz and
+fix the lam-alef extraction bug the comparison exposed.
+
+**Comparison numbers (this Mac, same 7 texts, one engine at a time):** Piper
+4.6 s total (0.3 to 0.9 s per chunk, about 31 to 35× real time); tiny-voca
+16.2 s total (0.4 to 5.4 s per chunk, about 4 to 16× real time). tiny-voca
+speaks faster (20.7 s of audio vs 28.5 s for the same chunk), drops Latin
+text, and is 2 to 3× slower on garbled extraction text.
+
+31. **Lam-alef extraction fix (`app.py`).**
+   - Cause: some PDF fonts map the لا / لأ ligature glyph to its letters in
+     reverse, so PyMuPDF returns `األزمة` for `الأزمة`. The tell is a zero-width
+     alef sitting on the lam's left edge in the character boxes.
+   - `_page_words` still uses PyMuPDF's own word list (same boxes, same
+     block/line/word numbers, so highlighting is unchanged) and passes it
+     through `_fix_reversed_lam_alef`, which looks up each candidate word's
+     characters in `rawdict` and swaps only that glyph's two letters. If the
+     characters don't spell the word exactly, the word is left alone.
+   - Checked on 7 local PDFs: identical word counts and boxes; 276, 30, 31,
+     29 and 847 words fixed in the five affected PDFs, every change a pure
+     letter swap; 0 changes in the two PDFs without the problem. Some header
+     words in a font whose glyph boxes overlap (no zero-width alef) are not
+     fixed; Mnfz already skips repeated page headers when reading.
+
+32. **tiny-voca engine (`tinyvoca_voice.py`, engine name `tinyvoca`).**
+   - One voice, `tiny-voca-arabic`, listed in `/voices` only when the model
+     files are present in `models/tiny-voca-arabic/` (`model.onnx`,
+     `model.json`) and `models/catt-ed/` (`encoder.onnx`, `decoder.onnx`).
+     Subfolders, so Mnfz doesn't take `model.onnx` for a Piper voice.
+   - Front end copied unchanged into `third_party/` (`tiny_voca_ar`,
+     `catt_tashkeel`, Apache-2.0, sources and revisions in
+     `third_party/README.md`). Its fingerprint matches the model's
+     `frontend_fingerprint`. CATT gets local model paths, so it never downloads
+     at runtime. Synthesis follows the model demo's splitting (sentences, then
+     clauses or halves past 500 tokens, 0.12 s gaps), 2 threads, one synthesis
+     at a time (the front end has module state); its phrase cache is cleared
+     past 5000 entries.
+   - `app.py`: `ENGINES` gains `tinyvoca`; warmed at startup; `_tinyvoca_synth`
+     sends text that isn't mainly Arabic (or has nothing tiny-voca can say) to
+     the Piper voice for its language via the new `_piper_voice_for`, which
+     `_prewarm_voice` now also uses. Unknown voice name: 422; model missing:
+     503. Cache key, rate limit and prewarm work as for Piper.
+   - `index.html`: optgroup `تايني فوكا (فصحى)`, engine label, `voiceLangOf`
+     returns `ar` for it, starting speed guess 90 chars/s. Auto mode still
+     prefers Piper; tiny-voca is chosen manually.
+   - `Dockerfile`: downloads the model at pinned revision
+     `30da3c1…` and CATT `ed_model_onnx.zip` (v2 release), checks all three
+     with `sha256sum -c`, extracts CATT; copies `third_party/` and
+     `tinyvoca_voice.py`. `requirements.txt`: `onnxruntime>=1.20,<2`
+     (piper-tts 1.2.0 already needs `<2,>=1.11`) and `tqdm`.
+
+**Verification:**
+- `python -m unittest discover -s tests`: 35 tests OK (4 lam-alef, 1 wiring,
+  6 tiny-voca incl. a real synthesis).
+- Local server: `/voices` lists `tinyvoca`; `/synthesize` Arabic cold 1.08 s,
+  cached 4 ms; English text with tiny-voca selected went to Piper (22.05 kHz
+  WAV); unknown voice 422. `/extract` on the Arabic flyer now returns `للأطر`,
+  `الاولى`.
+- Browser: tiny-voca selected from its own group, Arabic PDF uploaded through
+  the file input, playback with word + sentence highlight and prefetch; server
+  log shows `First tinyvoca synth`; stop leaves 0 in flight; no server errors.
+- Docker: `docker build --platform linux/amd64` succeeded, checksums OK;
+  container lists the voice and synthesizes (1.18 s cold, 7 ms cached under
+  emulation), engines warmed in 1.47 s, 603 MiB after warm-up. Image 1.12 GB.
+
+**Not done / notes:**
+- Production memory limit not checked (`az` login expired). Compare it with the
+  603 MiB above before deploying.
+- tiny-voca drops English words inside Arabic paragraphs; CATT's vowels can be
+  wrong (e.g. بُغْضُ for بِغَضِّ) and numbers always come out nominative.
+- Not committed, pushed or deployed.
+
+**Files changed:** `app.py`, `index.html`, `requirements.txt`, `Dockerfile`,
+`README.md`, `DEVLOG.md`, `tests/test_api.py`; added `tinyvoca_voice.py`,
+`third_party/` (code + LICENSE + README). Local only (gitignored):
+`models/tiny-voca-arabic/`, `models/catt-ed/`; `onnxruntime` installed into
+`.venv311`.
