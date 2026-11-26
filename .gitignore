@@ -10,3 +10,9 @@ desktop.log
 .env
 mnfz_users.db
 audio_cache/
+
+# Cloudflare Worker tooling
+node_modules/
+.wrangler/
+worker-configuration.d.ts
+.dev.vars

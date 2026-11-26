@@ -178,21 +178,21 @@ class TinyVocaEngine(unittest.TestCase):
     def test_missing_model_gives_503(self):
         with mock.patch.object(server.tinyvoca_voice, "is_available", return_value=False):
             with self.assertRaises(server._Rejected) as caught:
-                server._check_request("مرحبا بكم", server.tinyvoca_voice.VOICE, "tinyvoca")
+                server._check_request("مرحبا بكم", server.tinyvoca_voice.DEFAULT_VOICE, "tinyvoca")
         self.assertEqual(caught.exception.status, 503)
 
     def test_arabic_goes_to_tinyvoca(self):
         with mock.patch.object(server.tinyvoca_voice, "synthesize") as tiny, \
              mock.patch.object(server, "piper_synth") as piper:
-            server._tinyvoca_synth("مرحبا بكم في منفذ", "out.wav", server.threading.Event())
-        tiny.assert_called_once()
+            server._tinyvoca_synth("مرحبا بكم في منفذ", "tiny-voca-nm2", "out.wav", server.threading.Event())
+        self.assertEqual(tiny.call_args.args[1], "tiny-voca-nm2")
         piper.assert_not_called()
 
     def test_english_falls_back_to_the_english_piper_voice(self):
         with mock.patch.object(server.tinyvoca_voice, "synthesize") as tiny, \
              mock.patch.object(server, "piper_synth") as piper, \
              mock.patch.object(server, "_piper_voice_names", return_value=["ar_JO-kareem-medium", "en_US-lessac-medium"]):
-            server._tinyvoca_synth("Hello and welcome to Mnfz", "out.wav", server.threading.Event())
+            server._tinyvoca_synth("Hello and welcome to Mnfz", "tiny-voca-a000", "out.wav", server.threading.Event())
         tiny.assert_not_called()
         self.assertEqual(piper.call_args.args[1], "en_US-lessac-medium")
 
@@ -200,20 +200,31 @@ class TinyVocaEngine(unittest.TestCase):
         with mock.patch.object(server.tinyvoca_voice, "synthesize", side_effect=server.tinyvoca_voice.NothingToSay()), \
              mock.patch.object(server, "piper_synth") as piper, \
              mock.patch.object(server, "_piper_voice_names", return_value=["ar_JO-kareem-medium"]):
-            server._tinyvoca_synth("ـــ مرحبا", "out.wav", server.threading.Event())
+            server._tinyvoca_synth("ـــ مرحبا", "tiny-voca-a000", "out.wav", server.threading.Event())
         self.assertEqual(piper.call_args.args[1], "ar_JO-kareem-medium")
 
     @unittest.skipUnless(server.tinyvoca_voice.is_available(), "tiny-voca model files not in models/")
-    def test_listed_and_really_speaks(self):
-        voices = TestClient(server.app).get("/voices").json()["voices"]
-        self.assertIn({"name": "tiny-voca-arabic", "engine": "tinyvoca", "label": server.tinyvoca_voice.LABEL}, voices)
+    def test_eight_voices_listed_and_they_sound_different(self):
+        voices = [v for v in TestClient(server.app).get("/voices").json()["voices"] if v["engine"] == "tinyvoca"]
+        names = [v["name"] for v in voices]
+        self.assertEqual(names, ["tiny-voca-" + v for v in ("a000", "am6", "nf2", "nm2", "sf1", "sm3", "pf4", "pm2")])
+        self.assertTrue(all(v["label"] for v in voices))
         import wave
+        audio = {}
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "a.wav")
-            server.tinyvoca_voice.synthesize("مرحبا بكم في منفذ.", path)
-            with wave.open(path) as w:
-                self.assertEqual(w.getframerate(), 24000)
-                self.assertGreater(w.getnframes() / 24000, 0.5)
+            for name in ("tiny-voca-a000", "tiny-voca-nm2"):
+                path = os.path.join(tmp, name + ".wav")
+                server.tinyvoca_voice.synthesize("مرحبا بكم في منفذ.", name, path)
+                with wave.open(path) as w:
+                    self.assertEqual(w.getframerate(), 24000)
+                    self.assertGreater(w.getnframes() / 24000, 0.5)
+                    audio[name] = w.readframes(w.getnframes())
+        self.assertNotEqual(audio["tiny-voca-a000"], audio["tiny-voca-nm2"])
+
+    def test_unknown_or_old_voice_name_is_rejected(self):
+        for name in ("tiny-voca-arabic", "tiny-voca-zz9"):
+            with self.assertRaises(server._Rejected):
+                server._check_request("مرحبا", name, "tinyvoca")
 
 
 if __name__ == "__main__":
