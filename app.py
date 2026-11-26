@@ -18,6 +18,7 @@ import time
 import uuid
 import unicodedata
 import html as _html
+import math
 import secrets
 from datetime import datetime, timezone
 from collections import Counter, OrderedDict
@@ -99,6 +100,9 @@ SYNTH_MAX_CHARS = 10_000
 SYNTH_MAX_CHUNKS = 32
 SYNTH_TIMEOUT_S = _env_int("SYNTH_TIMEOUT_SECONDS", 60)
 PREWARM_PARAGRAPHS = _env_int("PREWARM_PARAGRAPHS", 3)
+_synth_limit = pipeline.RateLimiter(_env_int("SYNTH_RATE_CHARS_PER_MIN", 30_000))
+_azure_limit = pipeline.RateLimiter(_env_int("SYNTH_RATE_AZURE_CHARS_PER_MIN", 6_000))
+_fitz_lock = threading.Lock()  # PyMuPDF does not support concurrent use from threads
 _SYNTH_PATHS = ("/synthesize", "/synthesize/chunks")
 _CACHE_KEY_RE = re.compile(r"[0-9a-f]{64}")
 
@@ -127,7 +131,7 @@ class SynthChunksRequest(BaseModel):
 def normalize_wav(path: str) -> None:
     audio = AudioSegment.from_file(path, "wav")
     audio = effects.normalize(audio)
-    audio = effects.compress_dynamic_range(audio)
+    audio = pipeline.compress_dynamic_range(audio)
     audio.export(path, format="wav")
 
 def cache_key(text: str, voice: str, engine: str) -> str:
@@ -504,28 +508,31 @@ def list_voices():
     voices.extend(azure_voice.list_voices())
     return {"voices": voices, "kokoro": kokoro_status}
 
-@app.post("/extract")
-async def extract_pdf(request: Request, response: Response, background_tasks: BackgroundTasks,
-                      file: UploadFile = File(...), authorization: str | None = Header(None)):
-    pdf_bytes = await file.read()
-    doc_id = hashlib.sha256(pdf_bytes).hexdigest()
-    # Bind this upload to the caller's private session. Mint a session id on
-    # first upload; only this session may later render the PDF's page images.
-    sid = _client_sid(request)
-    if not sid:
-        sid = uuid.uuid4().hex
-        response.set_cookie(
-            _SID_COOKIE, sid,
-            max_age=_SID_MAX_AGE, httponly=True, samesite="lax",
-            secure=(request.url.scheme == "https"),
-        )
-    remember_pdf_for_render(doc_id, pdf_bytes, sid)
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    total_pages = len(doc)
+def _page_words(doc, index: int) -> tuple[list, float, float]:
+    page = doc[index]
+    return page.get_text("words"), page.rect.width, page.rect.height
+
+def _read_pdf(pdf_bytes: bytes) -> list[tuple[list, float, float]]:
+    with _fitz_lock:
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        total = len(doc)
+    try:
+        pages = []
+        # Locked per page so a long upload can't hold up other users' page images.
+        for index in range(total):
+            with _fitz_lock:
+                pages.append(_page_words(doc, index))
+        return pages
+    finally:
+        with _fitz_lock:
+            doc.close()
+
+def _parse_pdf(pdf_bytes: bytes) -> tuple[int, list[dict]]:
+    raw_pages = _read_pdf(pdf_bytes)
+    total_pages = len(raw_pages)
 
     pages_raw = []
-    for page in doc:
-        words_raw = page.get_text("words")
+    for words_raw, width, height in raw_pages:
         normalized_words = []
         for idx, w in enumerate(words_raw):
             text = clean_extracted_text(w[4])
@@ -550,8 +557,8 @@ async def extract_pdf(request: Request, response: Response, background_tasks: Ba
         ))
         pages_raw.append({
             "words": normalized_words,
-            "width":  page.rect.width,
-            "height": page.rect.height,
+            "width":  width,
+            "height": height,
         })
 
     skip_keys: set = set()
@@ -584,10 +591,46 @@ async def extract_pdf(request: Request, response: Response, background_tasks: Ba
         text = join_extracted_tokens([w["text"] for w in words if not w["skip"]])
         pages.append({"text": text, "words": words,
                       "width": pd["width"], "height": pd["height"]})
+    return total_pages, pages
+
+def _parse_and_encode(pdf_bytes: bytes, doc_id: str) -> tuple[list[dict], bytes]:
+    """Encodes here, page by page: FastAPI would encode a large result on the event loop."""
+    total_pages, pages = _parse_pdf(pdf_bytes)
+    encoded = ",".join(json.dumps(page, ensure_ascii=False, separators=(",", ":")) for page in pages)
+    return pages, f'{{"doc_id":"{doc_id}","total_pages":{total_pages},"pages":[{encoded}]}}'.encode("utf-8")
+
+def _render_page_png(pdf_bytes: bytes, page_num: int, scale: float) -> bytes | None:
+    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        if page_num < 1 or page_num > len(doc):
+            return None
+        pix = doc[page_num - 1].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+        return pix.tobytes("png")
+    finally:
+        doc.close()
+
+@app.post("/extract")
+async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
+                      file: UploadFile = File(...), authorization: str | None = Header(None)):
+    pdf_bytes = await file.read()
+    doc_id = hashlib.sha256(pdf_bytes).hexdigest()
+    # Bind this upload to the caller's private session. Mint a session id on
+    # first upload; only this session may later render the PDF's page images.
+    existing_sid = _client_sid(request)
+    sid = existing_sid or uuid.uuid4().hex
+    remember_pdf_for_render(doc_id, pdf_bytes, sid)
+    pages, body = await anyio.to_thread.run_sync(_parse_and_encode, pdf_bytes, doc_id)
 
     if PREWARM_PARAGRAPHS > 0:
         background_tasks.add_task(_prewarm_document, pages, _saved_voice(authorization))
-    return {"doc_id": doc_id, "total_pages": total_pages, "pages": pages}
+    response = Response(content=body, media_type="application/json")
+    if not existing_sid:
+        response.set_cookie(
+            _SID_COOKIE, sid,
+            max_age=_SID_MAX_AGE, httponly=True, samesite="lax",
+            secure=(request.url.scheme == "https"),
+        )
+    return response
 
 @app.get("/page-image/{doc_id}/{page_num}")
 def page_image(doc_id: str, page_num: int, request: Request, scale: float = 1.6):
@@ -607,24 +650,21 @@ def page_image(doc_id: str, page_num: int, request: Request, scale: float = 1.6)
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="Invalid scale")
     scale = max(_MIN_RENDER_SCALE, min(scale, _MAX_RENDER_SCALE))
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    try:
-        if page_num < 1 or page_num > len(doc):
-            raise HTTPException(status_code=404, detail="Page not found")
-        page = doc[page_num - 1]
-        pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-        return Response(
-            content=pix.tobytes("png"),
-            media_type="image/png",
-            headers={"Cache-Control": "private, max-age=600"},
-        )
-    finally:
-        doc.close()
+    with _fitz_lock:
+        png = _render_page_png(pdf_bytes, page_num, scale)
+    if png is None:
+        raise HTTPException(status_code=404, detail="Page not found")
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={"Cache-Control": "private, max-age=600"},
+    )
 
 class _Rejected(Exception):
-    def __init__(self, status: int, message: str):
+    def __init__(self, status: int, message: str, retry_after: int = 0):
         self.status = status
         self.message = message
+        self.retry_after = retry_after
 
 
 @app.exception_handler(RequestValidationError)
@@ -674,6 +714,23 @@ def _check_request(raw_text: str, voice: str, raw_engine: str) -> tuple[str, str
     return text, voice, engine, key
 
 
+def _client_ip(request: Request) -> str:
+    # The ingress appends the address it saw, so only the last entry is trustworthy.
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.rsplit(",", 1)[-1].strip()
+    return request.client.host if request.client else ""
+
+
+def _charge(client: str, text: str, engine: str, key: str) -> None:
+    """Spend the client's budget on audio that has to be generated; cache hits are free."""
+    if os.path.exists(cached_path(key)):
+        return
+    wait = (_azure_limit if engine == "azure" else _synth_limit).take(client, len(text))
+    if wait > 0:
+        raise _Rejected(429, "Too many synthesis requests", retry_after=math.ceil(wait))
+
+
 async def _ensure_cached(text: str, voice: str, engine: str, key: str, priority: int) -> bool:
     """Make sure `key` is in the cache. Returns True if it was already there."""
     dest = cached_path(key)
@@ -685,11 +742,13 @@ async def _ensure_cached(text: str, voice: str, engine: str, key: str, priority:
 
 
 @app.post("/synthesize")
-async def synthesize(req: SynthRequest):
+async def synthesize(req: SynthRequest, request: Request):
     try:
         text, voice, engine, key = _check_request(req.text, req.voice, req.engine)
+        _charge(_client_ip(request), text, engine, key)
     except _Rejected as r:
-        return JSONResponse({"error": r.message}, status_code=r.status)
+        headers = {"Retry-After": str(r.retry_after)} if r.retry_after else None
+        return JSONResponse({"error": r.message}, status_code=r.status, headers=headers)
 
     try:
         await _ensure_cached(text, voice, engine, key, pipeline.PRIORITY_PLAYBACK)
@@ -700,12 +759,14 @@ async def synthesize(req: SynthRequest):
     return FileResponse(cached_path(key), media_type="audio/wav")
 
 
-async def _chunk_result(chunk: SynthChunk, priority: int) -> dict:
+async def _chunk_result(chunk: SynthChunk, priority: int, client: str) -> dict:
     try:
         text, voice, engine, key = _check_request(chunk.text, chunk.voice, chunk.engine)
+        _charge(client, text, engine, key)
         cached = await _ensure_cached(text, voice, engine, key, priority)
     except _Rejected as r:
-        return {"id": chunk.id, "status": "error", "error": r.message, "code": r.status}
+        line = {"id": chunk.id, "status": "error", "error": r.message, "code": r.status}
+        return {**line, "retry_after": r.retry_after} if r.retry_after else line
     except pipeline.SynthTimeout:
         return {"id": chunk.id, "status": "error", "error": "synthesis timed out", "code": 503}
     except Exception as e:
@@ -720,16 +781,17 @@ async def _chunk_result(chunk: SynthChunk, priority: int) -> dict:
 
 
 @app.post("/synthesize/chunks")
-async def synthesize_chunks(req: SynthChunksRequest):
+async def synthesize_chunks(req: SynthChunksRequest, request: Request):
     if not 1 <= len(req.chunks) <= SYNTH_MAX_CHUNKS:
         return JSONResponse({"error": f"Send between 1 and {SYNTH_MAX_CHUNKS} chunks"}, status_code=422)
 
     priority = pipeline.PRIORITY_PLAYBACK if req.foreground else pipeline.PRIORITY_PREFETCH
+    client = _client_ip(request)
 
     async def lines():
         # Cancelling these on disconnect releases their scheduler jobs, which
         # is what stops work nobody is waiting for any more.
-        tasks = [asyncio.create_task(_chunk_result(c, priority)) for c in req.chunks]
+        tasks = [asyncio.create_task(_chunk_result(c, priority, client)) for c in req.chunks]
         try:
             for finished in asyncio.as_completed(tasks):
                 yield json.dumps(await finished, ensure_ascii=False) + "\n"

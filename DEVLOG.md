@@ -841,3 +841,97 @@ versa; (2) show a loading bar while a PDF is uploading to the player.
      errors).
 
 **Files changed:** `index.html`, `DEVLOG.md`
+
+---
+
+## Session 21: Finish the perf/synth-pipeline branch (2026-11-26)
+
+**Request:** finish the `perf/synth-pipeline` branch: review and QA the
+uncommitted work on top of commit `78c592e`, fix issues, log it here. No
+commit, push or merge (main auto-deploys to production).
+
+**What the branch contains (from `PERF_IMPROVEMENT_AGENT_PROMPT.md`):**
+- Commit `78c592e` "Speed up synthesis with scheduling, prewarm, and gapless
+  playback": `synth_pipeline.py` (priority scheduler playback > prefetch >
+  prewarm with cancel + timeout, warm Piper worker, server-side speech window,
+  cache LRU sweeper, paragraph splitter), `POST /synthesize/chunks` (NDJSON,
+  completion order, final `{"done": true}`), `GET /audio/{key}`, prewarm of the
+  first `PREWARM_PARAGRAPHS` after `/extract` (never Azure), request validation
+  and per-engine timeouts; client lookahead queue with adaptive depth, sentence
+  chunking, gapless two-element playback, AbortController cancellation.
+  Dockerfile COPY line already includes `synth_pipeline.py`.
+- Uncommitted work on top (reviewed this session):
+  - `app.py`: PDF parsing moved off the event loop (`_read_pdf` /
+    `_parse_pdf` / `_parse_and_encode` run via `anyio.to_thread`, JSON encoded
+    in the thread); a global `_fitz_lock` serialises PyMuPDF use, taken per page
+    during extract so a long upload doesn't block other users' page images;
+    `/page-image` rendering goes through `_render_page_png` under that lock.
+  - Per-client rate limiting: `_client_ip` (last `X-Forwarded-For` entry,
+    the one the ingress appended) and `_charge` spend a character budget only
+    on uncached audio. Budgets: `SYNTH_RATE_CHARS_PER_MIN` (30000) and
+    `SYNTH_RATE_AZURE_CHARS_PER_MIN` (6000). `/synthesize` returns 429 with
+    `Retry-After`; `/synthesize/chunks` reports `code: 429` + `retry_after`
+    per NDJSON line.
+  - `synth_pipeline.py`: `RateLimiter` (token bucket per client, idle buckets
+    dropped past 10k clients) and a numpy `compress_dynamic_range` that
+    reproduces pydub's compressor output for 16-bit mono (falls back to pydub
+    otherwise); `normalize_wav` now uses it.
+  - Chunker parity: sentence-end exception regex now also covers Arabic-Indic
+    digits (`[0-9٠-٩۰-۹]+\.`), changed identically in `index.html` and
+    `synth_pipeline.py`.
+  - `index.html`: `requestChunk` retries a 429 chunk up to
+    `RATE_LIMIT_RETRIES` (3) after `retry_after`, then fails with
+    "تم تجاوز حد الطلبات، حاول مرة أخرى بعد قليل."; synth-rate stats now time
+    only the successful attempt.
+  - `requirements.txt`: `numpy` listed explicitly (already pulled in through
+    piper-tts).
+  - `tests/` (untracked): 24 unittest cases: API validation, Azure gating,
+    429/Retry-After, cache hits free, forwarded-address handling, per-line 429
+    in chunks, extract session binding, page-image ownership, compressor
+    parity with pydub, rate limiter behaviour, Python/JS chunker parity.
+
+**Fix made this session (`index.html`):**
+- `waitFor(ms, signal)` hung for the whole retry delay if the signal was
+  already aborted (the `abort` listener never fires). It now rejects with
+  `AbortError` immediately in that case.
+- `fetchEntryAudio` falls back to `POST /synthesize` when `/audio/{key}` is
+  404 (evicted, or another replica). That fallback now also honours 429: it
+  waits `Retry-After` (default 1 s) and retries up to `RATE_LIMIT_RETRIES`,
+  then fails with the same Arabic message. The loop is bounded for any
+  status, so a 404 from `/synthesize` itself can't spin forever.
+
+**Verification (`.venv311`, :8001):**
+- `python -m unittest discover -s tests`: 24 tests OK (about 0.7 s).
+- Server started clean; `preview_logs` showed no errors after the full run.
+- curl: `/synthesize` Arabic sentence cold 724 ms, cached 4 ms (same 396 KB
+  WAV). `/synthesize/chunks` with 1 cached + 2 new chunks: 3 lines in
+  completion order + `done`, 312 ms; all cached: 2.5 ms. Unknown engine: 422
+  `{"error":"Unknown engine: nope"}`. `/extract` 5-page PDF 87 ms; page image
+  200 with the session cookie, 404 without.
+- Concurrency: two cold Piper requests in parallel finished at 1.8 s and
+  3.6 s (effectively serialised by the warm Piper worker), while `/voices`
+  answered in 2 ms during them, so the event loop stays free.
+- Browser (real Arabic 12-page journal PDF uploaded through the file input):
+  reader view opens, click-to-play starts on the first chunk while 3 more
+  `/synthesize/chunks` requests prefetch; word + sentence highlight active;
+  playback chains into the next chunk; clicking a later word seeks there; stop
+  leaves 0 in-flight requests, player paused, highlights cleared. Dark theme at
+  375×812: player bar renders correctly. No console errors.
+- 429 client path checked with a stubbed `fetch`: one 429 then ok succeeds
+  after ~1 s; constant 429 gives up after 4 attempts with the Arabic message;
+  abort during the wait rejects in ~200 ms; pre-aborted signal rejects at once.
+
+- `fetchEntryAudio` fallback, stubbed `fetch`: 404 then 429 then 200
+  succeeds after ~1 s (calls: audio, synthesize, synthesize); constant 429
+  gives up after 4 `/synthesize` calls; constant 404 stops after 5 calls;
+  abort during the wait rejects in ~200 ms; a normal hit is 1 call. Real
+  server: a missing `/audio/<64 zeros>` key fell back to `/synthesize` and
+  returned a 340 KB `audio/wav`. Playback of the Arabic PDF re-checked after
+  the change (playing, highlight active, stop leaves 0 in flight).
+
+**Left as is / notes:**
+- `tests/` is untracked; it should go in with the branch commit.
+- Not deployed. Commit, push and merge are Rayis's call.
+
+**Files changed:** `app.py`, `synth_pipeline.py`, `index.html`,
+`requirements.txt`, `DEVLOG.md`; `tests/` added (untracked).

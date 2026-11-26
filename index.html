@@ -3460,9 +3460,10 @@ function primeStandby() {
 ═══════════════════════════════════════════════════════ */
 // synth_pipeline.split_paragraph is the Python twin of this: prewarmed audio is
 // only found if both produce identical chunk text.
+const RATE_LIMIT_RETRIES = 3;
 const CHUNK_MIN = 80;
 const CHUNK_MAX = 500;
-const NOT_SENTENCE_END = /^(?:[A-Za-z]{1,2}\.|\d+\.|(?:[A-Za-z]\.)+)$/;
+const NOT_SENTENCE_END = /^(?:[A-Za-z]{1,2}\.|[0-9٠-٩۰-۹]+\.|(?:[A-Za-z]\.)+)$/;
 const TRAILING_CLOSERS = /["'”’»)\]}]+$/;
 
 function isSentenceEnd(word) {
@@ -3659,7 +3660,13 @@ async function readChunkResult(response, id) {
 
 async function fetchEntryAudio(entry, audioUrl, signal) {
     let res = await fetch(audioUrl, { signal });
-    if (res.status === 404) {   // evicted, or served by a replica without this cache
+    // Evicted, or served by a replica without this cache: generate it again.
+    for (let attempt = 0; res.status === 404 || res.status === 429; attempt++) {
+        if (attempt > RATE_LIMIT_RETRIES) {
+            if (res.status === 429) throw new Error('تم تجاوز حد الطلبات، حاول مرة أخرى بعد قليل.');
+            break;
+        }
+        if (res.status === 429) await waitFor((Number(res.headers.get('Retry-After')) || 1) * 1000, signal);
         res = await fetch('/synthesize', {
             method: 'POST',
             signal,
@@ -3671,12 +3678,19 @@ async function fetchEntryAudio(entry, audioUrl, signal) {
     return res.blob();
 }
 
-async function loadEntry(entry) {
-    entry.state = 'loading';
-    entry.controller = new AbortController();
-    const { signal } = entry.controller;
-    pipeline.inFlight++;
-    try {
+function waitFor(ms, signal) {
+    return new Promise((resolve, reject) => {
+        if (signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+        const timer = setTimeout(resolve, ms);
+        signal.addEventListener('abort', () => {
+            clearTimeout(timer);
+            reject(new DOMException('Aborted', 'AbortError'));
+        }, { once: true });
+    });
+}
+
+async function requestChunk(entry, signal) {
+    for (let attempt = 0; ; attempt++) {
         const started = performance.now();
         const res = await fetch('/synthesize/chunks', {
             method: 'POST',
@@ -3693,10 +3707,22 @@ async function loadEntry(entry) {
         }
         const result = await readChunkResult(res, entry.key);
         if (!result) throw new Error('انقطع الاتصال بالخادم');
+        if (result.code !== 429) return { result, seconds: (performance.now() - started) / 1000 };
+        if (attempt >= RATE_LIMIT_RETRIES) throw new Error('تم تجاوز حد الطلبات، حاول مرة أخرى بعد قليل.');
+        await waitFor(result.retry_after * 1000, signal);
+    }
+}
+
+async function loadEntry(entry) {
+    entry.state = 'loading';
+    entry.controller = new AbortController();
+    const { signal } = entry.controller;
+    pipeline.inFlight++;
+    try {
+        const { result, seconds } = await requestChunk(entry, signal);
         if (result.status !== 'ok') throw new Error(result.error);
 
         if (!result.cached) {
-            const seconds = (performance.now() - started) / 1000;
             recordSynthRate(entry.voice.engine, entry.chunk.text.length, seconds);
             adaptPrefetchDepth(seconds, result.window.end - result.window.start);
         }

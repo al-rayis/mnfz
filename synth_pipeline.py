@@ -26,6 +26,8 @@ from array import array
 from typing import Callable, Iterable
 
 import anyio.to_thread
+import numpy as np
+from pydub import effects
 
 log = logging.getLogger("uvicorn.error")
 
@@ -367,9 +369,79 @@ CHUNK_MAX = 500
 _SENTENCE_END = set(".!؟?:؛")
 _SOFT_BREAK = set("،,")
 _CLOSERS = "\"'”’»)]}"
-_NOT_SENTENCE = re.compile(r"^(?:[A-Za-z]{1,2}\.|\d+\.|(?:[A-Za-z]\.)+)$")
+_NOT_SENTENCE = re.compile(r"^(?:[A-Za-z]{1,2}\.|[0-9٠-٩۰-۹]+\.|(?:[A-Za-z]\.)+)$")
 _NO_SPACE_BEFORE = set("،؛؟!,.:)]}»…٪%")
 _NO_SPACE_AFTER = set("([{«")
+
+
+def compress_dynamic_range(seg, threshold: float = -20.0, ratio: float = 4.0,
+                           attack: float = 5.0, release: float = 50.0):
+    """pydub's compressor with the same output, minus its per-sample objects."""
+    if seg.sample_width != 2 or seg.channels != 1:
+        return effects.compress_dynamic_range(seg, threshold, ratio, attack, release)
+    samples = np.frombuffer(seg._data, dtype="<i2").astype(np.int64)
+    n = len(samples)
+    if n == 0:
+        return seg
+
+    look = int(seg.frame_count(ms=attack))
+    attack_frames = seg.frame_count(ms=attack)
+    release_frames = seg.frame_count(ms=release)
+    thresh_rms = seg.max_possible_amplitude * 10 ** (threshold / 20)
+
+    energy = np.concatenate(([0], np.cumsum(samples * samples)))[:n]
+    index = np.arange(n)
+    window_start = np.maximum(index - look, 0)
+    rms = np.floor(np.sqrt((energy - energy[window_start]) / np.maximum(index - window_start, 1)))
+    over = np.zeros(n)
+    audible = rms > 0
+    over[audible] = np.maximum(20 * np.log10(rms[audible] / thresh_rms), 0)
+    ceiling = (1 - 1 / ratio) * over
+
+    attenuation = 0.0
+    curve = [0.0] * n
+    for i, (limit, loud) in enumerate(zip(ceiling.tolist(), (rms > thresh_rms).tolist())):
+        if loud and attenuation <= limit:
+            attenuation = min(attenuation + limit / attack_frames, limit)
+        else:
+            attenuation = max(attenuation - limit / release_frames, 0.0)
+        curve[i] = attenuation
+
+    gain = 10 ** (-np.array(curve) / 20)
+    out = np.clip(np.floor(samples * gain), -32768, 32767).astype("<i2")
+    return seg._spawn(data=out.tobytes())
+
+
+class RateLimiter:
+    """Per-client token buckets measured in characters. Call from one thread."""
+
+    _MAX_CLIENTS = 10_000
+
+    def __init__(self, per_minute: int, clock: Callable[[], float] = time.monotonic):
+        self.capacity = float(per_minute)
+        self.rate = self.capacity / 60
+        self._clock = clock
+        self._buckets: dict[str, tuple[float, float]] = {}
+
+    def take(self, client: str, amount: int) -> float:
+        """Spend `amount`; returns 0 if allowed, else seconds until it would be."""
+        if self.capacity <= 0:
+            return 0.0
+        amount = min(float(amount), self.capacity)
+        now = self._clock()
+        level, seen = self._buckets.get(client, (self.capacity, now))
+        level = min(self.capacity, level + (now - seen) * self.rate)
+        if level < amount:
+            self._buckets[client] = (level, now)
+            return (amount - level) / self.rate
+        if client not in self._buckets and len(self._buckets) >= self._MAX_CLIENTS:
+            self._forget_idle(now)
+        self._buckets[client] = (level - amount, now)
+        return 0.0
+
+    def _forget_idle(self, now: float) -> None:
+        # A bucket untouched for a minute has refilled, so dropping it is free.
+        self._buckets = {c: b for c, b in self._buckets.items() if now - b[1] < 60}
 
 
 def _js_len(s: str) -> int:
