@@ -92,6 +92,7 @@ docker run -p 8001:8001 mnfz
 | Piper | 2 (إنجليزية) | بدون إنترنت |
 | Kokoro | 8 (متعدد اللغات) | بدون إنترنت |
 | Azure | 10 (تشمل العربية) | سحابي (اختياري) |
+| tiny-voca | 1 (عربية فصحى، يضيف التشكيل تلقائياً) | بدون إنترنت (اختياري، النص غير العربي يُقرأ بصوت Piper) |
 
 ---
 
@@ -103,6 +104,8 @@ SimpleTTS/
 ├── index.html           # واجهة أمامية (Vanilla JS + PDF.js)
 ├── azure_voice.py       # تكامل Azure TTS
 ├── kokoro_voice.py      # تكامل Kokoro TTS
+├── tinyvoca_voice.py    # صوت tiny-voca العربي
+├── third_party/         # شيفرة tiny-voca و CATT (Apache-2.0)
 ├── desktop.py           # تكامل سطح المكتب
 ├── build_deck.py        # بناء العرض التقديمي
 ├── capture_screens.py   # أداة التقاط الشاشات
@@ -118,6 +121,8 @@ SimpleTTS/
 ## حقوق النشر
 
 مستوحى أصلاً من [Gyyyn/OpenWebTTS](https://github.com/Gyyyn/OpenWebTTS). أُعيد بناؤه وتوسيعه بشكل كبير مع واجهة عربية أولاً، ومحركات نطق متعددة، وملاحظات صوتية، ونظام مكتبة، وطلب جائزة مدى للابتكار.
+
+صوت tiny-voca العربي من [oddadmix/tiny-voca-arabic](https://huggingface.co/oddadmix/tiny-voca-arabic) المبني على [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) لمحمد نظيم، مع مُشكِّل [CATT](https://github.com/abjadai/catt). التفاصيل في `third_party/README.md`.
 
 ---
 
@@ -193,6 +198,7 @@ docker run -p 8001:8001 mnfz
 | Piper | 2 (English) | Offline |
 | Kokoro | 8 (multi-language) | Offline |
 | Azure | 10 (incl. Arabic) | Cloud (optional) |
+| tiny-voca | 1 (Modern Standard Arabic, auto-diacritized) | Offline (optional; non-Arabic text is read by Piper) |
 
 ## Project Structure
 
@@ -202,6 +208,8 @@ SimpleTTS/
 ├── index.html           # Single-page frontend (Vanilla JS + PDF.js)
 ├── azure_voice.py       # Azure TTS integration
 ├── kokoro_voice.py      # Kokoro TTS integration
+├── tinyvoca_voice.py    # tiny-voca Arabic voice
+├── third_party/         # tiny-voca and CATT code (Apache-2.0)
 ├── desktop.py           # Desktop integration
 ├── build_deck.py        # Pitch deck builder
 ├── capture_screens.py   # Screenshot capture tool
@@ -215,3 +223,5 @@ SimpleTTS/
 ## Credits
 
 Originally inspired by [Gyyyn/OpenWebTTS](https://github.com/Gyyyn/OpenWebTTS). Rebuilt and significantly extended with Arabic-first UX, multi-engine TTS, voice notes, library system, and Mada Innovation Award application.
+
+The tiny-voca Arabic voice is [oddadmix/tiny-voca-arabic](https://huggingface.co/oddadmix/tiny-voca-arabic), based on [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) by Muhammed Nazeem, with the [CATT](https://github.com/abjadai/catt) diacritizer. Details in `third_party/README.md`.

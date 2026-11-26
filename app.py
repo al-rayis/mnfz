@@ -41,6 +41,7 @@ if os.path.isfile(_env_path):
 
 import azure_voice
 import kokoro_voice
+import tinyvoca_voice
 import auth
 import synth_pipeline as pipeline
 
@@ -95,7 +96,7 @@ _SID_COOKIE = "mnfz_sid"
 _SID_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
 
 
-ENGINES = ("piper", "kokoro", "azure")
+ENGINES = ("piper", "kokoro", "azure", "tinyvoca")
 SYNTH_MAX_CHARS = 10_000
 SYNTH_MAX_CHUNKS = 32
 SYNTH_TIMEOUT_S = _env_int("SYNTH_TIMEOUT_SECONDS", 60)
@@ -253,7 +254,25 @@ def _warm_engines() -> None:
             kokoro_voice.warm()
     except Exception as e:
         log.warning("Kokoro warm-up skipped: %s", e)
+    try:
+        if tinyvoca_voice.is_available():
+            tinyvoca_voice.warm()
+    except Exception as e:
+        log.warning("tiny-voca warm-up skipped: %s", e)
     log.info("TTS engines warmed in %.2fs", time.perf_counter() - started)
+
+def _tinyvoca_synth(text: str, output_path: str, cancel: threading.Event) -> None:
+    # tiny-voca only reads Arabic, so other text goes to the Piper voice for its language.
+    if pipeline.detect_text_lang(text) == "ar":
+        try:
+            tinyvoca_voice.synthesize(text, output_path, should_cancel=cancel.is_set)
+            return
+        except tinyvoca_voice.NothingToSay:
+            pass
+    voice = _piper_voice_for(text)
+    if voice is None:
+        raise RuntimeError("No voice can read this text")
+    piper_synth(text, voice, output_path, cancel)
 
 def _render_job(job: pipeline.Job) -> None:
     """Thread-pool body of one synthesis: engine, normalize, window, publish."""
@@ -266,6 +285,8 @@ def _render_job(job: pipeline.Job) -> None:
             kokoro_voice.synthesize(text, voice, tmp, should_cancel=job.cancel.is_set)
         elif engine == "azure":
             azure_voice.synthesize(text, voice, tmp, timeout=SYNTH_TIMEOUT_S)
+        elif engine == "tinyvoca":
+            _tinyvoca_synth(text, tmp, job.cancel)
         else:
             piper_synth(text, voice, tmp, job.cancel)
         if job.cancel.is_set():
@@ -506,11 +527,58 @@ def list_voices():
         })
     # Azure Arabic neural voices, if credentials are configured.
     voices.extend(azure_voice.list_voices())
+    # tiny-voca Arabic voice, if its model files are in models/.
+    voices.extend(tinyvoca_voice.list_voices())
     return {"voices": voices, "kokoro": kokoro_status}
+
+_ALEFS = frozenset("اأإآ")
+_LAM_ALEF_CANDIDATE = re.compile("[اأإآ]ل")
+
+
+def _is_reversed_lam_alef(alef: dict, lam: dict) -> bool:
+    # The ligature glyph comes out as a zero-width alef sitting on the lam's left edge.
+    ax0, _, ax1, _ = alef["bbox"]
+    return (alef["c"] in _ALEFS and lam["c"] == "ل"
+            and ax1 - ax0 < 0.01 and abs(ax0 - lam["bbox"][2]) < 0.5)
+
+
+def _fix_reversed_lam_alef(page, textpage, words: list) -> list:
+    """Some PDF fonts map the لا / لأ ligature glyph to its two letters in reverse,
+    so الأزمة is extracted as األزمة. Swap them back, word by word, only where
+    the word's own characters show that glyph."""
+    candidates = [i for i, w in enumerate(words) if _LAM_ALEF_CANDIDATE.search(w[4])]
+    if not candidates:
+        return words
+    lines = {}
+    for block in page.get_text("rawdict", textpage=textpage)["blocks"]:
+        for line_no, line in enumerate(block.get("lines", ())):
+            lines[(block["number"], line_no)] = [c for s in line["spans"] for c in s["chars"]]
+    fixed = list(words)
+    for i in candidates:
+        x0, y0, x1, y1, text, block_no, line_no = words[i][:7]
+        chars = [c for c in lines.get((block_no, line_no), ())
+                 if not c["c"].isspace()
+                 and x0 - 0.01 <= (c["bbox"][0] + c["bbox"][2]) / 2 <= x1 + 0.01
+                 and y0 - 0.01 <= (c["bbox"][1] + c["bbox"][3]) / 2 <= y1 + 0.01]
+        if "".join(c["c"] for c in chars) != text:
+            continue  # can't line the characters up with the word: leave it alone
+        out, j = list(text), 0
+        while j < len(chars) - 1:
+            if _is_reversed_lam_alef(chars[j], chars[j + 1]):
+                out[j], out[j + 1] = out[j + 1], out[j]
+                j += 2
+            else:
+                j += 1
+        if out != list(text):
+            fixed[i] = (*words[i][:4], "".join(out), *words[i][5:])
+    return fixed
+
 
 def _page_words(doc, index: int) -> tuple[list, float, float]:
     page = doc[index]
-    return page.get_text("words"), page.rect.width, page.rect.height
+    textpage = page.get_textpage(flags=fitz.TEXTFLAGS_WORDS)
+    words = page.get_text("words", textpage=textpage)
+    return _fix_reversed_lam_alef(page, textpage, words), page.rect.width, page.rect.height
 
 def _read_pdf(pdf_bytes: bytes) -> list[tuple[list, float, float]]:
     with _fitz_lock:
@@ -684,6 +752,8 @@ def _voice_is_known(voice: str, engine: str) -> bool:
         return voice in {vid for _, vid, _ in kokoro_voice.VOICES}
     if engine == "azure":
         return voice in {name for name, _, _ in azure_voice.ARABIC_VOICES}
+    if engine == "tinyvoca":
+        return voice == tinyvoca_voice.VOICE
     return voice in _piper_voice_names()
 
 
@@ -711,6 +781,8 @@ def _check_request(raw_text: str, voice: str, raw_engine: str) -> tuple[str, str
         raise _Rejected(403, "Azure TTS is disabled. Set AZURE_TTS_ENABLED=1 to enable paid Azure voices.")
     if not _voice_is_known(voice, engine):
         raise _Rejected(422, f"Unknown voice: {voice}")
+    if engine == "tinyvoca" and not tinyvoca_voice.is_available() and not os.path.exists(cached_path(key)):
+        raise _Rejected(503, "The tiny-voca voice is not installed on this server.")
     return text, voice, engine, key
 
 
@@ -829,12 +901,18 @@ def _prewarm_voice(text: str, saved: tuple[str, str] | None) -> tuple[str, str] 
     if saved:
         # Prewarmed audio may never be played, so never spend money on it.
         return None if saved[1] == "azure" else saved
+    voice = _piper_voice_for(text)
+    return None if voice is None else (voice, "piper")
+
+
+def _piper_voice_for(text: str) -> str | None:
+    """The Piper voice the client's auto mode would choose for `text`."""
     voices = _piper_voice_names()
     if not voices:
         return None
     lang = pipeline.detect_text_lang(text)
     matching = [v for v in voices if v.lower().startswith((lang + "_", lang + "-"))]
-    return (matching or voices)[0], "piper"
+    return (matching or voices)[0]
 
 
 async def _prewarm_document(pages: list[dict], saved: tuple[str, str] | None) -> None:

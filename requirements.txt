@@ -9,6 +9,8 @@ pydub==0.25.1            # needs the system `ffmpeg` binary installed
 PyMuPDF==1.27.2.3        # provides `fitz` for server-side page images
 piper-tts==1.2.0         # provides the `piper` CLI used by piper_synth()
 numpy                    # audio processing; already installed through piper-tts
+onnxruntime>=1.20,<2     # tiny-voca Arabic voice + its diacritizer (piper-tts needs it too)
+tqdm                     # imported by third_party/catt_tashkeel
 
 # --- Optional: Kokoro premium voices (HEAVY: ~2GB download, needs ~3GB+ RAM) ---
 # Uncomment these only on an instance sized for it; the app runs fine without them
