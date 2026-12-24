@@ -1201,7 +1201,19 @@
             color: var(--m3-on-primary-container);
         }
 
-        /* 1. Top App Bar (Clean Material 3 Header) */
+        /* 1. Top App Bar (Clean Material 3 Header + Auto-Hide in PDF Reader Mode) */
+        .m3-topbar-hover-zone {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 22px;
+            z-index: 65;
+        }
+        body.reader-active .m3-topbar-hover-zone {
+            display: block;
+        }
         .sp-topbar {
             height: 60px;
             background: var(--m3-bg);
@@ -1211,7 +1223,66 @@
             padding: 0 16px;
             gap: 12px;
             flex-shrink: 0;
-            z-index: 60;
+            z-index: 70;
+            transition: transform 0.22s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+        }
+        body.reader-active .sp-topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            transform: translateY(-100%);
+            opacity: 0;
+            pointer-events: none;
+            border-bottom: 1px solid var(--m3-outline-variant);
+        }
+        body.reader-active.topbar-reveal .sp-topbar {
+            transform: translateY(0);
+            opacity: 1;
+            pointer-events: auto;
+            box-shadow: var(--m3-shadow-pop);
+        }
+        body.reader-active .app {
+            padding-top: 10px;
+        }
+        .sp-search-nav {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            flex-shrink: 0;
+            direction: ltr;
+        }
+        .sp-search-count {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--m3-sub);
+            font-variant-numeric: tabular-nums;
+            padding: 0 4px;
+            white-space: nowrap;
+        }
+        .sp-search-step {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--m3-sub);
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            font-size: 12px;
+            transition: background 0.14s, color 0.14s;
+        }
+        .sp-search-step:hover {
+            background: var(--m3-surface-high);
+            color: var(--m3-text);
+        }
+        .word-box.hl-search {
+            background-color: rgba(251, 188, 4, 0.34) !important;
+        }
+        .word-box.hl-search-cur {
+            background-color: rgba(11, 87, 208, 0.34) !important;
+            outline: 1.5px solid var(--m3-primary);
         }
         .sp-top-left {
             display: flex;
@@ -2580,8 +2651,11 @@
 </head>
 <body>
 
+<!-- Top-edge hover trigger for distraction-free PDF reading -->
+<div class="m3-topbar-hover-zone" id="topBarHoverZone" aria-hidden="true"></div>
+
 <!-- 1. Top Material 3 App Bar -->
-<header class="sp-topbar">
+<header class="sp-topbar" id="spTopbar">
     <div class="sp-top-left">
         <button class="m3-brand-btn" id="homeBtn" type="button" onclick="showLibraryHome()" title="Mnfz Library" aria-label="Mnfz Library">
             <img class="m3-logo-img m3-logo-light" src="/assets/mnfz-logo.png" alt="Mnfz">
@@ -2599,6 +2673,12 @@
         <div class="sp-omnibox">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
             <input type="search" id="librarySearchInput" placeholder="Search books or voices…" aria-label="Search library">
+            <div class="sp-search-nav" id="pdfSearchNav" style="display:none">
+                <span class="sp-search-count" id="pdfSearchCount">0 / 0</span>
+                <button class="sp-search-step" type="button" onclick="stepPdfSearch(-1)" title="Previous match" aria-label="Previous match">↑</button>
+                <button class="sp-search-step" type="button" onclick="stepPdfSearch(1)" title="Next match" aria-label="Next match">↓</button>
+                <button class="sp-search-step" type="button" onclick="clearSearchInput()" title="Clear search" aria-label="Clear search">✕</button>
+            </div>
             <span class="sp-omni-divider"></span>
             <button class="sp-omni-browse" id="omniBrowseBtn" type="button" onclick="openFileChooser()" title="Open a PDF book" aria-label="Open PDF">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z"/></svg>
@@ -3497,6 +3577,14 @@ function showLibraryHome() {
     stopLoop();
     isPlaying = false;
     cancelPipeline();
+    document.body.classList.remove('reader-active', 'topbar-reveal');
+    clearPdfSearchHighlights();
+    const nav = document.getElementById('pdfSearchNav');
+    if (nav) nav.style.display = 'none';
+    if (librarySearchInput) {
+        const isAr = document.documentElement.lang === 'ar';
+        librarySearchInput.placeholder = isAr ? 'ابحث في الكتب أو الأصوات…' : 'Search books or voices…';
+    }
     if (viewer) viewer.classList.add('home-mode');
     if (appEl) appEl.classList.add('library-mode');
     if (libraryHome) libraryHome.classList.add('show');
@@ -3504,6 +3592,16 @@ function showLibraryHome() {
 }
 
 function showReaderView() {
+    document.body.classList.add('reader-active');
+    document.body.classList.remove('topbar-reveal');
+    if (librarySearchInput) {
+        const isAr = document.documentElement.lang === 'ar';
+        librarySearchInput.placeholder = isAr ? 'ابحث داخل هذا الملف…' : 'Search inside this PDF…';
+        librarySearchInput.value = '';
+    }
+    clearPdfSearchHighlights();
+    const nav = document.getElementById('pdfSearchNav');
+    if (nav) nav.style.display = 'none';
     if (viewer) viewer.classList.remove('home-mode');
     if (appEl) appEl.classList.remove('library-mode');
     if (libraryHome) libraryHome.classList.remove('show');
@@ -3976,6 +4074,7 @@ function renderContinueShelf(items) {
 function renderRecentGrid(items) {
     if (!recentGrid) return;
     const recentSec = document.getElementById('recentSection');
+    const query = (librarySearchInput?.value || '').trim();
     if (libraryFilter === 'voices') {
         if (recentSec) recentSec.style.display = 'none';
         return;
@@ -3985,6 +4084,33 @@ function renderRecentGrid(items) {
 
     if (items.length) {
         recentGrid.innerHTML = items.slice(0, 12).map(renderSpotifyMediaCard).join('');
+        return;
+    }
+
+    if (query) {
+        const hasVoiceHits = (typeof vcStore !== 'undefined' && vcStore.profiles)
+            ? vcStore.profiles.some(p => (p.name || '').toLowerCase().includes(query.toLowerCase()))
+            : false;
+        if (hasVoiceHits) {
+            if (recentSec) recentSec.style.display = 'none';
+            return;
+        }
+        recentGrid.innerHTML = `
+            <div class="m3-empty-paper" style="cursor:default">
+                <div class="m3-empty-info">
+                    <div class="m3-empty-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                    </div>
+                    <div>
+                        <h3>${isAr ? `لا توجد نتائج للبحث عن "${esc(query)}"` : `No results for "${esc(query)}"`}</h3>
+                        <p>${isAr ? 'جرّب البحث بكلمة أخرى أو امسح البحث لعرض جميع كتبك.' : 'Try another keyword or clear search to view your library.'}</p>
+                    </div>
+                </div>
+                <button class="m3-btn tonal" type="button" onclick="clearSearchInput()">
+                    ${isAr ? 'مسح البحث' : 'Clear search'}
+                </button>
+            </div>
+        `;
         return;
     }
 
@@ -4077,9 +4203,14 @@ function renderLibraryHome() {
     const items = filteredLibraryItems();
     renderContinueShelf(items);
     renderRecentGrid(items);
+    const query = (librarySearchInput?.value || '').trim().toLowerCase();
+    const matchingVoices = (typeof vcStore !== 'undefined' && vcStore.profiles)
+        ? vcStore.profiles.filter(p => !query || (p.name || '').toLowerCase().includes(query))
+        : [];
     const vcSec = document.getElementById('voiceCloneHomeSection');
     if (vcSec) {
-        vcSec.style.display = (libraryFilter === 'voices') ? '' : 'none';
+        const showVoices = (libraryFilter === 'voices') || (query.length > 0 && matchingVoices.length > 0);
+        vcSec.style.display = showVoices ? '' : 'none';
     }
     if (typeof renderVcProfilesSection === 'function') renderVcProfilesSection();
     renderSpotifyLeftRail();
@@ -4169,9 +4300,183 @@ async function openLibraryItem(id, resumeAfterLoad = false) {
     }
 }
 
-if (librarySearchInput) {
-    librarySearchInput.addEventListener('input', renderLibraryHome);
+/* ── Smart Search (Library Books + Voice Profiles + In-PDF Text Search) & Reader Topbar Hover ── */
+let pdfSearchMatches = [];
+let pdfSearchIdx = -1;
+
+function clearPdfSearchHighlights() {
+    document.querySelectorAll('.word-box.hl-search, .word-box.hl-search-cur').forEach(el => {
+        el.classList.remove('hl-search', 'hl-search-cur');
+    });
+    pdfSearchMatches = [];
+    pdfSearchIdx = -1;
 }
+
+function clearSearchInput() {
+    if (librarySearchInput) librarySearchInput.value = '';
+    clearPdfSearchHighlights();
+    const nav = document.getElementById('pdfSearchNav');
+    if (nav) nav.style.display = 'none';
+    if (!document.body.classList.contains('reader-active')) {
+        renderLibraryHome();
+    }
+}
+
+async function runPdfSearch() {
+    const nav = document.getElementById('pdfSearchNav');
+    const countEl = document.getElementById('pdfSearchCount');
+    clearPdfSearchHighlights();
+    const raw = (librarySearchInput?.value || '').trim();
+    if (!raw || !pdfPages.length) {
+        if (nav) nav.style.display = 'none';
+        return;
+    }
+
+    const terms = raw.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) {
+        if (nav) nav.style.display = 'none';
+        return;
+    }
+
+    for (let p = 1; p <= pdfPages.length; p++) {
+        const words = (pdfPages[p - 1] && pdfPages[p - 1].words) || [];
+        for (let i = 0; i < words.length; i++) {
+            const firstText = (words[i].text || '').toLowerCase();
+            if (!firstText.includes(terms[0])) continue;
+            let matchedIndices = [i];
+            let ok = true;
+            for (let t = 1; t < terms.length; t++) {
+                if (i + t >= words.length || !(words[i + t].text || '').toLowerCase().includes(terms[t])) {
+                    ok = false;
+                    break;
+                }
+                matchedIndices.push(i + t);
+            }
+            if (ok) {
+                pdfSearchMatches.push({ page: p, wordIndices: matchedIndices });
+            }
+        }
+    }
+
+    if (nav) nav.style.display = 'inline-flex';
+    if (!pdfSearchMatches.length) {
+        if (countEl) countEl.textContent = '0 / 0';
+        return;
+    }
+    pdfSearchIdx = 0;
+    await focusPdfSearchMatch(0);
+}
+
+async function focusPdfSearchMatch(idx) {
+    if (!pdfSearchMatches.length) return;
+    pdfSearchIdx = ((idx % pdfSearchMatches.length) + pdfSearchMatches.length) % pdfSearchMatches.length;
+    const match = pdfSearchMatches[pdfSearchIdx];
+    const countEl = document.getElementById('pdfSearchCount');
+    if (countEl) countEl.textContent = `${pdfSearchIdx + 1} / ${pdfSearchMatches.length}`;
+
+    await renderPageInto(match.page);
+    if (match.page !== currentPage) setActivePage(match.page, false);
+
+    document.querySelectorAll('.word-box.hl-search, .word-box.hl-search-cur').forEach(el => {
+        el.classList.remove('hl-search', 'hl-search-cur');
+    });
+
+    const pd = pageDOM[match.page];
+    if (pd && pd.wordBoxes) {
+        // Highlight all matches on this page
+        pdfSearchMatches
+            .filter(m => m.page === match.page)
+            .forEach(m => {
+                m.wordIndices.forEach(wi => {
+                    const box = pd.wordBoxes[wi];
+                    if (box) box.classList.add('hl-search');
+                });
+            });
+        // Accentuate & scroll to active match
+        let firstBox = null;
+        match.wordIndices.forEach(wi => {
+            const box = pd.wordBoxes[wi];
+            if (box) {
+                box.classList.add('hl-search-cur');
+                if (!firstBox) firstBox = box;
+            }
+        });
+        if (firstBox) {
+            const cr = viewer.getBoundingClientRect();
+            const wr = firstBox.getBoundingClientRect();
+            viewer.scrollTo({
+                top: viewer.scrollTop + (wr.top - cr.top) - cr.height / 2.6,
+                behavior: 'smooth',
+            });
+        }
+    }
+    pinVisiblePage(match.page);
+    pageInput.value = match.page;
+}
+
+function stepPdfSearch(delta) {
+    if (!pdfSearchMatches.length) return;
+    focusPdfSearchMatch(pdfSearchIdx + delta);
+}
+
+let _pdfSearchDebounce = null;
+if (librarySearchInput) {
+    librarySearchInput.addEventListener('input', () => {
+        if (document.body.classList.contains('reader-active')) {
+            clearTimeout(_pdfSearchDebounce);
+            _pdfSearchDebounce = setTimeout(runPdfSearch, 140);
+        } else {
+            renderLibraryHome();
+        }
+    });
+    librarySearchInput.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            clearSearchInput();
+            librarySearchInput.blur();
+            return;
+        }
+        if (e.key === 'Enter' && document.body.classList.contains('reader-active')) {
+            e.preventDefault();
+            if (pdfSearchMatches.length) stepPdfSearch(e.shiftKey ? -1 : 1);
+            else runPdfSearch();
+        }
+    });
+}
+
+/* Auto-hide / hover-reveal top bar while reading a PDF */
+(function initReaderTopbarHover() {
+    const hoverZone = document.getElementById('topBarHoverZone');
+    const topbar = document.getElementById('spTopbar');
+    if (!hoverZone || !topbar) return;
+    let hideTimer = null;
+
+    const showBar = () => {
+        if (!document.body.classList.contains('reader-active')) return;
+        clearTimeout(hideTimer);
+        document.body.classList.add('topbar-reveal');
+    };
+    const scheduleHide = () => {
+        if (!document.body.classList.contains('reader-active')) return;
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+            const searchFocused = document.activeElement === librarySearchInput;
+            const settingsOpen = document.getElementById('accessPanel')?.classList.contains('open');
+            const hoverBar = topbar.matches(':hover') || hoverZone.matches(':hover');
+            if (!searchFocused && !settingsOpen && !hoverBar) {
+                document.body.classList.remove('topbar-reveal');
+            }
+        }, 260);
+    };
+
+    hoverZone.addEventListener('mouseenter', showBar);
+    topbar.addEventListener('mouseenter', showBar);
+    topbar.addEventListener('mouseleave', scheduleHide);
+    hoverZone.addEventListener('mouseleave', scheduleHide);
+    if (librarySearchInput) {
+        librarySearchInput.addEventListener('focus', showBar);
+        librarySearchInput.addEventListener('blur', scheduleHide);
+    }
+})();
 
 /* ═══════════════════════════════════════════════════════
    File input + drag-and-drop  (auto-load on pick)
