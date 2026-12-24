@@ -2908,6 +2908,109 @@
             .sp-player.sidebar { grid-template-columns: 1fr auto; height: 68px !important; }
             .sp-np-right { display: none; }
         }
+
+        /* ═══════════════════════════════════════════════════════════════════════
+           Mobile-first responsive layer (phones ≤ 720px, incl. Arabic RTL)
+        ═══════════════════════════════════════════════════════════════════════ */
+        @media (max-width: 720px) {
+            html, body { max-width: 100vw; overflow-x: hidden; }
+            body { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+
+            /* Top bar: logo · search · 2 actions */
+            .sp-topbar, body.reader-active .sp-topbar {
+                height: 56px; padding: 0 10px; gap: 8px;
+                display: flex; align-items: center; justify-content: space-between;
+            }
+            .sp-top-left { flex: 0 0 auto; gap: 4px; }
+            .sp-top-left .sp-nav-circle { display: none; }
+            .sp-top-left .m3-logo-img { height: 30px; width: auto; max-width: 92px; }
+            .sp-top-center { flex: 1 1 auto; min-width: 0; }
+            .sp-omnibox { width: 100%; min-width: 0; height: 40px; padding: 0 12px; }
+            .sp-omnibox input { font-size: 16px; min-width: 0; }
+            .sp-omni-browse { display: none; }
+            .sp-top-right { flex: 0 0 auto; gap: 2px; }
+            .sp-top-right #topStudioLink,
+            .sp-top-right #themeToggleBtn { display: none; }
+            .sp-icon-btn { height: 40px; min-width: 40px; padding: 0 8px; }
+            .sp-avatar-pill { width: 36px; height: 36px; }
+
+            /* Workspace: single column, nav rail becomes a horizontal chip strip */
+            .app, .app.inspector-collapsed, body.reader-active .app,
+            body.reader-active .app.inspector-collapsed {
+                grid-template-columns: minmax(0, 1fr) !important;
+                grid-template-rows: auto minmax(0, 1fr);
+                padding: 0 8px 6px; gap: 8px;
+                flex: 1 1 auto; min-height: 0;
+            }
+            body.reader-active .app { grid-template-rows: minmax(0, 1fr); }
+            .sp-rail, body:not(.reader-active) .sp-rail {
+                display: flex !important; flex-direction: row; align-items: center;
+                width: auto; height: 52px; padding: 6px 8px; gap: 8px;
+                overflow-x: auto; overflow-y: hidden; border-radius: 14px;
+                position: static; transform: none; opacity: 1; pointer-events: auto;
+            }
+            body.reader-active .sp-rail,
+            body.reader-active .m3-rail-hover-zone,
+            body.reader-active .m3-topbar-hover-zone { display: none !important; }
+            .sp-rail { justify-content: flex-start !important; }
+            .sp-rail > * { flex: 0 0 auto; width: auto; min-width: 56px; }
+            .sp-rail > .m3-rail-fab { min-width: 40px; }
+            .m3-rail-fab { width: 40px; height: 40px; }
+
+            .viewer { border-radius: 14px; padding: 14px 10px 28px !important; min-height: 0; }
+            .library-home { padding: 14px 14px 36px !important; }
+            .m3-home-header { gap: 10px; padding-bottom: 12px; margin-bottom: 14px; }
+            .m3-home-title-wrap h1 { font-size: 22px; }
+            .doc-grid, .mix-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px; }
+            .doc-shelf { grid-auto-columns: minmax(150px, 44vw); }
+
+            /* Reading Setup becomes a bottom sheet */
+            .app:not(.inspector-collapsed) .sp-inspector,
+            body.reader-active .app:not(.inspector-collapsed) .sp-inspector {
+                display: flex !important;
+                position: fixed; left: 0; right: 0; bottom: 0; top: auto;
+                max-height: 72dvh; z-index: 90;
+                border-radius: 22px 22px 0 0; padding: 16px 16px 28px;
+                box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.22);
+            }
+            .sp-inspector select, .sp-inspector input, .sp-select { font-size: 16px; min-height: 42px; }
+
+            /* Player: two compact rows */
+            .sp-player.sidebar {
+                display: grid !important;
+                grid-template-columns: minmax(0, 1fr) auto !important;
+                grid-template-areas: "meta tools" "ctrl ctrl";
+                height: auto !important; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)) !important;
+                row-gap: 6px; column-gap: 8px;
+            }
+            .sp-np-left { grid-area: meta; min-width: 0; gap: 10px; }
+            .sp-np-thumb { width: 38px; height: 38px; flex-shrink: 0; font-size: 10px; }
+            .sp-np-title { font-size: 13.5px; }
+            .sp-np-status { font-size: 11.5px; }
+            .sp-np-right {
+                grid-area: tools; display: flex !important; gap: 2px; align-items: center;
+            }
+            .sp-np-right .sp-page-mini,
+            .sp-np-right .sp-vol-wrap,
+            .sp-np-right #helpOpenBtn,
+            .sp-np-right #transcriptToggleBtn { display: none !important; }
+            .sp-np-center { grid-area: ctrl; max-width: none; gap: 4px; }
+            .sp-transport-btns { gap: 18px; }
+            .sp-t-btn { min-width: 40px; min-height: 40px; }
+            .sp-play-circle { width: 46px; height: 46px; }
+
+            /* Reader overlays */
+            .m3-sticky-rail { width: min(86vw, 320px); }
+            .access-panel, #accessPanel { left: 8px !important; right: 8px !important; width: auto !important; max-height: 70dvh; overflow-y: auto; }
+            .modal { width: calc(100vw - 24px); max-width: 420px; }
+            .user-menu { right: 8px; left: auto; }
+            html[dir="rtl"] .user-menu { left: 8px; right: auto; }
+            html[dir="rtl"] .sp-np-right { flex-direction: row-reverse; }
+        }
+        @media (max-width: 380px) {
+            .doc-grid, .mix-grid { grid-template-columns: minmax(0, 1fr) !important; }
+            .sp-top-left .m3-logo-img { max-width: 76px; }
+        }
     </style>
 </head>
 <body>
@@ -3834,6 +3937,11 @@ document.getElementById('voiceSelect').addEventListener('change', e => {
     if (selectedVoice.engine === 'voice_clone' && typeof activateBackendProfile === 'function') {
         activateBackendProfile(selectedVoice.name);
     }
+    // Pre-warm the cloud GPU the moment the user picks their cloned voice so the
+    // first sentence doesn't pay the full cold-start penalty.
+    if (selectedVoice.engine === 'voice_clone') {
+        fetch('/voice-clone/warm', { method: 'POST' }).catch(() => {});
+    }
     if (typeof syncVoiceCloneBarBtn === 'function') syncVoiceCloneBarBtn();
     cancelPrefetches();
     scheduleCurrentDocPersist({
@@ -4042,11 +4150,30 @@ async function listLibraryMeta() {
     if (!owner) return [];
     const db = await openLibraryDb();
     const tx = db.transaction(LIBRARY_META_STORE, 'readonly');
-    const items = await idbReq(tx.objectStore(LIBRARY_META_STORE).getAll());
-    // Show the current user's documents, plus any legacy untagged entries
-    // (created before per-user scoping) so existing libraries aren't lost.
-    return (items || [])
-        .filter(it => it.owner === owner || it.owner == null)
+    const items = await idbReq(tx.objectStore(LIBRARY_META_STORE).getAll()) || [];
+
+    // One-time migration: untagged entries (created before per-user scoping or
+    // while signed out) are claimed by the FIRST account that signs in on this
+    // browser. After that, they belong to that account only — so a second
+    // Google account never sees the first account's documents.
+    const legacy = items.filter(it => it.owner == null);
+    if (legacy.length) {
+        let claimedBy = null;
+        try { claimedBy = localStorage.getItem('mnfz_legacy_claimed_by'); } catch (_) {}
+        if (!claimedBy) {
+            try { localStorage.setItem('mnfz_legacy_claimed_by', owner); } catch (_) {}
+            claimedBy = owner;
+        }
+        if (claimedBy === owner) {
+            await new Promise(resolve => {
+                const wtx = db.transaction(LIBRARY_META_STORE, 'readwrite');
+                legacy.forEach(it => { it.owner = owner; wtx.objectStore(LIBRARY_META_STORE).put(it); });
+                wtx.oncomplete = resolve; wtx.onerror = resolve; wtx.onabort = resolve;
+            });
+        }
+    }
+    return items
+        .filter(it => it.owner === owner)
         .sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
 }
 

@@ -717,6 +717,16 @@ def warm() -> None:
         _ensure_worker_locked()
 
 
+def warm_remote() -> None:
+    """Spawn (non-blocking) a ping on the Modal GPU worker so its container boots."""
+    if os.environ.get("MNFZ_MODAL_GPU_VOICE") != "1":
+        return
+    import modal
+
+    worker_cls = modal.Cls.from_name("mnfz", "Qwen3TTSWorker")
+    worker_cls().ping.spawn()
+
+
 def close() -> None:
     global _worker_proc
     with _worker_lock:

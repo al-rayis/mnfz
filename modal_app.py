@@ -80,8 +80,8 @@ gpu_image = (
 
 @app.cls(
     image=gpu_image,
-    gpu=["T4", "L4", "A10G", "L40S"],
-    scaledown_window=120,
+    gpu=["L4", "A10G", "L40S", "T4"],
+    scaledown_window=300,
     timeout=300,
 )
 class Qwen3TTSWorker:
@@ -96,6 +96,10 @@ class Qwen3TTSWorker:
             device_map="cuda:0",
             dtype=dtype,
         )
+
+    @modal.method()
+    def ping(self) -> bool:
+        return True
 
     @modal.method()
     def synthesize(
