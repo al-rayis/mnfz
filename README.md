@@ -32,6 +32,11 @@
 
 **Mnfz** is a calm, editorial PDF audiobook reader designed for deep focus, accessibility, and privacy. It pairs a **paper-like Google Material Design 3** interface with a low-latency lookahead speech synthesis pipeline so you can open any PDF, click any word, and listen with real-time synchronized word and sentence highlighting—using fast offline voices or your own locally cloned voice.
 
+### Mnfz for Mac
+
+Choose **Download for Mac** in the library or visit `/desktop` to choose between the browser and the offline app. The download appears once a release is configured. The Mac app includes its own reader and voice models. It keeps a separate library and works without a Google account. See [building and releasing the Mac app](macos/README.md).
+
+
 ### Key Highlights
 
 - **Synchronized Word-Level PDF Reading:** Server-rendered sharp PDF pages (`PyMuPDF`) with interactive word overlays, live sentence + word tracking, gapless lookahead audio prefetching, and paragraph-by-paragraph transport (`←` / `→`).

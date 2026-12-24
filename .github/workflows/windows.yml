@@ -1,0 +1,47 @@
+name: Build Windows desktop
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/desktop-release]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Build offline installer
+        run: |
+          $env:Path += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          if (-not (Get-Command iscc.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+          python -u windows/build.py
+      - name: Install and test packaged runtime
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\Mnfz"
+          $install = Start-Process output\win\Mnfz-Windows-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($install.ExitCode) { throw "Installer returned $($install.ExitCode)" }
+          & "$app\runtime\python.exe" -B -X utf8 windows/smoke.py
+          if ($LASTEXITCODE) { throw "Runtime check failed" }
+          $gui = Start-Process "$app\Mnfz.exe" -WorkingDirectory $app -ArgumentList '--smoke-test' -PassThru
+          if (-not $gui.WaitForExit(150000) -or $gui.ExitCode) {
+            Get-Content "$app\smoke-*.txt" -ErrorAction Continue
+            throw "WebView2 test failed"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mnfz-Windows
+          path: output/win/Mnfz-Windows-x64.exe*
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

@@ -1,217 +1,95 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr" data-release="__MAC_RELEASE__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>منفذ لسطح المكتب — قريباً</title>
-<meta name="description" content="وكيل ذكاء اصطناعي محلي يحمي خصوصيتك أثناء معالجة مستنداتك الحساسة لإتاحة التعليم الرقمي.">
+<title>Mnfz for Mac</title>
+<script>
+try {
+  const root = document.documentElement;
+  if (localStorage.getItem('mnfz-ui-lang') === 'ar') { root.lang = 'ar'; root.dir = 'rtl'; }
+  root.dataset.theme = localStorage.getItem('mnfz-m3-theme') || 'light';
+} catch (_) {}
+</script>
 <style>
-  :root{
-    --bg-a:#0b1320; --bg-b:#101d2e; --bg-c:#0a1019;
-    --ink:#eef3f8; --ink-soft:#9fb2c4; --ink-faint:#6f8298;
-    --gold:#e6c053; --gold-deep:#c9a227;
-    --card:rgba(22,33,48,.72); --card-border:rgba(230,192,83,.18);
-    --field:rgba(8,14,22,.6); --field-border:rgba(159,178,196,.22);
-    --ok:#46c08d;
-    --font:'Segoe UI',system-ui,-apple-system,'Tahoma','Noto Sans Arabic',sans-serif;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{
-    font-family:var(--font); color:var(--ink); min-height:100vh;
-    background:radial-gradient(1100px 720px at 80% -10%, #15263b 0%, transparent 60%),
-               radial-gradient(900px 600px at 10% 110%, #11203a 0%, transparent 60%),
-               linear-gradient(160deg, var(--bg-a) 0%, var(--bg-b) 52%, var(--bg-c) 100%);
-    line-height:1.7; -webkit-font-smoothing:antialiased; overflow-x:hidden;
-    display:flex; flex-direction:column; align-items:center;
-    padding:32px 20px 56px;
-  }
-  /* Slow drifting aurora glow for a "premium teaser" feel */
-  .aurora{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-  .aurora span{position:absolute;border-radius:50%;filter:blur(70px);opacity:.35;
-    animation:drift 18s ease-in-out infinite}
-  .aurora .g1{width:420px;height:420px;background:#1f6f8b;top:-120px;right:-80px}
-  .aurora .g2{width:380px;height:380px;background:var(--gold-deep);bottom:-140px;left:-60px;
-    animation-delay:-6s;opacity:.18}
-  .aurora .g3{width:300px;height:300px;background:#2a9d8f;top:40%;left:55%;animation-delay:-11s;opacity:.16}
-  @keyframes drift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(24px,-26px) scale(1.12)}}
-
-  .wrap{position:relative;z-index:1;width:100%;max-width:680px}
-
-  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:40px}
-  .brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:inherit}
-  .brand .logo{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;
-    font-size:1.25rem;font-weight:800;color:#0b1320;
-    background:linear-gradient(150deg,var(--gold) 0%,var(--gold-deep) 100%);
-    box-shadow:0 8px 22px rgba(230,192,83,.28)}
-  .brand .b-name{font-weight:800;font-size:1.05rem}
-  .brand .b-sub{display:block;font-size:.72rem;color:var(--ink-faint);font-weight:500}
-  .back-link{color:var(--ink-soft);text-decoration:none;font-size:.85rem;
-    border:1px solid var(--field-border);border-radius:10px;padding:7px 13px;transition:.2s}
-  .back-link:hover{color:var(--ink);border-color:var(--gold-deep)}
-
-  .badge{display:inline-flex;align-items:center;gap:8px;font-size:.78rem;font-weight:700;
-    color:var(--gold);background:rgba(230,192,83,.1);border:1px solid var(--card-border);
-    border-radius:999px;padding:6px 15px;margin-bottom:22px;letter-spacing:.02em}
-  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--gold);
-    box-shadow:0 0 0 0 rgba(230,192,83,.6);animation:pulse 2s infinite}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(230,192,83,.55)}70%{box-shadow:0 0 0 9px rgba(230,192,83,0)}100%{box-shadow:0 0 0 0 rgba(230,192,83,0)}}
-
-  h1{font-size:clamp(1.9rem,5.4vw,2.9rem);line-height:1.25;margin:0 0 16px;font-weight:800;letter-spacing:-.01em}
-  h1 .accent{color:var(--gold)}
-  .lede{font-size:clamp(1rem,2.6vw,1.18rem);color:var(--ink-soft);margin:0 0 30px;max-width:600px}
-
-  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:36px}
-  .feat{background:rgba(255,255,255,.03);border:1px solid var(--field-border);border-radius:14px;
-    padding:16px 14px;text-align:center}
-  .feat .ico{font-size:1.5rem;margin-bottom:8px;display:block}
-  .feat strong{display:block;font-size:.92rem;margin-bottom:3px}
-  .feat span{font-size:.78rem;color:var(--ink-faint);line-height:1.5}
-
-  .card{background:var(--card);border:1px solid var(--card-border);border-radius:20px;
-    padding:28px 26px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-    box-shadow:0 24px 60px rgba(0,0,0,.4)}
-  .card h2{margin:0 0 6px;font-size:1.2rem}
-  .card p.hint{margin:0 0 20px;color:var(--ink-soft);font-size:.9rem}
-
-  form{display:flex;flex-direction:column;gap:13px}
-  .field label{display:block;font-size:.82rem;color:var(--ink-soft);margin-bottom:6px;font-weight:600}
-  .field input{width:100%;padding:13px 15px;border-radius:12px;border:1px solid var(--field-border);
-    background:var(--field);color:var(--ink);font-family:inherit;font-size:.98rem;transition:.2s}
-  .field input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(230,192,83,.16)}
-  .field input::placeholder{color:var(--ink-faint)}
-
-  button.submit{margin-top:6px;padding:14px 18px;border:none;border-radius:12px;cursor:pointer;
-    font-family:inherit;font-size:1rem;font-weight:800;color:#0b1320;
-    background:linear-gradient(150deg,var(--gold) 0%,var(--gold-deep) 100%);
-    box-shadow:0 10px 26px rgba(230,192,83,.28);transition:filter .15s,transform .08s}
-  button.submit:hover:not(:disabled){filter:brightness(1.07)}
-  button.submit:active:not(:disabled){transform:translateY(1px)}
-  button.submit:disabled{opacity:.6;cursor:wait}
-
-  .msg{margin-top:14px;font-size:.9rem;text-align:center;min-height:1.2em}
-  .msg.err{color:#f0a3a0}
-  .privacy-note{margin-top:16px;font-size:.78rem;color:var(--ink-faint);text-align:center}
-
-  /* Success state */
-  .success{text-align:center;padding:10px 4px}
-  .success .check{width:64px;height:64px;border-radius:50%;margin:0 auto 18px;display:grid;place-items:center;
-    font-size:1.9rem;color:#0b1320;background:linear-gradient(150deg,var(--ok),#2f9d75);
-    box-shadow:0 12px 30px rgba(70,192,141,.35)}
-  .success h2{font-size:1.3rem;margin:0 0 10px}
-  .success p{color:var(--ink-soft);margin:0 auto;max-width:420px}
-  .hidden{display:none}
-
-  footer{position:relative;z-index:1;margin-top:44px;color:var(--ink-faint);font-size:.78rem;text-align:center}
-
-  @media(max-width:560px){
-    .features{grid-template-columns:1fr;gap:10px}
-    .feat{display:flex;align-items:center;gap:12px;text-align:right;padding:13px 15px}
-    .feat .ico{margin:0;font-size:1.4rem}
-    .topbar{margin-bottom:28px}
-  }
+:root { --paper:#f6f5f1; --surface:#fffefa; --text:#1f1f1f; --sub:#444746; --line:#dedbd3;
+  --primary:#0b57d0; --on-primary:#fff; --tonal:#d3e3fd; --ink:#041e49; }
+[data-theme=dark] { color-scheme:dark; --paper:#131314; --surface:#1e1f20; --text:#e3e3e3; --sub:#c4c7c5;
+  --line:#414346; --primary:#a8c7fa; --on-primary:#062e6f; --tonal:#0842a0; --ink:#d3e3fd; }
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--text); font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif }
+html:lang(ar) [lang=en], html:lang(en) [lang=ar], [data-release=pending] .available,
+html:not([data-release=pending]) .pending, html:not([data-release=preview]) .preview,
+[data-theme=dark] .light, html:not([data-theme=dark]) .dark { display:none }
+main,header { width:min(940px,92%); margin:auto }
+header { display:flex; align-items:center; justify-content:space-between; padding:24px 0; border-bottom:1px solid var(--line) }
+img { display:block; width:118px }
+button,a { color:var(--primary); font:inherit; cursor:pointer }
+button { border:1px solid var(--line); border-radius:24px; padding:6px 16px; background:var(--surface) }
+h1 { font-size:clamp(30px,5vw,48px); line-height:1.2; letter-spacing:-.03em; margin:clamp(36px,8vh,92px) 0 36px; font-weight:600 }
+:lang(ar) { letter-spacing:normal; line-height:1.65 }
+.choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px }
+section { padding:clamp(22px,3vw,34px); border:1px solid var(--line); border-radius:26px; background:var(--surface); display:flex; flex-direction:column; align-items:flex-start }
+.icon { color:var(--ink); background:var(--tonal); width:54px; height:54px; border-radius:18px; display:grid; place-items:center }
+h2 { margin:20px 0 6px; font-size:25px; line-height:1.3; font-weight:600 }
+p { color:var(--sub); margin:6px 0 16px }
+small { color:var(--sub); font-size:14px; display:block; margin-bottom:24px }
+.action { border-radius:28px; background:var(--primary); color:var(--on-primary); font-weight:600; text-decoration:none;
+  padding:12px 22px; margin-top:auto; text-align:center; display:block }
+.action:hover, button:hover { filter:brightness(.94) }
+.cloud { color:var(--primary); background:transparent; border:1px solid var(--line) }
+.cloud:hover { background:var(--paper) }
+.pending { margin-top:auto; font-weight:600; color:var(--sub) }
+aside { padding:24px 6px 40px; font-size:15px; color:var(--sub) }
+@media(max-width:700px) { .choices {grid-template-columns:minmax(0,1fr)} h1 {margin:24px 0} header {padding:16px 0} }
 </style>
 </head>
 <body>
-
-<div class="aurora"><span class="g1"></span><span class="g2"></span><span class="g3"></span></div>
-
-<div class="wrap">
-
-  <div class="topbar">
-    <a class="brand" href="/" aria-label="منفذ">
-      <span class="logo">م</span>
-      <span class="b-name">منفذ<span class="b-sub">mnfz.tech</span></span>
-    </a>
-    <a class="back-link" href="/">← العودة للرئيسية</a>
+<header>
+  <a href="/"><img class="light" alt="Mnfz" src="/assets/mnfz-logo.png"><img class="dark" alt="Mnfz" src="/assets/mnfz-logo-dark.png"></a>
+  <button type="button" onclick="changeLanguage()"><span lang="en">العربية</span><span lang="ar">English</span></button>
+</header>
+<main>
+  <h1><span lang="en">Where would you like to read?</span><span lang="ar">أين تفضّل القراءة؟</span></h1>
+  <div class="choices">
+    <section>
+      <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M1 20h22M12 6v8m-3-3 3 3 3-3"/></svg></div>
+      <h2><span lang="en">Offline on your Mac</span><span lang="ar">على الماك دون إنترنت</span></h2>
+      <p lang="en">Listen to PDFs in English or Arabic and clone your voice. Books and recordings stay on this Mac. No sign-in required.</p>
+      <p lang="ar">استمع إلى ملفات PDF بالعربية والإنجليزية واستنسخ صوتك. تبقى كتبك وتسجيلاتك على هذا الماك دون الحاجة إلى تسجيل الدخول.</p>
+      <small lang="en">Apple Silicon (M1 or newer) · macOS 15 or later<br>1.9 GB download · 8 GB free for installation.</small>
+      <small lang="ar">ماك بمعالج Apple Silicon ‏(M1 أو أحدث) ونظام macOS 15 أو أحدث. حجم التنزيل ١٫٩ غيغابايت. وفّر ٨ غيغابايت للتثبيت.</small>
+      <small class="preview"><span lang="en">Test build. Apple hasn’t verified this copy.</span><span lang="ar">نسخة تجريبية لم تتحقق منها Apple بعد.</span></small>
+      <a class="action available" href="/desktop/download" download><span lang="en">Download for Mac</span><span lang="ar">تنزيل التطبيق للماك</span></a>
+      <div class="pending"><span lang="en">The Mac download isn’t available yet.</span><span lang="ar">نسخة الماك غير متاحة للتنزيل حتى الآن.</span></div>
+    </section>
+    <section>
+      <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><path d="M6 18h12a4.5 4.5 0 0 0 .3-9 6.5 6.5 0 0 0-12.5.6A4.2 4.2 0 0 0 6 18Z"/></svg></div>
+      <h2><span lang="en">In your browser</span><span lang="ar">في المتصفح</span></h2>
+      <p lang="en">Open Mnfz on your phone or computer. The cloud service processes your PDFs and voice recordings online.</p>
+      <p lang="ar">افتح منفذ على هاتفك أو حاسوبك. تعالج الخدمة السحابية ملفات PDF وتسجيلاتك الصوتية عبر الإنترنت.</p>
+      <small lang="en">Internet required · No installation</small>
+      <small lang="ar">يتطلب اتصالاً بالإنترنت دون تثبيت</small>
+      <a class="action cloud" href="/"><span lang="en">Continue in the cloud</span><span lang="ar">المتابعة عبر السحابة</span></a>
+    </section>
   </div>
-
-  <span class="badge"><span class="dot"></span> قريباً — منتج جديد</span>
-
-  <h1>منفذ <span class="accent">لسطح المكتب</span></h1>
-  <p class="lede">
-    وكيل ذكاء اصطناعي يعمل <strong>محليًا على جهازك</strong> ليحمي خصوصيتك أثناء
-    معالجة مستنداتك الحسّاسة — صُمِّم لإتاحة التعليم الرقمي للجميع، دون أن تغادر
-    بياناتك حاسوبك أبدًا.
-  </p>
-
-  <div class="features">
-    <div class="feat"><span class="ico">🔒</span><strong>خصوصية كاملة</strong><span>تتم المعالجة محليًا، لا ترفع ملفاتك إلى أي خادم.</span></div>
-    <div class="feat"><span class="ico">🧠</span><strong>ذكاء اصطناعي محلي</strong><span>وكيل ذكي يعمل دون اتصال بالإنترنت.</span></div>
-    <div class="feat"><span class="ico">♿</span><strong>إتاحة التعليم</strong><span>يجعل المستندات في متناول الجميع.</span></div>
-  </div>
-
-  <div class="card">
-    <div id="formView">
-      <h2>كن أول من يجرّبه</h2>
-      <p class="hint">سنطلق المنتج قريبًا. أضِف اسمك وبريدك إلى قائمة الانتظار وسنراسلك فور جاهزيته — كأحد أوائل المستخدمين.</p>
-      <form id="waitForm" novalidate>
-        <div class="field">
-          <label for="name">الاسم</label>
-          <input type="text" id="name" name="name" placeholder="اسمك الكامل" autocomplete="name" required>
-        </div>
-        <div class="field">
-          <label for="email">البريد الإلكتروني</label>
-          <input type="email" id="email" name="email" placeholder="you@example.com" autocomplete="email" inputmode="email" dir="ltr" required>
-        </div>
-        <button type="submit" class="submit" id="submitBtn">انضم لقائمة الانتظار</button>
-        <div class="msg" id="msg"></div>
-      </form>
-      <div class="privacy-note">نستخدم بريدك فقط لإشعارك عند الإطلاق. لن نشاركه مع أي جهة.</div>
+  <aside>
+    <div class="available">
+      <strong lang="en">After downloading</strong><strong lang="ar">بعد التنزيل</strong>
+      <p lang="en">Open the ZIP file, then double-click Mnfz. It installs in your Applications folder and opens your library. All voice models are included. To use your own voice, choose Voices and record a sample.</p>
+      <p lang="ar">افتح ملف ZIP ثم انقر مرتين على منفذ. يُثبّت التطبيق نفسه في مجلد التطبيقات ويفتح مكتبتك. جميع النماذج الصوتية مرفقة. لاستخدام صوتك، اختر «الأصوات» وسجّل عيّنة.</p>
     </div>
-
-    <div id="successView" class="success hidden">
-      <div class="check">✓</div>
-      <h2 id="successTitle">تم تسجيلك بنجاح!</h2>
-      <p>شكرًا لانضمامك. ستصلك رسالة على بريدك الإلكتروني فور إطلاق <strong>منفذ لسطح المكتب</strong>، وستكون من أوائل من يحصل على حق الوصول.</p>
-    </div>
-  </div>
-
-  <footer>© 2026 منفذ · mnfz.tech</footer>
-</div>
-
+    <span lang="en">Your Mac and cloud libraries are separate. Open a PDF on your Mac to add it to your offline library.</span>
+    <span lang="ar">مكتبة الماك مستقلة عن مكتبتك السحابية. افتح ملف PDF على الماك لإضافته إلى مكتبتك المحلية.</span>
+  </aside>
+</main>
 <script>
-  const form = document.getElementById('waitForm');
-  const msg = document.getElementById('msg');
-  const btn = document.getElementById('submitBtn');
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    msg.textContent = '';
-    msg.className = 'msg';
-    const name = document.getElementById('name').value.trim();
-    const email = document.getElementById('email').value.trim();
-
-    if (name.length < 2) { msg.textContent = 'الرجاء إدخال اسمك.'; msg.className = 'msg err'; return; }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'الرجاء إدخال بريد إلكتروني صحيح.'; msg.className = 'msg err'; return; }
-
-    btn.disabled = true;
-    const original = btn.textContent;
-    btn.textContent = 'جارٍ التسجيل…';
-    try {
-      const res = await fetch('/waitlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        msg.textContent = data.error || 'تعذّر التسجيل، حاول مرة أخرى.';
-        msg.className = 'msg err';
-        btn.disabled = false; btn.textContent = original;
-        return;
-      }
-      if (data.status === 'exists') {
-        document.getElementById('successTitle').textContent = 'أنت مسجّل بالفعل!';
-      }
-      document.getElementById('formView').classList.add('hidden');
-      document.getElementById('successView').classList.remove('hidden');
-    } catch (err) {
-      msg.textContent = 'تعذّر الاتصال بالخادم، حاول مرة أخرى.';
-      msg.className = 'msg err';
-      btn.disabled = false; btn.textContent = original;
-    }
-  });
+function changeLanguage() {
+  const root = document.documentElement;
+  root.lang = root.lang === 'ar' ? 'en' : 'ar';
+  root.dir = root.lang === 'ar' ? 'rtl' : 'ltr';
+  localStorage.setItem('mnfz-ui-lang', root.lang);
+}
 </script>
 </body>
 </html>

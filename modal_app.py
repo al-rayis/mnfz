@@ -15,7 +15,7 @@ import os
 import modal
 
 # Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
-BUILD_ID = "2026-12-24-animated-logo"
+BUILD_ID = "2026-12-24-desktop-download"
 APP_DIR = "/app"
 DATA_DIR = "/data"
 QWEN_MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"

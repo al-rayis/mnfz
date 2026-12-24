@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr" data-theme="light">
+<html data-runtime="__MNFZ_MODE__" lang="en" dir="ltr" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -642,7 +642,7 @@
         </a>
         <div class="title-group">
           <h1 id="studioTitle">Voice Clone Studio</h1>
-          <span id="studioSub">100% Local Apple MLX · Manage saved profiles &amp; line-by-line direction</span>
+          <span id="studioSub">Manage saved voices</span>
         </div>
       </div>
       <div class="topbar-actions">
@@ -674,7 +674,7 @@
           <div class="section-hdr" style="margin-bottom:10px">
             <div>
               <h2 id="savedVoicesHdr">Saved Voices</h2>
-              <div class="sub-hint" id="savedVoicesSub">All voice profiles stored on your Mac</div>
+              <div class="sub-hint" id="savedVoicesSub">Saved voice profiles</div>
             </div>
             <button class="pill-btn sm filled" id="newVoiceTopBtn" type="button" onclick="openEnrollModal()">+ New Voice</button>
           </div>
@@ -872,14 +872,15 @@
       try { localStorage.setItem('mnfz-ui-lang', st.lang); } catch (_) {}
 
       setTxt('studioTitle', ar ? 'استوديو البصمة الصوتية' : 'Voice Clone Studio');
-      setTxt('studioSub', ar ? 'معالجة محلية ١٠٠٪ عبر Apple MLX · إدارة الأصوات والتحكم بكل سطر' : '100% Local Apple MLX · Manage saved profiles & line-by-line direction');
+      const offline = document.documentElement.dataset.runtime === 'desktop';
+      setTxt('studioSub', !offline ? (ar ? 'تتم معالجة التسجيلات على خادم منفذ' : 'Mnfz processes recordings on the server') : ar ? 'المعالجة على هذا الجهاز · إدارة الأصوات والتحكم بكل سطر' : 'Offline · Manage saved voices and direct each line');
       setTxt('backLibTxt', ar ? 'العودة إلى المكتبة' : 'Back to Library');
       if (!st.seqActive) setTxt('playSeqBtn', ar ? '▶ تشغيل التسلسل' : '▶ Play Sequence');
       setTxt('renderAllBtn', ar ? 'توليد الكل' : 'Synthesize All');
       setTxt('exportMp3Btn', ar ? 'تصدير MP3' : 'Export MP3');
       setTxt('langBtn', ar ? 'English' : 'العربية');
       setTxt('savedVoicesHdr', ar ? 'الأصوات المحفوظة' : 'Saved Voices');
-      setTxt('savedVoicesSub', ar ? 'جميع البصمات الصوتية المخزنة على جهازك' : 'All voice profiles stored on your Mac');
+      setTxt('savedVoicesSub', !offline ? (ar ? 'الأصوات المحفوظة على الخادم' : 'Profiles saved on the server') : ar ? 'جميع البصمات الصوتية المخزنة على جهازك' : 'Saved voice profiles');
       setTxt('newVoiceTopBtn', ar ? '+ صوت جديد' : '+ New Voice');
       setTxt('profSettingsHdr', ar ? 'إعدادات الصوت' : 'Profile Settings');
       setTxt('profSettingsSub', ar ? 'تُحفظ تلقائياً لاستخدامها عند قراءة الكتب' : 'Saved to this profile for book reading');

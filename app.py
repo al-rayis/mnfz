@@ -1,7 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks, HTTPException, Header, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, Response, StreamingResponse, RedirectResponse
 from pydantic import BaseModel
 from pydub import AudioSegment, effects
 import fitz
@@ -27,7 +27,8 @@ from contextlib import asynccontextmanager
 import anyio.to_thread
 
 _env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-if os.path.isfile(_env_path):
+DESKTOP = os.environ.get("MNFZ_DESKTOP") == "1"
+if not DESKTOP and os.path.isfile(_env_path):
     with open(_env_path, "r", encoding="utf-8") as _envf:
         for _line in _envf:
             _line = _line.strip()
@@ -46,7 +47,8 @@ import voice_clone
 import auth
 import synth_pipeline as pipeline
 
-auth.init_db()
+if not DESKTOP:
+    auth.init_db()
 
 log = logging.getLogger("uvicorn.error")
 
@@ -223,7 +225,7 @@ def piper_synth(text: str, voice: str, output_path: str,
             log.warning("Warm piper worker unavailable, running one-shot: %s", e)
 
     proc = subprocess.Popen(
-        [PIPER_EXEC, "--model", model_path, "--output_file", output_path],
+        [*pipeline.piper_command(PIPER_EXEC), "--model", model_path, "--output_file", output_path],
         stdin=subprocess.PIPE,
     )
     deadline = time.monotonic() + SYNTH_TIMEOUT_S
@@ -429,12 +431,32 @@ class WaitlistRequest(BaseModel):
     email: str = ""
 
 
+MAC_ARCHIVE = "Mnfz-Apple-Silicon.zip"
+
+
+def mac_download():
+    """Serve an explicitly enabled local build or redirect to the release host."""
+    url = os.environ.get("MNFZ_MAC_DOWNLOAD_URL", "").strip()
+    if re.fullmatch(r"https://[^/\s]+/[^\s]+", url):
+        return RedirectResponse(url, status_code=302)
+    path = os.path.join(os.path.dirname(__file__), "output", "mac", MAC_ARCHIVE)
+    if os.environ.get("MNFZ_PREVIEW_MAC") == "1" and os.path.isfile(path):
+        return FileResponse(path, filename=MAC_ARCHIVE, media_type="application/zip")
+    return None
+
+
 @app.get("/desktop")
 def desktop_page():
-    """Coming-soon landing page for Mnfz Desktop with a waitlist form."""
     with open("desktop.html", "r", encoding="utf-8") as f:
         html = f.read()
-    return HTMLResponse(html, headers={"Cache-Control": "no-store, max-age=0"})
+    download = mac_download()
+    state = "preview" if isinstance(download, FileResponse) else "ready" if download else "pending"
+    return HTMLResponse(html.replace("__MAC_RELEASE__", state), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/desktop/download")
+def download_desktop():
+    return mac_download() or RedirectResponse("/desktop", status_code=302)
 
 
 @app.post("/waitlist")
@@ -502,6 +524,7 @@ def read_root():
         html = f.read()
     client_id = os.environ.get("GOOGLE_CLIENT_ID", "")
     html = html.replace("__GOOGLE_CLIENT_ID_PLACEHOLDER__", client_id)
+    html = html.replace("__MNFZ_MODE__", "desktop" if DESKTOP else "cloud")
     return HTMLResponse(
         html,
         headers={"Cache-Control": "no-store, max-age=0"},
@@ -537,7 +560,7 @@ def list_voices():
     kokoro_status = kokoro_voice.availability()
     if kokoro_status["available"]:
         voices.extend(kokoro_voice.list_voices())
-    else:
+    elif not DESKTOP:
         voices.append({
             "name": "",
             "engine": "kokoro",
@@ -547,7 +570,8 @@ def list_voices():
             "diagnostics": kokoro_status,
         })
     # Azure Arabic neural voices, if credentials are configured.
-    voices.extend(azure_voice.list_voices())
+    if not DESKTOP:
+        voices.extend(azure_voice.list_voices())
     # tiny-voca Arabic voice, if its model files are in models/.
     voices.extend(tinyvoca_voice.list_voices())
     # Local user voice clone (Qwen3-TTS MLX on-device).
@@ -985,7 +1009,7 @@ class VoiceCloneExportRequest(BaseModel):
 @app.get("/voice-studio")
 def voice_studio_page():
     with open("voice_studio.html", "r", encoding="utf-8") as f:
-        html = f.read()
+        html = f.read().replace("__MNFZ_MODE__", "desktop" if DESKTOP else "cloud")
     return HTMLResponse(html, headers={"Cache-Control": "no-store, max-age=0"})
 
 

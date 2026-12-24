@@ -293,6 +293,12 @@ def start_cache_sweeper(cache_dir: str, max_mb: int, interval_s: int) -> None:
 
 # ── Warm Piper worker ─────────────────────────────────────────────────────────
 
+def piper_command(executable: str) -> list[str]:
+    if sys.platform == "win32" and os.environ.get("MNFZ_DESKTOP") == "1":
+        return [executable, "-B", "-X", "utf8", "-u", "-m", "piper"]
+    return [executable]
+
+
 class PiperWorker:
     """A long-lived `piper --output_dir` process holding one model in memory.
 
@@ -316,7 +322,7 @@ class PiperWorker:
     def _ensure(self) -> subprocess.Popen:
         if self._proc is None or self._proc.poll() is not None:
             self._proc = subprocess.Popen(
-                [self._exec, "--model", self._model, "--output_dir", self._dir],
+                [*piper_command(self._exec), "--model", self._model, "--output_dir", self._dir],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,

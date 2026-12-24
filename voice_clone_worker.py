@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Persistent local Qwen3-TTS MLX worker subprocess for Mnfz (SimpleTTS).
+Persistent local Qwen3-TTS worker for Mnfz (MLX on Mac, ONNX on Windows).
 Runs inside ~/.local/share/rayis-voice/venv (Python 3.12 + Apple MLX) completely offline.
 Communicates over JSON lines on a dedicated protocol pipe so library stdout logs never corrupt JSON.
 """
@@ -22,10 +22,15 @@ _PROTO_FD = os.dup(sys.stdout.fileno())
 os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
 _PROTO_OUT = os.fdopen(_PROTO_FD, "w", encoding="utf-8", buffering=1)
 
-import mlx.core as mx
 import numpy as np
-from mlx_audio.tts.utils import load as load_tts_model
-from mlx_audio.tts.models.qwen3_tts.qwen3_tts import load_audio
+
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    from run_clone_onnx import Qwen3TtsOnnxCloneEngine
+else:
+    import mlx.core as mx
+    from mlx_audio.tts.utils import load as load_tts_model
+    from mlx_audio.tts.models.qwen3_tts.qwen3_tts import load_audio
 
 VOICE_ROOT = Path.home() / ".local/share/rayis-voice"
 MODEL_DIR = Path(os.environ.get("QWEN_TTS_MODEL_DIR", str(VOICE_ROOT / "qwen")))
@@ -131,7 +136,7 @@ def compute_peaks(samples: np.ndarray, bars: int = 72) -> list[float]:
 class Worker:
     def __init__(self) -> None:
         t0 = time.time()
-        self.model = load_tts_model(str(MODEL_DIR))
+        self.model = (Qwen3TtsOnnxCloneEngine if WINDOWS else load_tts_model)(str(MODEL_DIR))
         self.sr = int(self.model.sample_rate)
         self.ref_cache: dict[str, tuple[float, mx.array]] = {}
         sys.stderr.write(f"[voice_clone_worker] Model ready in {time.time() - t0:.2f}s (sr={self.sr})\n")
@@ -221,7 +226,7 @@ class Worker:
         if not phrases:
             raise ValueError("No speakable text provided.")
 
-        ref_mx = self.get_ref_audio(ref_wav)
+        ref_mx = None if WINDOWS else self.get_ref_audio(ref_wav)
         base_seed = int(cfg.get("seed", 38))
         lang_pref = str(cfg.get("lang_code", "auto"))
         temp = float(cfg.get("temperature", 0.68))
@@ -243,23 +248,22 @@ class Worker:
             # Retry with offset seed once if silence occurs
             seg_raw = None
             for attempt in range(2):
-                mx.random.seed(base_seed + idx + attempt * 37)
-                chunks = list(
-                    self.model.generate(
-                        text=phrase,
-                        ref_audio=ref_mx,
-                        ref_text=ref_text,
-                        lang_code=lang,
-                        temperature=temp,
-                        top_k=top_k,
-                        top_p=top_p,
-                        repetition_penalty=rep_pen,
-                        max_tokens=max_tok,
+                seed = base_seed + idx + attempt * 37
+                params = dict(text=phrase, ref_text=ref_text, temperature=temp,
+                              top_k=top_k, top_p=top_p, repetition_penalty=rep_pen)
+                if WINDOWS:
+                    wave, _, _ = self.model.synthesize(
+                        ref_audio=ref_wav, language=lang, seed=seed, max_new_tokens=max_tok, **params
                     )
-                )
-                if not chunks:
-                    continue
-                cand = np.concatenate([np.asarray(c.audio).flatten() for c in chunks]).astype(np.float32)
+                    cand = np.asarray(wave, dtype=np.float32).reshape(-1)
+                else:
+                    mx.random.seed(seed)
+                    chunks = list(self.model.generate(
+                        ref_audio=ref_mx, lang_code=lang, max_tokens=max_tok, **params
+                    ))
+                    if not chunks:
+                        continue
+                    cand = np.concatenate([np.asarray(c.audio).flatten() for c in chunks]).astype(np.float32)
                 ix = np.flatnonzero(np.abs(cand) > 0.032)
                 if len(ix) > 0:
                     seg_raw = (cand, ix)
