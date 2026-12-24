@@ -1,4 +1,5 @@
 """Private backend for the Windows WebView2 and macOS WebKit windows."""
+import mimetypes
 import os
 from pathlib import Path
 import secrets
@@ -44,6 +45,8 @@ def configure():
 
 
 def create_app(token):
+    # The Windows registry can give .mjs a non-script type, which blocks PDF.js.
+    mimetypes.add_type("text/javascript", ".mjs")
     from fastapi import Request, Response
     from fastapi.staticfiles import StaticFiles
     from app import app

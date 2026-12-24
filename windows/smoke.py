@@ -1,9 +1,11 @@
 """Run using the installed interpreter, with network-based model loading disabled."""
 import json
+import mimetypes
 from pathlib import Path
 import subprocess
 import sys
 
+print("System type for .mjs:", mimetypes.guess_type("pdf.min.mjs")[0])
 import server
 server.configure()
 import fitz
