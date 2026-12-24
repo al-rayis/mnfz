@@ -6904,9 +6904,10 @@ function handleGoogleCredential(response) {
             closeAuthModal();
         } else {
             console.error('Google auth failed:', data && data.error ? data.error : data);
+            alert('Google sign-in failed: ' + ((data && (data.error || data.detail)) || 'unknown error'));
         }
     })
-    .catch(err => console.error('Google auth error:', err));
+    .catch(err => { console.error('Google auth error:', err); alert('Google sign-in error: ' + err); });
 }
 
 // Show the Google profile photo, falling back to a colored initial circle when
@@ -7097,21 +7098,34 @@ document.addEventListener('keydown', function(e) {
 })();
 
 function startGoogleLogin() {
-    const CLIENT_ID = document.querySelector('meta[name="google-client-id"]')
-        ? document.querySelector('meta[name="google-client-id"]').content : '';
-    if (!CLIENT_ID) return;
-    const nonce = crypto.randomUUID();
-    localStorage.setItem('mnfz_nonce', nonce);
-    const redirectUri = window.location.origin;
-    const scope = 'email profile';
-    const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' +
-        'client_id=' + CLIENT_ID +
-        '&redirect_uri=' + encodeURIComponent(redirectUri) +
-        '&response_type=id_token' +
-        '&scope=' + encodeURIComponent(scope) +
-        '&nonce=' + nonce +
-        '&prompt=select_account';
-    window.location.href = authUrl;
+    try {
+        const meta = document.querySelector('meta[name="google-client-id"]');
+        const CLIENT_ID = meta ? meta.content : '';
+        if (!CLIENT_ID) { alert('Google sign-in is not configured on this server.'); return; }
+        // crypto.randomUUID() is missing on older iOS/Android WebViews — fall back.
+        let nonce;
+        try { nonce = crypto.randomUUID(); } catch (_) {
+            const a = new Uint8Array(16);
+            (window.crypto || window.msCrypto).getRandomValues(a);
+            nonce = Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+        }
+        try { localStorage.setItem('mnfz_nonce', nonce); } catch (_) {}
+        try { sessionStorage.setItem('mnfz_nonce', nonce); } catch (_) {}
+        // Always use the canonical apex origin registered with Google.
+        const redirectUri = window.location.origin;
+        const scope = 'email profile';
+        const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' +
+            'client_id=' + encodeURIComponent(CLIENT_ID) +
+            '&redirect_uri=' + encodeURIComponent(redirectUri) +
+            '&response_type=id_token' +
+            '&scope=' + encodeURIComponent(scope) +
+            '&nonce=' + encodeURIComponent(nonce) +
+            '&prompt=select_account';
+        window.location.assign(authUrl);
+    } catch (err) {
+        console.error('Google login failed to start:', err);
+        alert('Could not start Google sign-in: ' + (err && err.message ? err.message : err));
+    }
 }
 
 // Handle redirect back from Google (token in URL hash)
@@ -7123,8 +7137,9 @@ function startGoogleLogin() {
     if (!credential) return;
     // Clean URL
     history.replaceState(null, '', window.location.pathname);
-    const nonce = localStorage.getItem('mnfz_nonce') || '';
-    localStorage.removeItem('mnfz_nonce');
+    let nonce = '';
+    try { nonce = localStorage.getItem('mnfz_nonce') || sessionStorage.getItem('mnfz_nonce') || ''; } catch (_) {}
+    try { localStorage.removeItem('mnfz_nonce'); sessionStorage.removeItem('mnfz_nonce'); } catch (_) {}
     handleGoogleCredential({ credential: credential, nonce: nonce });
 })();
 </script>
