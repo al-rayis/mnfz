@@ -4,6 +4,9 @@ import mimetypes
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
+import time
+import wave
 
 print("System type for .mjs:", mimetypes.guess_type("pdf.min.mjs")[0])
 import server
@@ -26,11 +29,31 @@ doc.new_page().insert_text((40, 50), "Offline reader")
 assert app._parse_pdf(doc.tobytes())[0] == 1
 doc.close()
 print("PDF extraction, FFmpeg, Piper and TinyVoca ready")
+
+def clone_check(folder):
+    """Enrol a machine-generated reference, then speak English and Arabic with it."""
+    reference = ("The library opens early in the morning, and readers quietly "
+                 "choose a book before the day begins.")
+    source = Path(folder) / "reference.wav"
+    app.piper_synth(reference, "en_US-lessac-medium", str(source))
+    profile = voice_clone.enroll_voice(source.read_bytes(), source.name, "Package check", reference)
+    try:
+        for language, text in (("English", "Your book is ready to read."),
+                               ("Arabic", "مرحبا بكم في منفذ.")):
+            output = Path(folder) / (language + ".wav")
+            started = time.time()
+            voice_clone.synthesize(text, profile["id"], str(output))
+            with wave.open(str(output)) as audio:
+                seconds = audio.getnframes() / audio.getframerate()
+                samples = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2")
+            assert 0.5 < seconds < 20 and np.abs(samples).max() > 1000, (language, seconds)
+            print(f"Cloned {language}: {seconds:.1f}s of audio in {time.time() - started:.0f}s")
+    finally:
+        voice_clone.delete_profile(profile["id"])
+
+
 try:
-    proc = voice_clone._ensure_worker_locked()
-    proc.stdin.write('{"cmd":"ping"}\n')
-    proc.stdin.flush()
-    assert json.loads(proc.stdout.readline())["pong"]
-    print("ONNX voice worker ready")
+    with tempfile.TemporaryDirectory() as folder:
+        clone_check(folder)
 finally:
     voice_clone.close()
