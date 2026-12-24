@@ -1011,6 +1011,16 @@ def get_voice_clone_state():
     return _voice_clone_state_payload()
 
 
+@app.post("/voice-clone/warm")
+def warm_voice_clone_endpoint():
+    """Fire-and-forget: wake the cloud GPU worker (no-op on local MLX)."""
+    try:
+        voice_clone.warm_remote()
+    except Exception as e:  # never fail the UI over a warm-up
+        log.warning("voice-clone warm_remote skipped: %s", e)
+    return {"ok": True}
+
+
 @app.post("/voice-clone/enroll")
 async def enroll_voice_clone(
     audio: UploadFile = File(...),
