@@ -17,3 +17,14 @@ node_modules/
 .wrangler/
 worker-configuration.d.ts
 .dev.vars
+
+# Local scratch, prompts & build artifacts
+.venv/
+.claude/
+tmp/
+output/
+reviews/
+MNFZ_*_PROMPT.md
+PERF_IMPROVEMENT_AGENT_PROMPT.md
+*.pptx
+Mnfz_Mada_Application.pdf

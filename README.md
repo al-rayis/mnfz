@@ -1,227 +1,165 @@
-# منفذ (Mnfz) — قارئ PDF ناطق بالعربية
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="static/mnfz-logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="static/mnfz-logo.png">
+    <img alt="Mnfz" src="static/mnfz-logo.png" width="260">
+  </picture>
+</p>
 
-منصة نطق عربية أولاً، تقرأ ملفات PDF بصوت مسموع مع تظليل متزامن للنص، وتدعم عدة محركات صوتية، وتعمل بالكامل على الجهاز محلياً دون حاجة للاتصال السحابي.
+<h3 align="center">Paper-Like Bilingual PDF-to-Speech Reader &amp; Local Voice Cloning Studio</h3>
 
-مُقدَّم لجائزة **مدى للابتكار** في التكنولوجيا المساعدة.
+<p align="center">
+  Read any English or Arabic PDF aloud with synchronized word-level highlighting, distraction-free margin sticky notes, and 100% local zero-shot voice cloning on Apple Silicon.
+</p>
 
----
-
-## لقطات الشاشة
-
-### الصفحة الرئيسية
-| الوضع الفاتح | الوضع الداكن |
-|---|---|
-| ![Home light](screenshots/deck_home_light.png) | ![Home dark](screenshots/deck_home_dark.png) |
-
-### القارئ (المشغل)
-| الوضع الفاتح | الوضع الداكن |
-|---|---|
-| ![Player light](screenshots/player_light.png) | ![Player dark](screenshots/player_dark.png) |
-
-### الجوال
-| الوضع الفاتح | الوضع الداكن |
-|---|---|
-| ![Mobile light](screenshots/mobile_light.png) | ![Mobile dark](screenshots/mobile_dark.png) |
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0B57D0.svg?style=flat-square" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11 | 3.12">
+  <img src="https://img.shields.io/badge/FastAPI-Backend-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Apple%20MLX-Qwen3--TTS%200.6B-1F1F1F?style=flat-square&logo=apple&logoColor=white" alt="Apple MLX">
+  <img src="https://img.shields.io/badge/Languages-English%20%7C%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9%20RTL-0B57D0?style=flat-square" alt="Bilingual English and Arabic RTL">
+</p>
 
 ---
 
-## المزايا
+## Overview
 
-- **عربي أولاً — واجهة ثنائية اللغة:** دعم كامل للغة العربية مع إمكانية التبديل للإنجليزية.
-- **نطق محلي دون إنترنت:** يستخدم [Piper TTS](https://github.com/rhasspy/piper) لنطق طبيعي سريع بدون اتصال.
-- **أصوات عالية الجودة:** Kokoro (8 أصوات) و Azure Speech (10 أصوات، تشمل العربية) اختياري.
-- **تسجيل الملاحظات الصوتية:** تسجيل وإعادة تشغيل الملاحظات المنطوقة داخل التطبيق.
-- **تظليل متزامن:** عرض PDF.js مع تظليل للنص متزامن مع الصوت على مستوى الكلمة.
-- **مكتبة محلية:** متابعة تقدم القراءة عبر مستندات متعددة مع حفظ الموضع.
-- **الوضع الداكن:** دعم كامل للوضعين الفاتح والداكن مع حفظ التفضيل.
-- **اختصارات لوحة المفاتيح:** مسافة (تشغيل/إيقاف)، الأسهم (تنقل الصفحات)، ومفاتيح A/M/G/F/N.
-- **دعم Docker:** ملف `Dockerfile` جاهز للنشر باستخدام الحاويات.
-- **دعم الشاشات عالية الدقة:** عرض واضح على شاشات Retina.
+**Mnfz** is a calm, editorial PDF audiobook reader designed for deep focus, accessibility, and privacy. It pairs a **paper-like Google Material Design 3** interface with a low-latency lookahead speech synthesis pipeline so you can open any PDF, click any word, and listen with real-time synchronized word and sentence highlighting—using fast offline voices or your own locally cloned voice.
 
----
+### Key Highlights
 
-## التثبيت
-
-1. إنشاء بيئة افتراضية:
-   ```bash
-   python3 -m venv .venv311
-   source .venv311/bin/activate
-   ```
-2. تثبيت المكتبات:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. تحميل نماذج Piper الصوتية (`en_US-lessac-medium.onnx` مثلاً) داخل مجلد `models/`.
-4. للأصوات العربية عبر Azure، عيّن المتغيرات:
-   ```bash
-   export AZURE_SPEECH_KEY=your_key
-   export AZURE_SPEECH_REGION=eastus
-   ```
-5. فعّل Azure في ملف `.env`:
-   ```
-   AZURE_TTS_ENABLED=1
-   ```
+- **Synchronized Word-Level PDF Reading:** Server-rendered sharp PDF pages (`PyMuPDF`) with interactive word overlays, live sentence + word tracking, gapless lookahead audio prefetching, and paragraph-by-paragraph transport (`←` / `→`).
+- **100% Local Zero-Shot Voice Cloning (Apple MLX):** Record a 10–14 second calibration clip (or upload an audio sample) to create multiple named voice profiles powered by **Qwen3-TTS 0.6B (4-bit)** locally on Apple Silicon—with zero cloud uploads and automatic leading-sibilant cleanup.
+- **Dedicated Voice Clone Studio (`/voice-studio`):** Fine-tune saved voice profiles with tone presets, speed, pitch shift, warmth/clarity EQ, temperature, top-p/top-k, repetition penalty, per-line seed re-rolling, waveform previews, and 48 kHz `-16 LUFS` MP3/WAV export.
+- **Distraction-Free Reading Mode:** Opening a PDF automatically hides both the top search bar and the left library rail so the page fills the screen; hover near the top or side edge to reveal them smoothly.
+- **Red Highlighting Pen & Paper Margin Sticky Notes (`H`):** Click or drag across any words on a PDF page with the fine red highlighter pen to paint translucent red highlights and attach auto-saving sticky notes along the margin.
+- **Smart Search (Library + In-PDF):** Search across your books and saved voice profiles from the Library, or search directly inside an open PDF with live match counts (`1 / 5`), highlights, and `Enter` / `Shift+Enter` jumping.
+- **Bilingual English & Arabic (Full RTL):** English-first by default with a **Language** (`English` / `العربية`) switcher in Settings, complete right-to-left layout mirroring, automatic per-paragraph language detection (`Auto — Match Text Language`), and offline Arabic voices (**TinyVoca** + **Piper**).
+- **Focus & Accessibility Tools (`A`):** High Contrast mode, ADHD Focus Mode (dims inactive pages), mouse-tracking Reading Guide, Reduce Motion, and an Extracted Readable Transcript drawer with scalable text size.
 
 ---
-
-## التشغيل
-
-```bash
-cd ~/SimpleTTS
-source .venv311/bin/activate
-uvicorn app:app --host 0.0.0.0 --port 8001
-```
-
-افتح `http://localhost:8001` في المتصفح.
-
----
-
-## Docker
-
-```bash
-docker build -t mnfz .
-docker run -p 8001:8001 mnfz
-```
-
----
-
-## محركات الصوت
-
-| المحرك | عدد الأصوات | الاتصال |
-|---|---|---|
-| Piper | 2 (إنجليزية) | بدون إنترنت |
-| Kokoro | 8 (متعدد اللغات) | بدون إنترنت |
-| Azure | 10 (تشمل العربية) | سحابي (اختياري) |
-| tiny-voca | 8 (عربية فصحى بأربعة أساليب، يضيف التشكيل تلقائياً) | بدون إنترنت (اختياري، النص غير العربي يُقرأ بصوت Piper) |
-
----
-
-## هيكل المشروع
-
-```
-SimpleTTS/
-├── app.py              # واجهة FastAPI الخلفية + معالجة PDF والنطق
-├── index.html           # واجهة أمامية (Vanilla JS + PDF.js)
-├── azure_voice.py       # تكامل Azure TTS
-├── kokoro_voice.py      # تكامل Kokoro TTS
-├── tinyvoca_voice.py    # صوت tiny-voca العربي
-├── third_party/         # شيفرة tiny-voca و CATT (Apache-2.0)
-├── desktop.py           # تكامل سطح المكتب
-├── build_deck.py        # بناء العرض التقديمي
-├── capture_screens.py   # أداة التقاط الشاشات
-├── DEVLOG.md            # سجل التطوير (28 جلسة)
-├── screenshots/         # لقطات الشاشة
-├── deck_assets/         # صور العرض التقديمي
-├── Dockerfile           # بناء الحاوية
-└── requirements.txt     # مكتبات Python المطلوبة
-```
-
----
-
-## حقوق النشر
-
-مستوحى أصلاً من [Gyyyn/OpenWebTTS](https://github.com/Gyyyn/OpenWebTTS). أُعيد بناؤه وتوسيعه بشكل كبير مع واجهة عربية أولاً، ومحركات نطق متعددة، وملاحظات صوتية، ونظام مكتبة، وطلب جائزة مدى للابتكار.
-
-صوت tiny-voca العربي من [oddadmix/tiny-voca-arabic-v2.1](https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1) المبني على [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) لمحمد نظيم، مع مُشكِّل [CATT](https://github.com/abjadai/catt). التفاصيل في `third_party/README.md`.
-
----
-
-# منفذ (Mnfz) — Arabic-First Accessibility TTS
-
-An Arabic-first, local text-to-speech PDF reader built for accessibility and focus. Reads PDFs aloud with real-time page-level highlighting, supports multiple voice engines, and runs entirely on-device — no cloud required.
-
-Applied to the **Mada Innovation Award** for accessibility technology.
 
 ## Screenshots
 
-### Home Page
-| Light | Dark |
-|---|---|
-| ![Home light](screenshots/deck_home_light.png) | ![Home dark](screenshots/deck_home_dark.png) |
+### Paper-Like Material 3 Library
+Clean, uncluttered paper surfaces with light mode by default, Google Material 3 dark mode support, and instant search across books and voice profiles.
 
-### Reader (Player)
-| Light | Dark |
-|---|---|
-| ![Player light](screenshots/player_light.png) | ![Player dark](screenshots/player_dark.png) |
+<p align="center">
+  <img src="docs/screenshots/library.png" alt="Mnfz Library View" width="920">
+</p>
 
-### Mobile
-| Light | Dark |
-|---|---|
-| ![Mobile light](screenshots/mobile_light.png) | ![Mobile dark](screenshots/mobile_dark.png) |
+### Distraction-Free PDF Reader with Red Pen & Margin Sticky Notes
+Auto-hiding top bar and left rail, translucent red highlighting pen (`H`), warm paper margin sticky notes, and paragraph-level playback controls.
 
-## Features
+<p align="center">
+  <img src="docs/screenshots/reader-sticky-notes.png" alt="Mnfz PDF Reader with Red Highlighting Pen and Margin Sticky Notes" width="920">
+</p>
 
-- **Arabic-First Bilingual UI:** Full RTL support with English toggle — built for Arabic-speaking users first.
-- **Local Offline TTS:** Uses [Piper TTS](https://github.com/rhasspy/piper) for fast, natural-sounding offline speech.
-- **High-Quality Voices:** Kokoro (8 voices) and optional Azure Speech (10 voices) for more natural pronunciation.
-- **Voice Note-Taking:** Record and replay spoken notes directly in the app.
-- **Synchronized Highlighting:** PDF.js rendering with audio-timed word-level highlighting.
-- **Library Shelf:** Track reading progress across multiple documents with saved positions.
-- **Dark Mode:** Full light/dark theme support with persistent preference.
-- **Keyboard Shortcuts:** Space (play/pause), ←/→ (page nav), S (stop), A/M/G/F/N for navigation.
-- **Docker Support:** `Dockerfile` included for containerized deployment.
-- **High-DPI Support:** Crisp text rendering on Retina displays.
+### Voice Clone Studio (`/voice-studio`)
+Manage multiple saved local voice profiles, tune prosody and EQ, direct scripts line by line, and export broadcast-mastered MP3 or WAV audio.
 
-## Setup
+<p align="center">
+  <img src="docs/screenshots/voice-studio.png" alt="Mnfz Voice Clone Studio" width="920">
+</p>
+
+---
+
+## Architecture
+
+```text
+┌──────────────────────────────────────────────────────────────────────────┐
+│  Browser UI (index.html + voice_studio.html)                             │
+│  • Material 3 Paper Shell (Light/Dark, EN LTR / AR RTL)                  │
+│  • Continuous PDF Viewer + Word Overlay + Red Pen & Margin Sticky Notes  │
+│  • Lookahead Audio Pipeline (dual <audio> gapless switching + prefetch)  │
+└───────────────────────────────┬──────────────────────────────────────────┘
+                                │ HTTP / JSON / Audio Streams
+┌───────────────────────────────▼──────────────────────────────────────────┐
+│  FastAPI Server (app.py)                                                 │
+│  • PyMuPDF PDF extraction & crisp page rasterization (/extract, /page)   │
+│  • Multi-Engine TTS Router (/voices, /synthesize, /synthesize/chunks)    │
+│      ├── Piper TTS (fast offline CPU — English & Arabic)                 │
+│      ├── TinyVoca ONNX (offline Arabic MSA + CATT diacritizer)           │
+│      ├── Kokoro / Azure Speech (optional neural voices)                  │
+│      └── Local Voice Clone Manager (voice_clone.py)                      │
+└───────────────────────────────┬──────────────────────────────────────────┘
+                                │ Persistent JSON-Line IPC
+┌───────────────────────────────▼──────────────────────────────────────────┐
+│  Apple MLX Voice Worker (voice_clone_worker.py)                          │
+│  • Qwen3-TTS 0.6B (4-bit, HF_HUB_OFFLINE=1) on Apple Silicon Metal GPU   │
+│  • Automatic ZCR/RMS leading-sibilant cleaner + FFmpeg DSP / mastering   │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- **Python 3.11+** (3.12 recommended for the optional Apple MLX voice cloning worker)
+- **`ffmpeg`** installed on `PATH` (e.g., `brew install ffmpeg` on macOS)
+- **Apple Silicon Mac** (optional, required only for local MLX Qwen3-TTS voice cloning; Piper & TinyVoca run on any CPU)
+
+### 1. Clone & Install
 
 ```bash
-python3 -m venv .venv311
-source .venv311/bin/activate
+git clone https://github.com/al-rayis/mnfz.git
+cd mnfz
+
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Download Piper ONNX models (e.g., `en_US-lessac-medium.onnx`) into `models/`. For Azure voices, set `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION`, then enable in `.env`:
-
-```
-AZURE_TTS_ENABLED=1
-```
-
-## Run
+### 2. Run Locally
 
 ```bash
-uvicorn app:app --host 0.0.0.0 --port 8001
+uvicorn app:app --host 0.0.0.0 --port 8001 --reload
 ```
 
-Navigate to `http://localhost:8001`.
+Open **http://localhost:8001/** for the Library & PDF Reader, or **http://localhost:8001/voice-studio** for the Voice Clone Studio.
 
-## Docker
+### 3. Optional: Enable Local Apple MLX Voice Cloning
+
+If you have an Apple Silicon Mac with `mlx-audio` and the `Qwen3-TTS-12Hz-0.6B-Base-4bit` weights cached locally:
+
+- Point `VOICE_CLONE_PYTHON` to your MLX Python environment (defaults to `~/.local/share/rayis-voice/venv/bin/python`)
+- Point `VOICE_CLONE_MODEL_DIR` to your local Qwen3-TTS weights directory (defaults to `~/.local/share/rayis-voice/qwen`)
+- Voice profiles are stored locally under `voice_clones/` (gitignored by default so personal voice recordings never leave your machine).
+
+### 4. Run Tests
 
 ```bash
-docker build -t mnfz .
-docker run -p 8001:8001 mnfz
+python -m unittest discover -s tests
 ```
 
-## Voice Engines
+---
 
-| Engine | Voices | Network |
-|---|---|---|
-| Piper | 2 (English) | Offline |
-| Kokoro | 8 (multi-language) | Offline |
-| Azure | 10 (incl. Arabic) | Cloud (optional) |
-| tiny-voca | 8 (Modern Standard Arabic, four styles, auto-diacritized) | Offline (optional; non-Arabic text is read by Piper) |
+## Keyboard Shortcuts
 
-## Project Structure
+| Key | Action |
+| :--- | :--- |
+| `Space` | Play or Pause |
+| `←` / `→` | Previous or Next Paragraph |
+| `↑` / `↓` | Adjust playback speed by `0.1×` |
+| `H` | Toggle Red Highlighting Pen & Margin Sticky Notes |
+| `N` | Record a spoken voice note |
+| `A` | Open Settings (Language, Contrast, Focus Mode, Reading Guide) |
+| `G` | Toggle Reading Guide line |
+| `F` | Toggle Focus Mode |
+| `S` / `Esc` | Exit Pen Mode or Stop playback & clear highlights |
+| `?` | Show keyboard shortcuts |
 
-```
-SimpleTTS/
-├── app.py              # FastAPI backend + PDF/TTS pipeline
-├── index.html           # Single-page frontend (Vanilla JS + PDF.js)
-├── azure_voice.py       # Azure TTS integration
-├── kokoro_voice.py      # Kokoro TTS integration
-├── tinyvoca_voice.py    # tiny-voca Arabic voice
-├── third_party/         # tiny-voca and CATT code (Apache-2.0)
-├── desktop.py           # Desktop integration
-├── build_deck.py        # Pitch deck builder
-├── capture_screens.py   # Screenshot capture tool
-├── DEVLOG.md            # Development log (28 sessions)
-├── screenshots/         # App screenshots
-├── deck_assets/         # Pitch deck source images
-├── Dockerfile           # Container build
-└── requirements.txt     # Python dependencies
-```
+---
 
-## Credits
+## Responsible Use & Privacy
 
-Originally inspired by [Gyyyn/OpenWebTTS](https://github.com/Gyyyn/OpenWebTTS). Rebuilt and significantly extended with Arabic-first UX, multi-engine TTS, voice notes, library system, and Mada Innovation Award application.
+- All local voice profiles and reference recordings remain strictly on your device (`HF_HUB_OFFLINE=1`, `voice_clones/` excluded from Git).
+- Voice cloning is intended solely for cloning your **own** voice or voices for which you have explicit permission.
 
-The tiny-voca Arabic voice is [oddadmix/tiny-voca-arabic-v2.1](https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1), based on [tiny-voca](https://huggingface.co/n4ze3m/tiny-voca) by Muhammed Nazeem, with the [CATT](https://github.com/abjadai/catt) diacritizer. Details in `third_party/README.md`.
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
