@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from macos.build import web_assets
 
 QWEN = "https://huggingface.co/iNdioNicarao/Qwen3-TTS-12Hz-0.6B-Base-ONNX/resolve/37f43776bd9e2f1ddd48e3cfda77ff017db9b054/"
-PIPER = "https://huggingface.co/rhasspy/piper-voices/resolve/6f75de497640247e030d7607ac2a5fe335b6f8e9/"
+PIPER = "https://huggingface.co/rhasspy/piper-voices/resolve/7e394cbe8861b97c4b4bccbae60f2ce57dcd916f/"
 TINY = "https://huggingface.co/oddadmix/tiny-voca-arabic-v2.1/resolve/76286d814a7384ecd7fc0dc527034d8e6a2e2494/onnx/"
 
 

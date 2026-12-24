@@ -431,17 +431,20 @@ class WaitlistRequest(BaseModel):
     email: str = ""
 
 
-MAC_ARCHIVE = "Mnfz-Apple-Silicon.zip"
+DESKTOP_FILES = {"mac": ("mac", "Mnfz-Apple-Silicon.zip"),
+                 "windows": ("win", "Mnfz-Windows-x64.exe")}
 
 
-def mac_download():
-    """Serve an explicitly enabled local build or redirect to the release host."""
-    url = os.environ.get("MNFZ_MAC_DOWNLOAD_URL", "").strip()
+def desktop_asset(platform: str):
+    """Only serve an explicitly enabled local build or a configured release URL."""
+    folder, filename = DESKTOP_FILES[platform]
+    key = platform.upper()
+    url = os.environ.get(f"MNFZ_{key}_DOWNLOAD_URL", "").strip()
     if re.fullmatch(r"https://[^/\s]+/[^\s]+", url):
-        return RedirectResponse(url, status_code=302)
-    path = os.path.join(os.path.dirname(__file__), "output", "mac", MAC_ARCHIVE)
-    if os.environ.get("MNFZ_PREVIEW_MAC") == "1" and os.path.isfile(path):
-        return FileResponse(path, filename=MAC_ARCHIVE, media_type="application/zip")
+        return RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-store"})
+    path = os.path.join(os.path.dirname(__file__), "output", folder, filename)
+    if os.environ.get(f"MNFZ_PREVIEW_{key}") == "1" and os.path.isfile(path):
+        return FileResponse(path, filename=filename)
     return None
 
 
@@ -449,14 +452,22 @@ def mac_download():
 def desktop_page():
     with open("desktop.html", "r", encoding="utf-8") as f:
         html = f.read()
-    download = mac_download()
-    state = "preview" if isinstance(download, FileResponse) else "ready" if download else "pending"
-    return HTMLResponse(html.replace("__MAC_RELEASE__", state), headers={"Cache-Control": "no-store"})
+    for platform in DESKTOP_FILES:
+        download = desktop_asset(platform)
+        preview = isinstance(download, FileResponse) or os.environ.get(f"MNFZ_PREVIEW_{platform.upper()}") == "1"
+        state = "pending" if not download else "preview" if preview else "ready"
+        html = html.replace(f"__{platform.upper()}_RELEASE__", state)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
-@app.get("/desktop/download")
+@app.api_route("/desktop/download", methods=["GET", "HEAD"])
 def download_desktop():
-    return mac_download() or RedirectResponse("/desktop", status_code=302)
+    return desktop_asset("mac") or RedirectResponse("/desktop", status_code=302)
+
+
+@app.api_route("/desktop/download/windows", methods=["GET", "HEAD"])
+def download_windows():
+    return desktop_asset("windows") or RedirectResponse("/desktop", status_code=302)
 
 
 @app.post("/waitlist")

@@ -10,7 +10,8 @@ from desktop_runtime.server import AUTHORITY, create_app
 
 class Downloads(unittest.TestCase):
     def setUp(self):
-        env = patch.dict(os.environ, MNFZ_MAC_DOWNLOAD_URL="", MNFZ_PREVIEW_MAC="0")
+        env = patch.dict(os.environ, MNFZ_MAC_DOWNLOAD_URL="", MNFZ_PREVIEW_MAC="0",
+                             MNFZ_WINDOWS_DOWNLOAD_URL="", MNFZ_PREVIEW_WINDOWS="0")
         env.start()
         self.addCleanup(env.stop)
         self.client = TestClient(app.app, follow_redirects=False)
@@ -28,6 +29,18 @@ class Downloads(unittest.TestCase):
         result = self.client.get("/desktop/download")
         self.assertEqual(result.status_code, 302)
         self.assertEqual(result.headers["location"], os.environ["MNFZ_MAC_DOWNLOAD_URL"])
+
+    def test_windows_can_publish_independently(self):
+        path = "/desktop/download/windows"
+        self.assertEqual(self.client.get(path).headers["location"], "/desktop")
+        url = "https://downloads.example.org/Mnfz.exe"
+        os.environ.update(MNFZ_WINDOWS_DOWNLOAD_URL=url, MNFZ_PREVIEW_WINDOWS="1")
+        page = self.client.get("/desktop").text
+        self.assertIn('data-windows="preview"', page)
+        self.assertIn('data-release="pending"', page)
+        self.assertEqual(self.client.head(path).headers["location"], url)
+        self.assertEqual(self.client.get(path).headers["location"], url)
+        self.assertEqual(self.client.get("/desktop/download").headers["location"], "/desktop")
 
     def test_reject_insecure_download(self):
         os.environ["MNFZ_MAC_DOWNLOAD_URL"] = "http://downloads.example.org/Mnfz.zip"
