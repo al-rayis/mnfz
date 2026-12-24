@@ -3,9 +3,12 @@
 Deploy with:
     modal deploy modal_app.py
 
-Runs the full FastAPI application (PDF reader, Piper EN/AR TTS, TinyVoca Arabic
-MSA, synchronized word highlighting, red pen sticky notes, and Voice Studio UI)
-on Modal serverless compute with persistent Volume storage at /data.
+Runs:
+1. `web` (CPU, 2 vCPU / 2 GB RAM): FastAPI server, PDF reader, Piper EN/AR TTS,
+   TinyVoca Arabic MSA, synchronized word highlighting, red pen sticky notes,
+   and Voice Studio UI.
+2. `Qwen3TTSWorker` (NVIDIA L4 GPU, scales to $0 when idle): Serverless CUDA
+   Qwen3-TTS 0.6B zero-shot voice cloning + FFmpeg DSP.
 """
 
 import os
@@ -13,12 +16,13 @@ import modal
 
 APP_DIR = "/app"
 DATA_DIR = "/data"
+QWEN_MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
 
 app = modal.App("mnfz")
 
 data_vol = modal.Volume.from_name("mnfz-data", create_if_missing=True)
 
-image = (
+web_image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg", "wget")
     .pip_install_from_requirements("requirements.txt")
@@ -56,9 +60,157 @@ image = (
     .add_local_file("desktop.html", remote_path=f"{APP_DIR}/desktop.html")
 )
 
+gpu_image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("ffmpeg", "sox", "libsox-dev")
+    .pip_install(
+        "torch",
+        "torchaudio",
+        "qwen-tts",
+        "soundfile",
+        "numpy",
+        "huggingface_hub",
+    )
+    .run_commands(
+        f'python -c "from huggingface_hub import snapshot_download; '
+        f'snapshot_download(\'{QWEN_MODEL_ID}\')"'
+    )
+)
+
+
+@app.cls(
+    image=gpu_image,
+    gpu="L4",
+    scaledown_window=120,
+    timeout=300,
+)
+class Qwen3TTSWorker:
+    @modal.enter()
+    def load_model(self):
+        import torch
+        from qwen_tts import Qwen3TTSModel
+
+        self.model = Qwen3TTSModel.from_pretrained(
+            QWEN_MODEL_ID,
+            device_map="cuda:0",
+            dtype=torch.bfloat16,
+        )
+
+    @modal.method()
+    def synthesize(
+        self,
+        text: str,
+        ref_wav_bytes: bytes,
+        ref_text: str,
+        settings: dict | None = None,
+    ) -> dict:
+        import subprocess
+        import tempfile
+        import wave
+        import numpy as np
+        import soundfile as sf
+        import torch
+
+        cfg = settings or {}
+        seed = int(cfg.get("seed", 38))
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+
+        # Detect language cleanly ("English" or "Auto")
+        lang_code = str(cfg.get("lang_code", "auto")).lower()
+        language = "English" if lang_code == "en" else "Auto"
+
+        with tempfile.TemporaryDirectory() as td:
+            ref_path = os.path.join(td, "ref.wav")
+            raw_path = os.path.join(td, "raw.wav")
+            out_path = os.path.join(td, "out.wav")
+            with open(ref_path, "wb") as f:
+                f.write(ref_wav_bytes)
+
+            wavs, sr = self.model.generate_voice_clone(
+                text=text,
+                language=language,
+                ref_audio=ref_path,
+                ref_text=ref_text,
+                temperature=float(cfg.get("temperature", 0.68)),
+                top_p=float(cfg.get("top_p", 0.93)),
+                top_k=int(cfg.get("top_k", 40)),
+                repetition_penalty=float(cfg.get("repetition_penalty", 1.05)),
+                max_new_tokens=int(cfg.get("max_tokens", 280)),
+            )
+            audio = np.asarray(wavs[0], dtype=np.float32)
+            sf.write(raw_path, audio, int(sr), subtype="PCM_16")
+
+            # Apply FFmpeg DSP (speed, pitch shift, warmth, presence, gain)
+            speed = max(0.65, min(1.5, float(cfg.get("speed", 1.0))))
+            pitch_st = max(-6.0, min(6.0, float(cfg.get("pitch_semitones", 0.0))))
+            warmth = max(-8.0, min(8.0, float(cfg.get("warmth_db", 0.0))))
+            presence = max(-8.0, min(8.0, float(cfg.get("presence_db", 0.0))))
+            gain = max(-10.0, min(10.0, float(cfg.get("gain_db", 0.0))))
+
+            filters = []
+            if abs(pitch_st) > 0.05:
+                pitch_ratio = 2.0 ** (pitch_st / 12.0)
+                filters.append(f"asetrate={int(sr)}*{pitch_ratio:.6f}")
+                filters.append(f"aresample={int(sr)}")
+                speed = max(0.5, min(2.0, speed / pitch_ratio))
+            if abs(speed - 1.0) > 0.01:
+                filters.append(f"atempo={speed:.4f}")
+            if abs(warmth) > 0.1:
+                filters.append(f"bass=g={warmth:.1f}:f=180")
+            if abs(presence) > 0.1:
+                filters.append(f"treble=g={presence:.1f}:f=3200")
+            if abs(gain) > 0.1:
+                filters.append(f"volume={gain:.1f}dB")
+
+            if filters:
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-v", "error",
+                        "-i", raw_path,
+                        "-af", ",".join(filters),
+                        "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le",
+                        out_path,
+                    ],
+                    check=True,
+                )
+            else:
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-v", "error",
+                        "-i", raw_path,
+                        "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le",
+                        out_path,
+                    ],
+                    check=True,
+                )
+
+            with wave.open(out_path, "rb") as w:
+                nframes = w.getnframes()
+                out_sr = w.getframerate()
+                pcm = np.frombuffer(w.readframes(nframes), dtype="<i2").astype(np.float32) / 32768.0
+                dur = round(nframes / float(out_sr), 2) if out_sr else 0.0
+                buckets = 48
+                if len(pcm) >= buckets:
+                    chunks = np.array_split(np.abs(pcm), buckets)
+                    peaks = [round(float(np.max(c)), 3) for c in chunks]
+                else:
+                    peaks = [0.2] * buckets
+
+            with open(out_path, "rb") as f:
+                wav_bytes = f.read()
+
+            return {
+                "ok": True,
+                "wav_bytes": wav_bytes,
+                "duration_sec": dur,
+                "peaks": peaks,
+            }
+
 
 @app.function(
-    image=image,
+    image=web_image,
     cpu=2.0,
     memory=2048,
     scaledown_window=300,
@@ -73,7 +225,6 @@ def web():
     if APP_DIR not in sys.path:
         sys.path.insert(0, APP_DIR)
 
-    # Persist audio cache & voice clone profiles on the Modal Volume
     for folder in ("audio_cache", "voice_clones"):
         vol_path = os.path.join(DATA_DIR, folder)
         app_path = os.path.join(APP_DIR, folder)
@@ -81,6 +232,7 @@ def web():
         if not os.path.exists(app_path):
             os.symlink(vol_path, app_path)
 
+    os.environ["MNFZ_MODAL_GPU_VOICE"] = "1"
     os.environ.setdefault("MNFZ_DB_PATH", os.path.join(DATA_DIR, "mnfz_users.db"))
 
     from app import app as fastapi_app

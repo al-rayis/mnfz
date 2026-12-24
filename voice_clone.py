@@ -167,6 +167,14 @@ _worker_proc: subprocess.Popen | None = None
 
 
 def availability() -> dict:
+    if os.environ.get("MNFZ_MODAL_GPU_VOICE") == "1":
+        missing = [] if shutil.which("ffmpeg") else ["ffmpeg"]
+        return {
+            "available": len(missing) == 0,
+            "missing": missing,
+            "has_local_rayis_preset": RAYIS_SAVED_REF.exists(),
+            "backend": "modal_cuda",
+        }
     missing = []
     if not MLX_PYTHON.exists():
         missing.append(f"MLX Python ({MLX_PYTHON})")
@@ -178,6 +186,7 @@ def availability() -> dict:
         "available": len(missing) == 0,
         "missing": missing,
         "has_local_rayis_preset": RAYIS_SAVED_REF.exists(),
+        "backend": "local_mlx",
     }
 
 
@@ -740,6 +749,27 @@ def synthesize(
         for k, v in overrides.items():
             if v is not None and k in DEFAULT_SETTINGS:
                 cfg[k] = v
+
+    if os.environ.get("MNFZ_MODAL_GPU_VOICE") == "1":
+        import modal
+
+        ref_bytes = Path(prof["ref_wav"]).read_bytes()
+        worker_cls = modal.Cls.from_name("mnfz", "Qwen3TTSWorker")
+        res = worker_cls().synthesize.remote(
+            text=text,
+            ref_wav_bytes=ref_bytes,
+            ref_text=prof["ref_text"],
+            settings=cfg,
+        )
+        if not res or not res.get("ok"):
+            raise RuntimeError((res or {}).get("error") or "Cloud GPU voice synthesis failed")
+        Path(output_path).write_bytes(res["wav_bytes"])
+        return {
+            "ok": True,
+            "duration_sec": res.get("duration_sec", 0.0),
+            "peaks": res.get("peaks", []),
+            "output_path": str(output_path),
+        }
 
     req = {
         "cmd": "synthesize",
