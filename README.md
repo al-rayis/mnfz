@@ -6,18 +6,24 @@
   </picture>
 </p>
 
-<h3 align="center">Paper-Like Bilingual PDF-to-Speech Reader &amp; Local Voice Cloning Studio</h3>
+<h3 align="center">Paper-Like Bilingual PDF-to-Speech Reader &amp; Zero-Shot Voice Cloning Studio</h3>
 
 <p align="center">
-  Read any English or Arabic PDF aloud with synchronized word-level highlighting, distraction-free margin sticky notes, and 100% local zero-shot voice cloning on Apple Silicon.
+  Read any English or Arabic PDF aloud with synchronized word-level highlighting, distraction-free margin sticky notes, and zero-shot voice cloning — locally on Apple Silicon (MLX) or serverless in the cloud on Modal (NVIDIA L4 GPU).
 </p>
 
 <p align="center">
+  <a href="https://mnfz.tech"><img src="https://img.shields.io/badge/Live%20App-mnfz.tech-0B57D0?style=flat-square&logo=cloudflare&logoColor=white" alt="Live App: mnfz.tech"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0B57D0.svg?style=flat-square" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11 | 3.12">
   <img src="https://img.shields.io/badge/FastAPI-Backend-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Modal-Serverless%20L4%20GPU-76B900?style=flat-square&logo=nvidia&logoColor=white" alt="Modal Serverless L4 GPU">
   <img src="https://img.shields.io/badge/Apple%20MLX-Qwen3--TTS%200.6B-1F1F1F?style=flat-square&logo=apple&logoColor=white" alt="Apple MLX">
   <img src="https://img.shields.io/badge/Languages-English%20%7C%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9%20RTL-0B57D0?style=flat-square" alt="Bilingual English and Arabic RTL">
+</p>
+
+<p align="center">
+  <strong>Live Deployment:</strong> <a href="https://mnfz.tech">mnfz.tech</a> · <a href="https://al-rayis--mnfz.us-east.modal.run">Modal Origin</a>
 </p>
 
 ---
@@ -64,10 +70,30 @@ Manage multiple saved local voice profiles, tune prosody and EQ, direct scripts 
 
 ---
 
+## Technology Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend UI** | Vanilla HTML5 / CSS3 / ES6 (`index.html`, `voice_studio.html`), Google Material Design 3 paper palette (Light & Dark), full English LTR & Arabic RTL layout mirroring, Web Audio / dual `<audio>` gapless lookahead player |
+| **Backend API** | **Python 3.11+**, **FastAPI**, **Uvicorn / ASGI**, SQLite (`auth.py`) |
+| **PDF Engine** | **PyMuPDF (`fitz`)** for word-level bounding boxes, paragraph extraction, and high-DPI page rasterization |
+| **Offline CPU TTS** | **Piper TTS** (ONNX — English `en_US-lessac-medium` & Arabic `ar_JO-kareem-medium`), **TinyVoca Arabic v2.1** (ONNX) + **CATT** Arabic diacritizer, optional **Kokoro** / **Azure Speech** |
+| **Zero-Shot Voice Cloning** | **Qwen3-TTS 12Hz 0.6B Base** — runs locally via **Apple MLX (`mlx-audio`, 4-bit)** on Apple Silicon Metal GPU, or in the cloud via **PyTorch + `qwen-tts` (`bfloat16`)** on serverless **NVIDIA L4** CUDA GPUs |
+| **Audio DSP & Mastering** | **FFmpeg**, **SoX**, `soundfile`, `numpy` — leading-sibilant cleanup, pitch/speed shaping, warmth/clarity EQ, and 48 kHz `-16 LUFS` MP3/WAV mastering |
+| **Cloud & Serverless GPU** | **Modal** (`modal_app.py`) — decoupled CPU web container (`@modal.asgi_app()`) + scale-to-zero NVIDIA L4 GPU class (`Qwen3TTSWorker`) + persistent `modal.Volume` |
+| **Edge Routing & Custom Domain** | **Cloudflare Workers** (`worker/modal_proxy.ts` + `wrangler.modal.jsonc`) providing free HTTPS custom domain routing for `https://mnfz.tech` and `https://www.mnfz.tech` |
+
+---
+
 ## Architecture
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
+│  Cloudflare Edge Worker (worker/modal_proxy.ts — https://mnfz.tech)      │
+│  • Free HTTPS & DNS proxy forwarding requests to Modal ASGI origin       │
+└───────────────────────────────┬──────────────────────────────────────────┘
+                                │ HTTPS
+┌───────────────────────────────▼──────────────────────────────────────────┐
 │  Browser UI (index.html + voice_studio.html)                             │
 │  • Material 3 Paper Shell (Light/Dark, EN LTR / AR RTL)                  │
 │  • Continuous PDF Viewer + Word Overlay + Red Pen & Margin Sticky Notes  │
@@ -75,20 +101,54 @@ Manage multiple saved local voice profiles, tune prosody and EQ, direct scripts 
 └───────────────────────────────┬──────────────────────────────────────────┘
                                 │ HTTP / JSON / Audio Streams
 ┌───────────────────────────────▼──────────────────────────────────────────┐
-│  FastAPI Server (app.py)                                                 │
+│  FastAPI Server (app.py — Local or Modal CPU Container: 2 vCPU / 2 GB)   │
 │  • PyMuPDF PDF extraction & crisp page rasterization (/extract, /page)   │
+│  • Persistent Storage (local disk or Modal Volume "mnfz-data" at /data)  │
 │  • Multi-Engine TTS Router (/voices, /synthesize, /synthesize/chunks)    │
 │      ├── Piper TTS (fast offline CPU — English & Arabic)                 │
 │      ├── TinyVoca ONNX (offline Arabic MSA + CATT diacritizer)           │
 │      ├── Kokoro / Azure Speech (optional neural voices)                  │
-│      └── Local Voice Clone Manager (voice_clone.py)                      │
-└───────────────────────────────┬──────────────────────────────────────────┘
-                                │ Persistent JSON-Line IPC
-┌───────────────────────────────▼──────────────────────────────────────────┐
-│  Apple MLX Voice Worker (voice_clone_worker.py)                          │
-│  • Qwen3-TTS 0.6B (4-bit, HF_HUB_OFFLINE=1) on Apple Silicon Metal GPU   │
-│  • Automatic ZCR/RMS leading-sibilant cleaner + FFmpeg DSP / mastering   │
-└──────────────────────────────────────────────────────────────────────────┘
+│      └── Voice Clone Manager (voice_clone.py)                            │
+└───────────────┬──────────────────────────────────────┬───────────────────┘
+                │ Local Mode (macOS)                   │ Cloud Mode (MNFZ_MODAL_GPU_VOICE=1)
+                │ Persistent JSON-Line IPC             │ Modal RPC (modal.Cls.from_name)
+┌───────────────▼───────────────────────┐  ┌───────────▼───────────────────────────────────┐
+│  Apple MLX Worker                     │  │  Modal GPU Worker (Qwen3TTSWorker)            │
+│  (voice_clone_worker.py)              │  │  (modal_app.py — NVIDIA L4, bfloat16)         │
+│  • Qwen3-TTS 0.6B 4-bit (Metal GPU)   │  │  • Qwen/Qwen3-TTS-12Hz-0.6B-Base pre-cached   │
+│  • ZCR/RMS cleanup + FFmpeg DSP       │  │  • Scales to $0 after 120s idle + FFmpeg DSP  │
+└───────────────────────────────────────┘  └───────────────────────────────────────────────┘
+```
+
+---
+
+## Cloud Deployment (Modal + Cloudflare Workers)
+
+Mnfz is deployed in production on **Modal** with a split CPU/GPU serverless architecture so regular PDF reading and Piper/TinyVoca synthesis cost almost nothing, while zero-shot voice cloning spins up an **NVIDIA L4 GPU** on demand and automatically scales back to **$0** after 120 seconds of inactivity.
+
+### How `modal_app.py` Is Structured
+
+1. **`web` (`@modal.asgi_app()`, 2 vCPU / 2 GB RAM):**
+   - Runs `app.py` on Debian Slim (Python 3.11) with `ffmpeg`, `Piper` (EN & AR), `TinyVoca v2.1`, and the `CATT` Arabic diacritizer baked directly into the container image for fast cold starts.
+   - Mounts a persistent **`modal.Volume("mnfz-data")`** at `/data` to store user voice profiles (`voice_clones/`) and the SQLite database across container restarts.
+   - Sets `MNFZ_MODAL_GPU_VOICE=1` so `voice_clone.py` automatically dispatches voice-cloning requests to `Qwen3TTSWorker` instead of looking for a local Apple MLX worker.
+2. **`Qwen3TTSWorker` (`@app.cls(gpu="L4", scaledown_window=120)`):**
+   - Pre-downloads `Qwen/Qwen3-TTS-12Hz-0.6B-Base` into the GPU image at build time and loads it in `bfloat16` via `@modal.enter()`.
+   - Receives reference audio bytes + text + studio DSP parameters from `web`, synthesizes the cloned speech on CUDA, applies FFmpeg post-processing, and returns mastered WAV/MP3 audio.
+   - Scales down to zero GPUs after 2 minutes idle (`scaledown_window=120`), fitting comfortably inside Modal's free `$30/month` Starter tier credits.
+3. **Custom Domain Proxy (`worker/modal_proxy.ts` + `wrangler.modal.jsonc`):**
+   - A lightweight Cloudflare Worker proxies `https://mnfz.tech` and `https://www.mnfz.tech` to the Modal ASGI endpoint (`al-rayis--mnfz.us-east.modal.run`) with automatic TLS and zero extra monthly cost.
+
+### Deploy Your Own Instance
+
+```bash
+# 1. Authenticate with Modal and deploy both CPU web app + L4 GPU worker
+pip install modal
+modal setup
+modal deploy modal_app.py
+
+# 2. (Optional) Bind a custom domain via Cloudflare Workers
+npx wrangler deploy -c wrangler.modal.jsonc
 ```
 
 ---
