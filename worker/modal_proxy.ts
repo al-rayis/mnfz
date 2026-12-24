@@ -3,6 +3,14 @@ const MODAL_ORIGIN = "https://al-rayis--mnfz.us-east.modal.run";
 export default {
   async fetch(request: Request): Promise<Response> {
     const incoming = new URL(request.url);
+
+    // Canonicalise www → apex so Google OAuth (registered for the apex origin)
+    // and localStorage-backed state work no matter how the user typed the URL.
+    if (incoming.hostname.startsWith("www.")) {
+      incoming.hostname = incoming.hostname.slice(4);
+      return Response.redirect(incoming.toString(), 301);
+    }
+
     const target = new URL(incoming.pathname + incoming.search, MODAL_ORIGIN);
 
     const headers = new Headers(request.headers);
