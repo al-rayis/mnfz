@@ -127,6 +127,16 @@ git push mnfz HEAD:main
 
 ---
 
+## Desktop apps (release `desktop-v1.0.0-preview.1`, unsigned)
+
+- Mac: `python3 macos/build.py` on Apple Silicon, then upload the ZIP and `.sha256` with `gh release upload <tag> ... -R al-rayis/mnfz`.
+- Windows: `.github/workflows/windows.yml` builds, installs, tests (including cloned speech) and attaches the installer to the release. It runs on pushes to `codex/desktop-release` that touch `windows/**` or the workflow. The upload step names the tag: change it for a new release.
+- Download links live in `modal_app.py` (`RELEASE`, `MNFZ_*_DOWNLOAD_URL`). Changes to `app.py`/`desktop.html` need `modal deploy` with a new `BUILD_ID`.
+- Keep model downloads pinned to a revision that matches `macos/models.sha256`; upstream Piper voices are retrained in place. `Dockerfile` and `modal_app.py` still fetch Piper from `main`.
+- Keep the cloud `web` function at `max_containers=1`: the PDF page cache is in process memory.
+
+---
+
 ## 6. Security & Hygiene Rules
 
 - **Never commit** `.env`, `.dev.vars`, `mnfz_users.db`, `voice_clones/`, `audio_cache/`, or any OAuth/API credentials.
