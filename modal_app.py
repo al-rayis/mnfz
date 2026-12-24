@@ -15,7 +15,8 @@ import os
 import modal
 
 # Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
-BUILD_ID = "2026-12-24-desktop-download"
+BUILD_ID = "2026-12-24-desktop-release"
+RELEASE = "https://github.com/al-rayis/mnfz/releases/download/desktop-v1.0.0-preview.1"
 APP_DIR = "/app"
 DATA_DIR = "/data"
 QWEN_MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
@@ -241,6 +242,11 @@ def web():
             os.symlink(vol_path, app_path)
 
     os.environ["MNFZ_BUILD_ID"] = BUILD_ID
+    # Public download links for the unsigned desktop previews.
+    os.environ.setdefault("MNFZ_MAC_DOWNLOAD_URL", f"{RELEASE}/Mnfz-Apple-Silicon.zip")
+    os.environ.setdefault("MNFZ_WINDOWS_DOWNLOAD_URL", f"{RELEASE}/Mnfz-Windows-x64.exe")
+    os.environ.setdefault("MNFZ_PREVIEW_MAC", "1")
+    os.environ.setdefault("MNFZ_PREVIEW_WINDOWS", "1")
     os.environ["MNFZ_MODAL_GPU_VOICE"] = "1"
     os.environ.setdefault("SYNTH_TIMEOUT_SECONDS", "120")
     os.environ.setdefault("MNFZ_DB_PATH", os.path.join(DATA_DIR, "mnfz_users.db"))
