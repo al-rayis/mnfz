@@ -32,3 +32,9 @@ package.json
 package-lock.json
 tsconfig.json
 worker-configuration.d.ts
+
+# Desktop runtime, packaging tools and user data
+macos/
+output/
+voice_clones/
+mnfz_users.db

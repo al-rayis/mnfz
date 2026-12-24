@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -25,7 +26,8 @@ import numpy as np
 log = logging.getLogger("uvicorn.error")
 
 HERE = Path(__file__).resolve().parent
-VOICE_ROOT = Path.home() / ".local/share/rayis-voice"
+VOICE_ROOT = (Path(os.environ["MNFZ_DATA_DIR"]) if os.environ.get("MNFZ_DESKTOP") == "1"
+              else Path.home() / ".local/share/rayis-voice")
 MLX_PYTHON = Path(os.environ.get("RAYIS_VOICE_PYTHON", str(VOICE_ROOT / "venv/bin/python")))
 MODEL_DIR = Path(os.environ.get("QWEN_TTS_MODEL_DIR", str(VOICE_ROOT / "qwen")))
 RAYIS_SAVED_REF = VOICE_ROOT / "ref.wav"
@@ -177,7 +179,7 @@ def availability() -> dict:
         }
     missing = []
     if not MLX_PYTHON.exists():
-        missing.append(f"MLX Python ({MLX_PYTHON})")
+        missing.append(f"Voice runtime ({MLX_PYTHON})")
     if not MODEL_DIR.exists():
         missing.append(f"Qwen3-TTS model ({MODEL_DIR})")
     if not shutil.which("ffmpeg"):
@@ -186,7 +188,7 @@ def availability() -> dict:
         "available": len(missing) == 0,
         "missing": missing,
         "has_local_rayis_preset": RAYIS_SAVED_REF.exists(),
-        "backend": "local_mlx",
+        "backend": "local_onnx" if sys.platform == "win32" else "local_mlx",
     }
 
 
@@ -347,7 +349,7 @@ def list_voices() -> list[dict]:
             {
                 "name": SETUP_VOICE_ID,
                 "engine": "voice_clone",
-                "label": "Use My Voice — Create Local Voice Clone…",
+                "label": "Use My Voice · Create voice profile…",
                 "cloned": False,
                 "setup_trigger": True,
             }
@@ -689,7 +691,7 @@ def _ensure_worker_locked() -> subprocess.Popen:
         "PYTHONUNBUFFERED": "1",
     }
     proc = subprocess.Popen(
-        [str(MLX_PYTHON), "-u", str(WORKER_SCRIPT)],
+        [str(MLX_PYTHON), "-B", "-X", "utf8", "-u", str(WORKER_SCRIPT)],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=None,  # inherit server stderr for diagnostics
@@ -701,11 +703,11 @@ def _ensure_worker_locked() -> subprocess.Popen:
     ready_line = proc.stdout.readline() if proc.stdout else ""
     if not ready_line:
         proc.kill()
-        raise RuntimeError("Voice clone MLX worker exited during startup.")
+        raise RuntimeError("Voice clone worker exited during startup.")
     msg = json.loads(ready_line)
     if not msg.get("ok"):
         proc.kill()
-        raise RuntimeError(f"Voice clone MLX worker failed: {msg.get('fatal') or msg}")
+        raise RuntimeError(f"Voice clone worker failed: {msg.get('fatal') or msg}")
     _worker_proc = proc
     return proc
 
