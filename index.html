@@ -1327,6 +1327,224 @@
             background-color: rgba(11, 87, 208, 0.34) !important;
             outline: 1.5px solid var(--m3-primary);
         }
+
+        /* Red Highlighting Pen & Paper Margin Sticky Notes */
+        .m3-pen-btn {
+            position: relative;
+            color: #C5221F !important;
+        }
+        :root[data-theme="dark"] .m3-pen-btn {
+            color: #F28B82 !important;
+        }
+        .m3-pen-btn:hover:not(:disabled) {
+            background: rgba(217, 48, 37, 0.12) !important;
+        }
+        .m3-pen-btn.active {
+            background: #FCE8E6 !important;
+            color: #B31412 !important;
+            box-shadow: 0 0 0 1.5px rgba(217, 48, 37, 0.45);
+        }
+        :root[data-theme="dark"] .m3-pen-btn.active {
+            background: #5C1B18 !important;
+            color: #FAD2CF !important;
+            box-shadow: 0 0 0 1.5px rgba(242, 139, 130, 0.55);
+        }
+        .m3-pen-badge {
+            position: absolute;
+            top: -2px;
+            inset-inline-end: -2px;
+            min-width: 14px;
+            height: 14px;
+            padding: 0 3px;
+            border-radius: 999px;
+            background: #D93025;
+            color: #fff;
+            font-size: 9.5px;
+            font-weight: 700;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+        .m3-pen-badge.show {
+            display: inline-flex;
+        }
+        body.pen-mode-active .word-box {
+            cursor: text !important;
+        }
+        body.pen-mode-active .word-box:hover {
+            background-color: rgba(217, 48, 37, 0.15) !important;
+        }
+        .word-box.hl-red-preview {
+            background-color: rgba(217, 48, 37, 0.22) !important;
+            border-bottom: 2px solid rgba(217, 48, 37, 0.7);
+        }
+        .word-box.hl-red-note {
+            background-color: rgba(217, 48, 37, 0.19) !important;
+            border-bottom: 2px solid rgba(217, 48, 37, 0.65);
+            border-radius: 2px;
+        }
+        .word-box.hl-red-pulse {
+            background-color: rgba(217, 48, 37, 0.38) !important;
+            outline: 1.5px solid #D93025;
+        }
+
+        .m3-sticky-rail {
+            display: none;
+            position: fixed;
+            top: 16px;
+            bottom: 86px;
+            right: 18px;
+            width: 248px;
+            z-index: 55;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+        html[dir="rtl"] .m3-sticky-rail {
+            right: auto;
+            left: 18px;
+        }
+        body.reader-active .m3-sticky-rail.open {
+            display: flex;
+        }
+        .m3-sticky-hdr {
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 12px;
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            box-shadow: var(--m3-shadow-soft);
+        }
+        .m3-sticky-hdr-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--m3-text);
+        }
+        .m3-sticky-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #D93025;
+            flex-shrink: 0;
+        }
+        .m3-sticky-list {
+            pointer-events: auto;
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            padding: 2px 2px 12px;
+            scrollbar-width: thin;
+        }
+        .m3-sticky-card {
+            background: #FFFDF7;
+            border: 1px solid #E8DFD1;
+            border-inline-start: 3px solid #D93025;
+            border-radius: 10px;
+            padding: 10px 11px;
+            box-shadow: 0 2px 8px rgba(31, 31, 31, 0.07);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
+        }
+        :root[data-theme="dark"] .m3-sticky-card {
+            background: #242224;
+            border-color: #3E3A3E;
+            border-inline-start-color: #F28B82;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+        .m3-sticky-card:hover {
+            box-shadow: var(--m3-shadow-pop);
+            transform: translateY(-1px);
+        }
+        .m3-sticky-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 11px;
+            color: var(--m3-muted);
+        }
+        .m3-sticky-pg {
+            font-weight: 700;
+            color: #C5221F;
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            font-size: 11px;
+        }
+        :root[data-theme="dark"] .m3-sticky-pg {
+            color: #F28B82;
+        }
+        .m3-sticky-quote {
+            font-size: 11.5px;
+            line-height: 1.4;
+            color: var(--m3-sub);
+            padding: 4px 7px;
+            border-radius: 6px;
+            background: rgba(217, 48, 37, 0.08);
+            cursor: pointer;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-align: start;
+        }
+        .m3-sticky-ta {
+            width: 100%;
+            min-height: 46px;
+            resize: vertical;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            padding: 5px 6px;
+            background: transparent;
+            color: var(--m3-text);
+            font-family: inherit;
+            font-size: 12.5px;
+            line-height: 1.45;
+            outline: none;
+            text-align: start;
+        }
+        .m3-sticky-ta:focus {
+            background: var(--m3-surface);
+            border-color: rgba(217, 48, 37, 0.45);
+        }
+        .m3-sticky-del {
+            background: none;
+            border: none;
+            color: var(--m3-muted);
+            cursor: pointer;
+            font-size: 11px;
+            padding: 2px 5px;
+            border-radius: 4px;
+        }
+        .m3-sticky-del:hover {
+            color: #D93025;
+            background: rgba(217, 48, 37, 0.10);
+        }
+        .m3-sticky-empty {
+            background: var(--m3-surface);
+            border: 1px dashed var(--m3-outline);
+            border-radius: 12px;
+            padding: 14px 12px;
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--m3-sub);
+            text-align: start;
+        }
         .sp-top-left {
             display: flex;
             align-items: center;
@@ -2972,6 +3190,18 @@
         </div>
         <div class="readable-body" id="readableBody"></div>
     </aside>
+
+    <!-- Margin Sticky Notes Rail (Red Highlighting Pen) -->
+    <aside class="m3-sticky-rail" id="stickyMarginRail" aria-label="Margin Sticky Notes">
+        <div class="m3-sticky-hdr">
+            <span class="m3-sticky-hdr-title"><span class="m3-sticky-dot"></span><span id="stickyHdrTitle">Sticky Notes</span></span>
+            <div style="display:flex;align-items:center;gap:4px">
+                <button class="m3-btn text sm" id="stickyAddBtn" type="button" onclick="addQuickStickyNote()" style="height:24px;padding:0 8px;font-size:11.5px">+ Note</button>
+                <button class="sp-search-step" type="button" onclick="closeStickyRail()" title="Hide sticky notes" aria-label="Hide sticky notes">✕</button>
+            </div>
+        </div>
+        <div class="m3-sticky-list" id="stickyNotesList"></div>
+    </aside>
 </div>
 
 <!-- 3. Bottom Material 3 Audio Player Bar -->
@@ -3038,6 +3268,10 @@
             <span>/</span>
             <span id="totalPages">—</span>
         </div>
+        <button class="sp-t-btn m3-pen-btn" id="penModeBtn" type="button" onclick="togglePenMode()" title="Red Highlighting Pen &amp; Sticky Notes (H)" aria-label="Red Highlighting Pen" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+            <span class="m3-pen-badge" id="penNoteCount"></span>
+        </button>
         <button class="sp-t-btn" id="transcriptToggleBtn" type="button" onclick="toggleAccessPref('readable')" title="Readable Transcript">
             <svg class="rtl-flip" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
         </button>
@@ -3621,7 +3855,8 @@ function showLibraryHome() {
     stopLoop();
     isPlaying = false;
     cancelPipeline();
-    document.body.classList.remove('reader-active', 'topbar-reveal', 'rail-reveal');
+    document.body.classList.remove('reader-active', 'topbar-reveal', 'rail-reveal', 'pen-mode-active');
+    if (typeof setPenModeOff === 'function') setPenModeOff();
     clearPdfSearchHighlights();
     const nav = document.getElementById('pdfSearchNav');
     if (nav) nav.style.display = 'none';
@@ -3638,6 +3873,7 @@ function showLibraryHome() {
 function showReaderView() {
     document.body.classList.add('reader-active');
     document.body.classList.remove('topbar-reveal', 'rail-reveal');
+    if (typeof loadStickyNotesForCurrentDoc === 'function') loadStickyNotesForCurrentDoc();
     if (librarySearchInput) {
         const isAr = document.documentElement.lang === 'ar';
         librarySearchInput.placeholder = isAr ? 'ابحث داخل هذا الملف…' : 'Search inside this PDF…';
@@ -5181,6 +5417,8 @@ async function renderPageInto(pageNum) {
     pdData.words.forEach((w, fullIdx) => {
         const span = document.createElement('span');
         span.className = 'word-box' + (w.skip ? ' skip-word' : '');
+        span.dataset.page = String(pageNum);
+        span.dataset.widx = String(fullIdx);
         span.style.left   = (w.x0 * xS) + 'px';
         span.style.top    = (w.y0 * yS) + 'px';
         span.style.width  = ((w.x1 - w.x0) * xS) + 'px';
@@ -5195,6 +5433,7 @@ async function renderPageInto(pageNum) {
             const myFullIdx = fullIdx;
             let _wClickTimer = null;
             span.addEventListener('click', () => {
+                if (typeof penModeActive !== 'undefined' && penModeActive) return;
                 clearTimeout(_wClickTimer);
                 const target = sm.findIndex(fi => fi >= myFullIdx);
                 _wClickTimer = setTimeout(() => {
@@ -5202,6 +5441,7 @@ async function renderPageInto(pageNum) {
                 }, 220);
             });
             span.addEventListener('dblclick', () => {
+                if (typeof penModeActive !== 'undefined' && penModeActive) return;
                 // Cancel the pending single-click playback
                 clearTimeout(_wClickTimer);
                 // Build a short snippet around the double-clicked word as note context
@@ -5225,6 +5465,7 @@ async function renderPageInto(pageNum) {
 
     // If this page is the active one, refresh the singular state references.
     if (pageNum === currentPage) setActivePage(pageNum, /*scroll*/ false);
+    if (typeof paintStickyHighlightsOnPage === 'function') paintStickyHighlightsOnPage(pageNum);
 }
 
 function setActivePage(pageNum, scroll = true) {
@@ -5963,7 +6204,14 @@ window.addEventListener('keydown', e => {
         case 'ArrowRight': e.preventDefault(); nextParagraph();     break;
         case 'ArrowUp':    e.preventDefault(); changeRate(0.1);     break;
         case 'ArrowDown':  e.preventDefault(); changeRate(-0.1);    break;
-        case 's': case 'S': case 'Escape': stopAudio(); break;
+        case 's': case 'S': stopAudio(); break;
+        case 'Escape':
+            if (typeof penModeActive !== 'undefined' && penModeActive) togglePenMode(false);
+            else stopAudio();
+            break;
+        case 'h': case 'H':
+            if (pdfPages.length && typeof togglePenMode === 'function') togglePenMode();
+            break;
         case '?':           showHelp(); break;
         case 'n': case 'N': toggleNote(); break;
         case 'm': case 'M': notesPanel.classList.contains('open') ? closeNotesPanel() : openNotesPanel(); break;
@@ -6981,6 +7229,10 @@ function applyAppLang(lang) {
     setAttr('nextBtn', 'title', isAr ? 'الفقرة التالية' : 'Next Paragraph');
     setAttr('nextBtn', 'aria-label', isAr ? 'الفقرة التالية' : 'Next Paragraph');
     setTxt('npPageLbl', isAr ? 'صفحة' : 'Page');
+    setAttr('penModeBtn', 'title', isAr ? 'قلم التظليل الأحمر والملاحظات اللاصقة (H)' : 'Red Highlighting Pen & Sticky Notes (H)');
+    setTxt('stickyHdrTitle', isAr ? 'ملاحظات لاصقة' : 'Sticky Notes');
+    setTxt('stickyAddBtn', isAr ? '+ ملاحظة' : '+ Note');
+    if (typeof renderStickyNotesRail === 'function') renderStickyNotesRail();
     setAttr('transcriptToggleBtn', 'title', isAr ? 'النص المستخرج' : 'Readable Transcript');
     setAttr('inspToggleBtn', 'title', isAr ? 'تغيير الصوت وإعدادات القراءة' : 'Change Voice & Reading Setup');
     setAttr('helpOpenBtn', 'title', isAr ? 'اختصارات لوحة المفاتيح (?)' : 'Keyboard Shortcuts (?)');
@@ -7540,6 +7792,279 @@ async function importSavedRayisVoice(closeAfter = false) {
 }
 
 initVoiceCloneStudio();
+
+/* ═══════════════════════════════════════════════════════
+   Red Highlighting Pen & Margin Sticky Notes (Per-PDF)
+═══════════════════════════════════════════════════════ */
+var penModeActive = false;
+var stickyNotes = [];
+var _penDrag = null; // { page, startIdx, endIdx }
+
+function stickyStorageKey() {
+    const id = currentDocId || currentFileName || 'default_doc';
+    return 'mnfz-sticky-notes:' + id;
+}
+
+function saveStickyNotes() {
+    try { localStorage.setItem(stickyStorageKey(), JSON.stringify(stickyNotes)); } catch (_) {}
+    updatePenBadge();
+}
+
+function updatePenBadge() {
+    const b = document.getElementById('penNoteCount');
+    if (!b) return;
+    const n = Array.isArray(stickyNotes) ? stickyNotes.length : 0;
+    b.textContent = n > 0 ? String(n) : '';
+    b.classList.toggle('show', n > 0 && document.body.classList.contains('reader-active'));
+}
+
+function loadStickyNotesForCurrentDoc() {
+    try {
+        stickyNotes = JSON.parse(localStorage.getItem(stickyStorageKey()) || '[]');
+        if (!Array.isArray(stickyNotes)) stickyNotes = [];
+    } catch (_) {
+        stickyNotes = [];
+    }
+    updatePenBadge();
+    for (let p = 1; p <= pdfPages.length; p++) {
+        paintStickyHighlightsOnPage(p);
+    }
+    const rail = document.getElementById('stickyMarginRail');
+    if (rail) {
+        rail.classList.toggle('open', stickyNotes.length > 0 || penModeActive);
+    }
+    renderStickyNotesRail();
+}
+
+function setPenModeOff() {
+    penModeActive = false;
+    _penDrag = null;
+    document.body.classList.remove('pen-mode-active');
+    const btn = document.getElementById('penModeBtn');
+    if (btn) {
+        btn.classList.remove('active');
+        btn.setAttribute('aria-pressed', 'false');
+    }
+    const rail = document.getElementById('stickyMarginRail');
+    if (rail) rail.classList.remove('open');
+    updatePenBadge();
+}
+
+function closeStickyRail() {
+    const rail = document.getElementById('stickyMarginRail');
+    if (rail) rail.classList.remove('open');
+    if (penModeActive) togglePenMode(false);
+}
+
+function togglePenMode(forced) {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!pdfPages.length) {
+        setStatus(isAr ? 'افتح ملف PDF أولاً لاستخدام قلم التظليل.' : 'Open a PDF book first to use the red pen.', '');
+        return;
+    }
+    penModeActive = typeof forced === 'boolean' ? forced : !penModeActive;
+    document.body.classList.toggle('pen-mode-active', penModeActive);
+    const btn = document.getElementById('penModeBtn');
+    if (btn) {
+        btn.classList.toggle('active', penModeActive);
+        btn.setAttribute('aria-pressed', penModeActive ? 'true' : 'false');
+    }
+    const rail = document.getElementById('stickyMarginRail');
+    if (rail) {
+        if (penModeActive) rail.classList.add('open');
+        else if (!stickyNotes.length) rail.classList.remove('open');
+    }
+    renderStickyNotesRail();
+    if (penModeActive) {
+        setStatus(isAr ? 'قلم التظليل الأحمر مفعّل — اسحب فوق الكلمات للتظليل وإضافة ملاحظة.' : 'Red pen active — click or drag words to highlight & add a sticky note.', 'ok');
+    } else {
+        setStatus(isAr ? 'تم إيقاف قلم التظليل.' : 'Red pen off.', '');
+    }
+}
+
+function paintStickyHighlightsOnPage(pageNum) {
+    const pd = pageDOM[pageNum];
+    if (!pd || !pd.wordBoxes) return;
+    pd.wordBoxes.forEach(b => b.classList.remove('hl-red-note', 'hl-red-preview', 'hl-red-pulse'));
+    stickyNotes
+        .filter(n => n.page === pageNum && Number.isInteger(n.startIdx) && Number.isInteger(n.endIdx))
+        .forEach(n => {
+            for (let i = n.startIdx; i <= n.endIdx; i++) {
+                if (pd.wordBoxes[i]) pd.wordBoxes[i].classList.add('hl-red-note');
+            }
+        });
+}
+
+function paintPenPreview(pageNum, a, b) {
+    const pd = pageDOM[pageNum];
+    if (!pd || !pd.wordBoxes) return;
+    pd.wordBoxes.forEach(el => el.classList.remove('hl-red-preview'));
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    for (let i = lo; i <= hi; i++) {
+        if (pd.wordBoxes[i]) pd.wordBoxes[i].classList.add('hl-red-preview');
+    }
+}
+
+function addQuickStickyNote() {
+    if (!pdfPages.length) return;
+    const pageNum = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length));
+    const note = {
+        id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        page: pageNum,
+        startIdx: null,
+        endIdx: null,
+        quote: '',
+        text: '',
+        ts: Date.now(),
+    };
+    stickyNotes.unshift(note);
+    saveStickyNotes();
+    const rail = document.getElementById('stickyMarginRail');
+    if (rail) rail.classList.add('open');
+    renderStickyNotesRail(note.id);
+}
+
+async function jumpToStickyNote(noteId) {
+    const n = stickyNotes.find(x => x.id === noteId);
+    if (!n || !pdfPages.length) return;
+    await renderPageInto(n.page);
+    if (n.page !== currentPage) setActivePage(n.page, false);
+    paintStickyHighlightsOnPage(n.page);
+    const pd = pageDOM[n.page];
+    if (pd && pd.wordBoxes && Number.isInteger(n.startIdx)) {
+        const lo = n.startIdx;
+        const hi = Number.isInteger(n.endIdx) ? n.endIdx : lo;
+        let first = null;
+        for (let i = lo; i <= hi; i++) {
+            const box = pd.wordBoxes[i];
+            if (box) {
+                box.classList.add('hl-red-pulse');
+                if (!first) first = box;
+            }
+        }
+        if (first) {
+            const cr = viewer.getBoundingClientRect();
+            const wr = first.getBoundingClientRect();
+            viewer.scrollTo({
+                top: viewer.scrollTop + (wr.top - cr.top) - cr.height / 2.6,
+                behavior: 'smooth',
+            });
+        }
+        setTimeout(() => {
+            if (pd && pd.wordBoxes) pd.wordBoxes.forEach(b => b.classList.remove('hl-red-pulse'));
+        }, 1200);
+    } else {
+        scrollToPage(n.page);
+    }
+    pinVisiblePage(n.page);
+    pageInput.value = n.page;
+}
+
+function deleteStickyNote(noteId) {
+    const idx = stickyNotes.findIndex(x => x.id === noteId);
+    if (idx < 0) return;
+    const pageNum = stickyNotes[idx].page;
+    stickyNotes.splice(idx, 1);
+    saveStickyNotes();
+    paintStickyHighlightsOnPage(pageNum);
+    renderStickyNotesRail();
+}
+
+function renderStickyNotesRail(focusNoteId = null) {
+    const list = document.getElementById('stickyNotesList');
+    if (!list) return;
+    if (!Array.isArray(stickyNotes)) stickyNotes = [];
+    const isAr = document.documentElement.lang === 'ar';
+    if (!stickyNotes.length) {
+        list.innerHTML = `<div class="m3-sticky-empty">
+            ${isAr
+                ? 'اسحب بقلم التظليل الأحمر فوق أي كلمات في الصفحة لتظليلها وإضافة ملاحظة لاصقة على الجانب.'
+                : 'Click or drag with the red pen over any words on the page to highlight them and attach a sticky note here.'}
+        </div>`;
+        return;
+    }
+
+    list.innerHTML = stickyNotes.map(n => `
+        <div class="m3-sticky-card" data-snid="${esc(n.id)}">
+            <div class="m3-sticky-meta">
+                <button class="m3-sticky-pg" type="button" onclick="jumpToStickyNote('${esc(n.id)}')">
+                    ${isAr ? `صفحة ${n.page}` : `Page ${n.page}`}
+                </button>
+                <button class="m3-sticky-del" type="button" onclick="deleteStickyNote('${esc(n.id)}')" title="${isAr ? 'حذف الملاحظة' : 'Delete note'}" aria-label="Delete note">✕</button>
+            </div>
+            ${n.quote ? `<div class="m3-sticky-quote" dir="auto" onclick="jumpToStickyNote('${esc(n.id)}')">“${esc(n.quote)}”</div>` : ''}
+            <textarea class="m3-sticky-ta" dir="auto" rows="2" placeholder="${isAr ? 'اكتب ملاحظتك هنا…' : 'Write a sticky note…'}">${esc(n.text)}</textarea>
+        </div>
+    `).join('');
+
+    list.querySelectorAll('.m3-sticky-card').forEach(card => {
+        const id = card.dataset.snid;
+        const ta = card.querySelector('.m3-sticky-ta');
+        if (!ta) return;
+        ta.addEventListener('input', () => {
+            const item = stickyNotes.find(x => x.id === id);
+            if (item) {
+                item.text = ta.value;
+                saveStickyNotes();
+            }
+        });
+        if (focusNoteId && id === focusNoteId) {
+            requestAnimationFrame(() => ta.focus());
+        }
+    });
+}
+
+// Smooth red-pen click & drag highlighting directly on the PDF word layer
+if (viewer) {
+    viewer.addEventListener('pointerdown', e => {
+        if (!penModeActive) return;
+        const wb = e.target.closest('.word-box[data-page][data-widx]');
+        if (!wb) return;
+        e.preventDefault();
+        const pageNum = parseInt(wb.dataset.page, 10);
+        const widx = parseInt(wb.dataset.widx, 10);
+        if (!pageNum || isNaN(widx)) return;
+        _penDrag = { page: pageNum, startIdx: widx, endIdx: widx };
+        paintPenPreview(pageNum, widx, widx);
+    });
+
+    viewer.addEventListener('pointermove', e => {
+        if (!penModeActive || !_penDrag) return;
+        const wb = e.target.closest('.word-box[data-page][data-widx]');
+        if (!wb) return;
+        const pageNum = parseInt(wb.dataset.page, 10);
+        const widx = parseInt(wb.dataset.widx, 10);
+        if (pageNum !== _penDrag.page || isNaN(widx)) return;
+        _penDrag.endIdx = widx;
+        paintPenPreview(pageNum, _penDrag.startIdx, _penDrag.endIdx);
+    });
+
+    window.addEventListener('pointerup', () => {
+        if (!penModeActive || !_penDrag) return;
+        const { page, startIdx, endIdx } = _penDrag;
+        _penDrag = null;
+        const lo = Math.min(startIdx, endIdx);
+        const hi = Math.max(startIdx, endIdx);
+        const pageWords = (pdfPages[page - 1] && pdfPages[page - 1].words) || [];
+        const quote = pageWords.slice(lo, hi + 1).map(w => w.text).join(' ').trim();
+        const note = {
+            id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            page,
+            startIdx: lo,
+            endIdx: hi,
+            quote: quote.slice(0, 140),
+            text: '',
+            ts: Date.now(),
+        };
+        stickyNotes.unshift(note);
+        saveStickyNotes();
+        paintStickyHighlightsOnPage(page);
+        const rail = document.getElementById('stickyMarginRail');
+        if (rail) rail.classList.add('open');
+        renderStickyNotesRail(note.id);
+    });
+}
 </script>
 
 <!-- Auth Modal -->
