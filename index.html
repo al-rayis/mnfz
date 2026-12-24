@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-client-id" content="__GOOGLE_CLIENT_ID_PLACEHOLDER__">
-    <title>منفذ — mnfz.tech</title>
+    <title>Mnfz — Audio Book &amp; PDF Library</title>
+    <link rel="icon" type="image/png" href="/assets/mnfz-logo.png">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
     <style>
@@ -492,11 +493,10 @@
         .viewer.home-mode .placeholder{display:none!important}
         .viewer.home-mode .page-wrap{display:none!important}
         .app.library-mode #noteBtn,
-        .app.library-mode #accessBtn,
         .app.library-mode #notesPanel,
-        .app.library-mode #accessPanel,
-        .app.library-mode #readingGuide,
-        .app.library-mode #readablePane{display:none!important}
+        .app.library-mode #readingGuide{display:none!important}
+        .app.library-mode #accessPanel:not(.open),
+        .app.library-mode #readablePane:not(.open){display:none!important}
         /* The playback rail is reader chrome — all controls are disabled on the
            welcome. Hide it there (the input is clicked programmatically, so
            openFileChooser/drag-drop keep working) to declutter the home view. */
@@ -1111,299 +1111,1860 @@
             .doc-grid,.mix-grid{grid-template-columns:1fr}
             .home-footer-inner{flex-direction:column;align-items:flex-start;gap:14px}
         }
+
+        /* ═══════════════════════════════════════════════════════════════════════
+           Paper-Like Google Material Design 3 Shell & Library (Light Default + Dark + Full LTR/RTL)
+        ═══════════════════════════════════════════════════════════════════════ */
+        :root, :root[data-theme="light"] {
+            --m3-bg: #F6F5F1;
+            --m3-surface: #FFFEFA;
+            --m3-surface-low: #FAF9F5;
+            --m3-surface-container: #EFECE6;
+            --m3-surface-high: #E5E2DC;
+            --m3-outline-variant: #E0DDD5;
+            --m3-outline: #C4C7C5;
+            --m3-text: #1F1F1F;
+            --m3-sub: #444746;
+            --m3-muted: #747775;
+            --m3-primary: #0B57D0;
+            --m3-primary-hover: #0842A0;
+            --m3-on-primary: #FFFFFF;
+            --m3-primary-container: #D3E3FD;
+            --m3-on-primary-container: #041E49;
+            --m3-secondary-container: #E6ECF5;
+            --m3-error: #B3261E;
+            --m3-error-container: #F9DEDC;
+            --m3-shadow-soft: 0 1px 2px rgba(31, 31, 31, 0.05), 0 4px 12px rgba(31, 31, 31, 0.04);
+            --m3-shadow-pop: 0 8px 24px rgba(31, 31, 31, 0.12), 0 2px 6px rgba(31, 31, 31, 0.06);
+            color-scheme: light;
+        }
+        :root[data-theme="dark"] {
+            --m3-bg: #131314;
+            --m3-surface: #1E1F20;
+            --m3-surface-low: #1B1C1D;
+            --m3-surface-container: #282A2C;
+            --m3-surface-high: #333538;
+            --m3-outline-variant: #3C4043;
+            --m3-outline: #8E918F;
+            --m3-text: #E3E3E3;
+            --m3-sub: #C4C7C5;
+            --m3-muted: #8E918F;
+            --m3-primary: #8AB4F8;
+            --m3-primary-hover: #AECBFA;
+            --m3-on-primary: #041E49;
+            --m3-primary-container: #1B3A6B;
+            --m3-on-primary-container: #E8F0FE;
+            --m3-secondary-container: #283141;
+            --m3-error: #F2B8B5;
+            --m3-error-container: #601410;
+            --m3-shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.22);
+            --m3-shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.48);
+            color-scheme: dark;
+        }
+
+        html[dir="ltr"] body {
+            direction: ltr;
+            text-align: left;
+            font-family: "Google Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Thmanyah Sans UI", sans-serif;
+            font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "ss01" 0 !important;
+        }
+        html[dir="rtl"] body {
+            direction: rtl;
+            text-align: right;
+            font-family: "Thmanyah Sans UI", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
+            font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "ss01" 0 !important;
+        }
+        /* Prevent negative tracking from breaking Arabic glyph shaping */
+        html[dir="rtl"] h1,
+        html[dir="rtl"] h2,
+        html[dir="rtl"] h3,
+        html[dir="rtl"] strong,
+        html[dir="rtl"] button,
+        html[dir="rtl"] .m3-art-tag {
+            letter-spacing: 0 !important;
+        }
+        html[dir="rtl"] .rtl-flip {
+            transform: scaleX(-1);
+        }
+
+        body {
+            background: var(--m3-bg) !important;
+            color: var(--m3-text) !important;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            margin: 0;
+        }
+        ::selection {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+        }
+
+        /* 1. Top App Bar (Clean Material 3 Header) */
+        .sp-topbar {
+            height: 60px;
+            background: var(--m3-bg);
+            display: grid;
+            grid-template-columns: minmax(170px, 1fr) auto minmax(170px, 1fr);
+            align-items: center;
+            padding: 0 16px;
+            gap: 12px;
+            flex-shrink: 0;
+            z-index: 60;
+        }
+        .sp-top-left {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .m3-brand-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            border: none;
+            background: transparent;
+            color: var(--m3-text);
+            font-family: inherit;
+            font-size: 16px;
+            font-weight: 700;
+            padding: 6px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .m3-brand-btn:hover {
+            background: var(--m3-surface-container);
+        }
+        .m3-logo-img {
+            height: 27px;
+            width: auto;
+            display: block;
+            object-fit: contain;
+        }
+        .m3-logo-dark { display: none; }
+        :root[data-theme="dark"] .m3-logo-light { display: none; }
+        :root[data-theme="dark"] .m3-logo-dark { display: block; }
+        .m3-brand-mark {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+        .sp-nav-circle {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: var(--m3-sub);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            transition: color 0.15s, background 0.15s;
+        }
+        .sp-nav-circle:hover {
+            color: var(--m3-text);
+            background: var(--m3-surface-container);
+        }
+
+        .sp-top-center {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .sp-omnibox {
+            height: 44px;
+            width: min(460px, 40vw);
+            min-width: 220px;
+            background: var(--m3-surface-container);
+            border: 1px solid transparent;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            padding: 0 14px;
+            gap: 10px;
+            transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+        }
+        .sp-omnibox:hover {
+            background: var(--m3-surface-high);
+        }
+        .sp-omnibox:focus-within {
+            background: var(--m3-surface);
+            border-color: var(--m3-primary);
+            box-shadow: 0 0 0 3px var(--m3-primary-container);
+        }
+        .sp-omnibox svg {
+            color: var(--m3-sub);
+            flex-shrink: 0;
+        }
+        .sp-omnibox input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            color: var(--m3-text);
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 400;
+            outline: none;
+            min-width: 0;
+            text-align: start;
+        }
+        .sp-omnibox input::placeholder {
+            color: var(--m3-muted);
+        }
+        .sp-omni-divider {
+            width: 1px;
+            height: 20px;
+            background: var(--m3-outline-variant);
+        }
+        .sp-omni-browse {
+            border: none;
+            background: transparent;
+            color: var(--m3-sub);
+            cursor: pointer;
+            padding: 5px;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
+            transition: color 0.15s, background 0.15s;
+        }
+        .sp-omni-browse:hover {
+            color: var(--m3-primary);
+            background: var(--m3-primary-container);
+        }
+
+        .sp-top-right {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+            position: relative;
+        }
+        .sp-icon-btn {
+            height: 34px;
+            min-width: 34px;
+            padding: 0 12px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--m3-sub);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: color 0.15s, background 0.15s, border-color 0.15s;
+        }
+        .sp-icon-btn:hover {
+            color: var(--m3-text);
+            background: var(--m3-surface-container);
+        }
+        .sp-icon-btn.tonal {
+            background: var(--m3-surface-container);
+            color: var(--m3-text);
+        }
+        .sp-icon-btn.tonal:hover {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+        }
+        .sp-icon-btn .sun { display: none; }
+        .sp-icon-btn .moon { display: inline; }
+        :root[data-theme="dark"] .sp-icon-btn .sun { display: inline; }
+        :root[data-theme="dark"] .sp-icon-btn .moon { display: none; }
+
+        .m3-lang-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+        }
+        .m3-lang-row span {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--m3-text);
+        }
+        .m3-lang-seg {
+            display: inline-flex;
+            gap: 4px;
+            padding: 2px;
+            border-radius: 999px;
+            background: var(--m3-surface-container);
+        }
+        .m3-lang-seg button {
+            border: none;
+            background: transparent;
+            color: var(--m3-sub);
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.14s, color 0.14s;
+        }
+        .m3-lang-seg button.active {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+        }
+        .sp-icon-btn.active-panel {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+        }
+        .sp-avatar-pill {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-primary);
+            color: var(--m3-on-primary);
+            font-weight: 700;
+            font-size: 13px;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            transition: transform 0.12s, box-shadow 0.15s;
+            flex-shrink: 0;
+        }
+        .sp-avatar-pill:hover {
+            box-shadow: 0 0 0 3px var(--m3-primary-container);
+        }
+
+        /* Logical positioning for floating popovers & menus (LTR & RTL safe!) */
+        .user-menu {
+            position: absolute;
+            top: 48px;
+            left: auto;
+            right: 0;
+            z-index: 999;
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 16px;
+            padding: 16px;
+            min-width: 220px;
+            box-shadow: var(--m3-shadow-pop);
+            text-align: start;
+        }
+        html[dir="rtl"] .user-menu {
+            right: auto;
+            left: 0;
+        }
+        .access-panel {
+            top: 12px !important;
+            left: auto !important;
+            right: 16px !important;
+            background: var(--m3-surface) !important;
+            border: 1px solid var(--m3-outline-variant) !important;
+            border-radius: 16px !important;
+            box-shadow: var(--m3-shadow-pop) !important;
+            color: var(--m3-text) !important;
+        }
+        html[dir="rtl"] .access-panel {
+            right: auto !important;
+            left: 16px !important;
+        }
+        .readable-pane {
+            top: 12px !important;
+            right: auto !important;
+            left: 16px !important;
+            background: var(--m3-surface) !important;
+            border: 1px solid var(--m3-outline-variant) !important;
+            border-radius: 16px !important;
+            box-shadow: var(--m3-shadow-pop) !important;
+        }
+        html[dir="rtl"] .readable-pane {
+            left: auto !important;
+            right: 16px !important;
+        }
+        .upload-fill {
+            top: 0 !important;
+            bottom: 0 !important;
+            right: auto !important;
+            left: 0 !important;
+            background: var(--m3-primary) !important;
+        }
+        html[dir="rtl"] .upload-fill {
+            left: auto !important;
+            right: 0 !important;
+        }
+
+        /* 2. Middle 3-Region Paper Workspace */
+        .app {
+            flex: 1;
+            min-height: 0;
+            display: grid !important;
+            grid-template-columns: 76px minmax(0, 1fr) 280px;
+            gap: 10px;
+            padding: 0 12px 10px;
+            position: relative;
+        }
+        .app.inspector-collapsed {
+            grid-template-columns: 76px minmax(0, 1fr);
+        }
+        .app.inspector-collapsed .sp-inspector {
+            display: none;
+        }
+
+        /* Simplified Material 3 Navigation Rail */
+        .sp-rail {
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 16px;
+            padding: 14px 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            overflow-y: auto;
+            scrollbar-width: none;
+        }
+        .sp-rail::-webkit-scrollbar { display: none; }
+
+        .m3-rail-fab {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            border: none;
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.15s, transform 0.12s, box-shadow 0.15s;
+        }
+        .m3-rail-fab:hover {
+            box-shadow: var(--m3-shadow-soft);
+            transform: translateY(-1px);
+        }
+
+        .m3-rail-nav {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+        }
+        .m3-rail-dest {
+            width: 100%;
+            border: none;
+            background: transparent;
+            color: var(--m3-sub);
+            font-family: inherit;
+            cursor: pointer;
+            padding: 4px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+        .m3-rail-pill {
+            width: 52px;
+            height: 30px;
+            border-radius: 999px;
+            display: grid;
+            place-items: center;
+            transition: background 0.15s, color 0.15s;
+        }
+        .m3-rail-dest:hover .m3-rail-pill {
+            background: var(--m3-surface-container);
+            color: var(--m3-text);
+        }
+        .m3-rail-dest.active {
+            color: var(--m3-text);
+        }
+        .m3-rail-dest.active .m3-rail-pill {
+            background: var(--m3-secondary-container);
+            color: var(--m3-primary);
+        }
+        .m3-rail-lbl {
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1.1;
+            text-align: center;
+        }
+        .m3-rail-divider {
+            width: 36px;
+            height: 1px;
+            background: var(--m3-outline-variant);
+            margin: 2px 0;
+            flex-shrink: 0;
+        }
+        .sp-rail-list {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+        }
+        .sp-rail-tile {
+            width: 42px;
+            height: 54px;
+            border-radius: 6px;
+            border: 1px solid var(--m3-outline-variant);
+            padding: 0;
+            overflow: hidden;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            color: var(--m3-text);
+            font-weight: 700;
+            font-size: 11px;
+            flex-shrink: 0;
+            background: var(--m3-surface);
+            box-shadow: var(--m3-shadow-soft);
+            transition: transform 0.12s, border-color 0.15s;
+        }
+        .sp-rail-tile:hover {
+            transform: translateY(-1px);
+            border-color: var(--m3-primary);
+        }
+        .sp-rail-tile.active-rail {
+            border: 2px solid var(--m3-primary);
+        }
+        .sp-rail-tile img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* Center Paper Canvas */
+        .viewer {
+            background: var(--m3-surface) !important;
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 16px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            position: relative;
+            padding: 28px 24px 56px !important;
+            box-shadow: var(--m3-shadow-soft);
+        }
+        .viewer::before { display: none !important; }
+        .viewer.drag-over {
+            outline: 2px dashed var(--m3-primary) !important;
+            outline-offset: -10px;
+            background: var(--m3-surface-low) !important;
+        }
+        .viewer.home-mode {
+            background: var(--m3-surface) !important;
+            color: var(--m3-text) !important;
+            padding: 0 !important;
+        }
+
+        .library-home {
+            width: 100% !important;
+            max-width: 1080px !important;
+            margin: 0 auto !important;
+            padding: 28px 32px 64px !important;
+        }
+
+        .m3-home-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            padding-bottom: 18px;
+            margin-bottom: 24px;
+            border-bottom: 1px solid var(--m3-outline-variant);
+        }
+        .m3-home-title-wrap h1 {
+            margin: 0;
+            font-family: var(--font-display);
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--m3-text);
+            line-height: 1.2;
+        }
+        .m3-home-title-wrap p {
+            margin: 4px 0 0;
+            font-size: 13.5px;
+            color: var(--m3-sub);
+        }
+
+        /* Material 3 Filter Chips */
+        .home-filters {
+            display: flex !important;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+        }
+        .sp-pill {
+            height: 32px;
+            padding: 0 14px;
+            border-radius: 8px;
+            border: 1px solid var(--m3-outline);
+            background: transparent;
+            color: var(--m3-sub);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+        .sp-pill:hover {
+            background: var(--m3-surface-container);
+            color: var(--m3-text);
+        }
+        .sp-pill.active {
+            background: var(--m3-primary-container);
+            border-color: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+        }
+
+        /* Calm Shelf Headings */
+        .home-section {
+            margin-top: 28px !important;
+        }
+        .home-section:first-of-type {
+            margin-top: 0 !important;
+        }
+        .section-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px !important;
+            flex-wrap: wrap;
+        }
+        .section-heading h2 {
+            margin: 0;
+            font-family: var(--font-display) !important;
+            font-size: 19px !important;
+            font-weight: 700 !important;
+            color: var(--m3-text) !important;
+        }
+        .section-heading p {
+            margin: 2px 0 0;
+            font-size: 13px !important;
+            color: var(--m3-sub) !important;
+        }
+
+        /* Material 3 Buttons */
+        .m3-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            height: 36px;
+            padding: 0 16px;
+            border-radius: 999px;
+            border: 1px solid var(--m3-outline);
+            background: transparent;
+            color: var(--m3-text);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+        }
+        .m3-btn:hover:not(:disabled) {
+            background: var(--m3-surface-container);
+        }
+        .m3-btn.filled {
+            background: var(--m3-primary) !important;
+            border-color: var(--m3-primary) !important;
+            color: var(--m3-on-primary) !important;
+        }
+        .m3-btn.filled:hover:not(:disabled) {
+            background: var(--m3-primary-hover) !important;
+            border-color: var(--m3-primary-hover) !important;
+            color: var(--m3-on-primary) !important;
+            box-shadow: var(--m3-shadow-soft);
+        }
+        .m3-btn.tonal {
+            background: var(--m3-primary-container);
+            border-color: transparent;
+            color: var(--m3-on-primary-container);
+        }
+        .m3-btn.tonal:hover:not(:disabled) {
+            filter: brightness(0.97);
+        }
+        .m3-btn.sm {
+            height: 30px;
+            padding: 0 12px;
+            font-size: 12px;
+        }
+        .m3-btn.text {
+            border-color: transparent;
+            color: var(--m3-primary);
+            padding: 0 10px;
+        }
+        .m3-btn.text:hover:not(:disabled) {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+        }
+
+        /* Paper-Proportioned Book Cards (3:4 Editorial Book Covers) */
+        .sp-cards-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+            gap: 16px;
+        }
+        .sp-media-card {
+            padding: 12px;
+            border-radius: 14px;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            cursor: pointer;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+        }
+        .sp-media-card:hover {
+            background: var(--m3-surface);
+            border-color: var(--m3-outline);
+            box-shadow: var(--m3-shadow-soft);
+            transform: translateY(-2px);
+        }
+        .sp-cover-wrap {
+            width: 100%;
+            aspect-ratio: 3 / 4;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            background: var(--m3-surface-container);
+            border: 1px solid var(--m3-outline-variant);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+        }
+        /* Subtle paper book-spine crease on the binding edge (flips automatically in RTL!) */
+        .sp-cover-wrap::after {
+            content: '';
+            position: absolute;
+            inset-block: 0;
+            inset-inline-start: 0;
+            width: 10px;
+            background: linear-gradient(90deg, rgba(0,0,0,0.09), rgba(255,255,255,0.28) 55%, transparent);
+            pointer-events: none;
+        }
+        html[dir="rtl"] .sp-cover-wrap::after {
+            background: linear-gradient(270deg, rgba(0,0,0,0.09), rgba(255,255,255,0.28) 55%, transparent);
+        }
+        .sp-cover-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .sp-cover-art {
+            width: 100%;
+            height: 100%;
+            padding: 16px 15px 16px 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-align: start;
+        }
+        html[dir="rtl"] .sp-cover-art {
+            padding: 16px 18px 16px 15px;
+        }
+        .m3-art-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            opacity: 0.72;
+        }
+        .sp-cover-art strong {
+            font-family: var(--font-display);
+            font-size: 17px;
+            font-weight: 700;
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 4;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .sp-float-play {
+            position: absolute;
+            inset-inline-end: 10px;
+            bottom: 10px;
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            border: none;
+            background: var(--m3-primary);
+            color: var(--m3-on-primary);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            opacity: 0;
+            transform: translateY(6px);
+            box-shadow: var(--m3-shadow-pop);
+            transition: opacity 0.18s ease, transform 0.18s ease, background 0.14s;
+            z-index: 2;
+        }
+        .sp-media-card:hover .sp-float-play {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .sp-float-play:hover {
+            background: var(--m3-primary-hover);
+        }
+        .sp-card-del {
+            position: absolute;
+            top: 8px;
+            inset-inline-end: 8px;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-sub);
+            font-size: 11px;
+            cursor: pointer;
+            opacity: 0;
+            display: grid;
+            place-items: center;
+            transition: opacity 0.15s, background 0.15s, color 0.15s;
+            z-index: 2;
+        }
+        .sp-media-card:hover .sp-card-del,
+        .m3-voice-card:hover .sp-card-del {
+            opacity: 1;
+        }
+        .sp-card-del:hover {
+            background: var(--m3-error-container);
+            color: var(--m3-error);
+            border-color: var(--m3-error);
+        }
+        .sp-card-title {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--m3-text);
+            line-height: 1.35;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-align: start;
+        }
+        .sp-card-sub {
+            margin: 2px 0 0;
+            font-size: 12.5px;
+            color: var(--m3-sub);
+            line-height: 1.4;
+            text-align: start;
+        }
+
+        /* Calm Paper Dropzone (Empty Books State — replaces dark Spotify square) */
+        .m3-empty-paper {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            flex-wrap: wrap;
+            padding: 24px 28px;
+            border-radius: 16px;
+            background: var(--m3-surface-low);
+            border: 1.5px dashed var(--m3-outline);
+            cursor: pointer;
+            transition: border-color 0.16s, background 0.16s;
+        }
+        .m3-empty-paper:hover {
+            border-color: var(--m3-primary);
+            background: var(--m3-surface-container);
+        }
+        .m3-empty-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .m3-empty-icon {
+            width: 48px;
+            height: 60px;
+            border-radius: 6px;
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            box-shadow: var(--m3-shadow-soft);
+            color: var(--m3-primary);
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+        .m3-empty-info h3 {
+            margin: 0;
+            font-family: var(--font-display);
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--m3-text);
+        }
+        .m3-empty-info p {
+            margin: 4px 0 0;
+            font-size: 13.5px;
+            color: var(--m3-sub);
+        }
+
+        /* Compact Paper Voice Profile Cards (replaces oversized dark squares) */
+        .m3-voices-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+            gap: 14px;
+        }
+        .m3-voice-card {
+            position: relative;
+            padding: 16px;
+            border-radius: 14px;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+        }
+        .m3-voice-card:hover {
+            background: var(--m3-surface);
+            border-color: var(--m3-outline);
+            box-shadow: var(--m3-shadow-soft);
+        }
+        .m3-voice-card.active-voice {
+            background: var(--m3-surface);
+            border-color: var(--m3-primary);
+            box-shadow: 0 0 0 1px var(--m3-primary);
+        }
+        .m3-voice-card.dashed {
+            border-style: dashed;
+            border-color: var(--m3-outline);
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 132px;
+        }
+        .m3-voice-card.dashed:hover {
+            border-color: var(--m3-primary);
+            background: var(--m3-surface-container);
+        }
+        .m3-voice-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding-inline-end: 24px;
+        }
+        .m3-voice-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+        .m3-voice-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .m3-voice-wave {
+            width: 100%;
+            height: 28px;
+            border-radius: 8px;
+            background: var(--m3-surface-container);
+            display: block;
+        }
+        .m3-voice-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: nowrap;
+        }
+        .m3-voice-actions .m3-btn.sm {
+            padding: 0 11px;
+        }
+
+        /* Right "Reading Companion" Panel (Calm & Uncluttered) */
+        .sp-inspector {
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 16px;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .sp-insp-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .sp-insp-top strong {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--m3-text);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .m3-book-summary {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border-radius: 12px;
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            cursor: pointer;
+            transition: border-color 0.15s;
+        }
+        .m3-book-summary:hover {
+            border-color: var(--m3-primary);
+        }
+        .sp-insp-cover {
+            width: 46px;
+            height: 60px;
+            border-radius: 6px;
+            overflow: hidden;
+            background: var(--m3-surface-container);
+            border: 1px solid var(--m3-outline-variant);
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            color: var(--m3-primary);
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .sp-insp-cover img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .sp-insp-title {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: var(--m3-text);
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .sp-insp-sub {
+            margin: 3px 0 0;
+            font-size: 12px;
+            color: var(--m3-sub);
+            line-height: 1.35;
+        }
+
+        .sp-subcard {
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .sp-subcard-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .sp-subcard-hdr strong {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--m3-text);
+        }
+        .sp-select {
+            width: 100%;
+            padding: 9px 11px;
+            border-radius: 10px;
+            border: 1px solid var(--m3-outline);
+            background: var(--m3-surface-low);
+            color: var(--m3-text);
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .sp-select:focus {
+            outline: none;
+            border-color: var(--m3-primary);
+            box-shadow: 0 0 0 3px var(--m3-primary-container);
+        }
+
+        /* Notes inside Right Companion */
+        .sp-notes-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+        }
+        .sp-notes-list .note-item {
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 8px;
+            padding: 8px 10px;
+            color: var(--m3-text);
+        }
+        .sp-notes-empty {
+            font-size: 12.5px;
+            color: var(--m3-sub);
+            line-height: 1.55;
+        }
+
+        /* 3. Bottom Material 3 Audio Player Bar */
+        .sp-player.sidebar {
+            position: static !important;
+            height: 74px !important;
+            background: var(--m3-surface-low) !important;
+            border: none !important;
+            border-top: 1px solid var(--m3-outline-variant) !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            backdrop-filter: none !important;
+            padding: 0 18px !important;
+            display: grid !important;
+            grid-template-columns: minmax(180px, 30%) minmax(280px, 40%) minmax(180px, 30%);
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+            opacity: 1 !important;
+            overflow: visible !important;
+        }
+        .sp-player.sidebar::before,
+        .sp-player.sidebar::after { display: none !important; }
+
+        .sp-np-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .sp-np-thumb {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            background: var(--m3-surface-container);
+            border: 1px solid var(--m3-outline-variant);
+            overflow: hidden;
+            flex-shrink: 0;
+            display: grid;
+            place-items: center;
+            font-weight: 700;
+            font-size: 11.5px;
+            color: var(--m3-primary);
+        }
+        .sp-np-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .sp-np-meta {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            text-align: start;
+        }
+        .sp-np-title {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--m3-text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sp-np-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--m3-sub);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .sp-np-status .status {
+            padding: 0;
+            margin: 0;
+            background: none;
+            border: none;
+            box-shadow: none;
+            font-size: 12px;
+            color: var(--m3-sub);
+        }
+
+        .sp-np-center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            max-width: 560px;
+            width: 100%;
+            justify-self: center;
+            /* Universal LTR media transport & timeline direction so seek math and skip arrows never invert */
+            direction: ltr;
+        }
+        .sp-transport-btns {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .sp-t-btn {
+            background: none;
+            border: none;
+            color: var(--m3-sub);
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 700;
+            transition: color 0.14s, background 0.14s;
+        }
+        .sp-t-btn:hover:not(:disabled) {
+            color: var(--m3-text);
+            background: var(--m3-surface-container);
+        }
+        .sp-t-btn:disabled {
+            opacity: 0.36;
+            cursor: default;
+        }
+        .sp-play-circle {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: var(--m3-primary) !important;
+            color: var(--m3-on-primary) !important;
+            font-size: 14px;
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            box-shadow: var(--m3-shadow-soft) !important;
+            transition: transform 0.12s, background 0.15s;
+        }
+        .sp-play-circle:hover:not(:disabled) {
+            background: var(--m3-primary-hover) !important;
+            transform: scale(1.05);
+        }
+        .sp-play-circle:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+        .sp-scrubber-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--m3-muted);
+            font-variant-numeric: tabular-nums;
+            direction: ltr;
+        }
+        .sp-scrub-track {
+            flex: 1;
+            height: 5px;
+            background: var(--m3-surface-high);
+            border-radius: 999px;
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+        }
+        .sp-scrub-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--m3-primary);
+            border-radius: inherit;
+            transition: width 0.1s linear;
+        }
+
+        .sp-np-right {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+        .sp-page-mini {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            color: var(--m3-sub);
+        }
+        .sp-page-mini input {
+            width: 40px;
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline);
+            border-radius: 6px;
+            color: var(--m3-text);
+            text-align: center;
+            font-size: 12px;
+            padding: 3px;
+        }
+        .sp-vol-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            width: 100px;
+            direction: ltr;
+        }
+        .sp-vol-wrap input[type="range"] {
+            width: 100%;
+            height: 4px;
+            accent-color: var(--m3-primary);
+            cursor: pointer;
+        }
+        .sp-rate-popover-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+        .sp-rate-pop {
+            display: none;
+            position: absolute;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 12px;
+            padding: 8px 12px;
+            box-shadow: var(--m3-shadow-pop);
+            z-index: 90;
+            white-space: nowrap;
+        }
+        .sp-rate-popover-wrap:hover .sp-rate-pop {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Modals — Material 3 Dialog Styling (Light & Dark Adaptive + RTL Safe) */
+        .modal-bg,
+        .vc-modal-overlay,
+        .auth-modal-overlay {
+            background: rgba(18, 22, 28, 0.42) !important;
+            backdrop-filter: blur(4px);
+        }
+        .vc-modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9950;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+        .vc-modal-overlay.open { display: flex; }
+        .vc-modal,
+        .modal,
+        .auth-modal {
+            background: var(--m3-surface) !important;
+            color: var(--m3-text) !important;
+            border: 1px solid var(--m3-outline-variant) !important;
+            border-radius: 20px !important;
+            box-shadow: var(--m3-shadow-pop) !important;
+        }
+        .vc-modal {
+            width: 100%;
+            max-width: 550px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 24px 26px;
+            text-align: start;
+            animation: modalIn 0.18s ease;
+        }
+        .auth-modal-close {
+            inset-inline-end: 16px !important;
+            left: auto !important;
+            right: auto !important;
+        }
+        .vc-modal-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .vc-modal-head h2 { margin: 0; font-size: 20px; font-weight: 700; color: var(--m3-text); }
+        .vc-sub { font-size: 12.5px; color: var(--m3-sub); margin-top: 3px; }
+        .vc-field { margin-bottom: 15px; }
+        .vc-field label { display: block; font-size: 12.5px; font-weight: 600; color: var(--m3-text); margin-bottom: 6px; }
+        .vc-input {
+            width: 100%;
+            border: 1px solid var(--m3-outline);
+            border-radius: 10px;
+            padding: 9px 12px;
+            background: var(--m3-surface-low);
+            color: var(--m3-text);
+            font-family: inherit;
+            font-size: 13.5px;
+        }
+        .vc-input:focus {
+            outline: none;
+            border-color: var(--m3-primary);
+            box-shadow: 0 0 0 3px var(--m3-primary-container);
+        }
+        .vc-script-prompt {
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-top: 8px;
+        }
+        .vc-script-quote {
+            font-family: var(--font-paper);
+            font-size: 15px;
+            line-height: 1.75;
+            color: var(--m3-text);
+            margin: 6px 0 0;
+            unicode-bidi: plaintext;
+        }
+        .vc-rec-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 12px;
+            border-radius: 12px;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+        }
+        .vc-meter { flex: 1; min-width: 90px; height: 6px; border-radius: 999px; background: var(--m3-surface-high); overflow: hidden; }
+        .vc-meter-fill { height: 100%; width: 0%; background: var(--m3-primary); transition: width 0.08s; }
+        .vc-rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--m3-error); display: inline-block; animation: vcPulse 1s infinite; }
+        @keyframes vcPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        @media (max-width: 1024px) {
+            .app { grid-template-columns: 72px minmax(0, 1fr); }
+            .sp-inspector { display: none; }
+        }
+        @media (max-width: 720px) {
+            .app { grid-template-columns: 1fr; padding: 0 8px 8px; }
+            .sp-rail { display: none; }
+            .library-home { padding: 20px 18px 48px !important; }
+            .sp-player.sidebar { grid-template-columns: 1fr auto; height: 68px !important; }
+            .sp-np-right { display: none; }
+        }
     </style>
 </head>
 <body>
 
-<div class="app">
-    <aside class="sidebar">
+<!-- 1. Top Material 3 App Bar -->
+<header class="sp-topbar">
+    <div class="sp-top-left">
+        <button class="m3-brand-btn" id="homeBtn" type="button" onclick="showLibraryHome()" title="Mnfz Library" aria-label="Mnfz Library">
+            <img class="m3-logo-img m3-logo-light" src="/assets/mnfz-logo.png" alt="Mnfz">
+            <img class="m3-logo-img m3-logo-dark" src="/assets/mnfz-logo-dark.png" alt="Mnfz">
+        </button>
+        <button class="sp-nav-circle" id="navBackBtn" type="button" onclick="showLibraryHome()" title="Back to Library" aria-label="Back to Library">
+            <svg class="rtl-flip" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button class="sp-nav-circle" id="navFwdBtn" type="button" onclick="returnToCurrentDoc()" title="Return to Active Book" aria-label="Return to Active Book">
+            <svg class="rtl-flip" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+    </div>
 
-        <div class="sidebar-brand">
-            <span class="brand-logo">م</span>
-            <span class="brand-copy">
-                <span class="brand-name">منفذ</span>
-                <span class="brand-domain">mnfz.tech</span>
-            </span>
+    <div class="sp-top-center">
+        <div class="sp-omnibox">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" id="librarySearchInput" placeholder="Search books or voices…" aria-label="Search library">
+            <span class="sp-omni-divider"></span>
+            <button class="sp-omni-browse" id="omniBrowseBtn" type="button" onclick="openFileChooser()" title="Open a PDF book" aria-label="Open PDF">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z"/></svg>
+            </button>
         </div>
+    </div>
 
-        <div class="card">
-            <h2>التشغيل</h2>
-            <div class="transport">
-                <button class="play-main" id="playMain" onclick="togglePlayPause()" disabled aria-label="تشغيل أو إيقاف مؤقت">▶</button>
-                <button class="btn btn-stop stop-icon" id="stopBtn" onclick="stopAudio()" disabled aria-label="إيقاف التشغيل">⏹</button>
-            </div>
-            <div class="rate-row">
-                <label>السرعة</label>
-                <input type="range" id="rateSlider" min="0.75" max="1.5" step="0.05" value="1">
-                <span class="rate-val" id="rateDisplay">1.00×</span>
-            </div>
-            <audio id="player" controls></audio>
+    <div class="sp-top-right">
+        <a class="sp-icon-btn tonal" id="topStudioLink" href="/voice-studio" title="Open Voice Clone Studio">Voice Studio</a>
+        <button class="sp-icon-btn" type="button" id="topInspToggleBtn" onclick="toggleRightInspector()" aria-expanded="false" aria-controls="spInspector" title="Change Voice &amp; Reading Setup" aria-label="Change Voice">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+        </button>
+        <button class="sp-icon-btn" type="button" id="accessBtn" onclick="toggleAccessPanel()" aria-expanded="false" aria-controls="accessPanel" title="Settings (A)" aria-label="Settings">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="sp-icon-btn" id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Switch Light / Dark Theme" aria-label="Toggle Theme" style="color:var(--m3-text)">
+            <span class="moon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span>
+            <span class="sun" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg></span>
+        </button>
+        <button class="sp-avatar-pill" id="signinBtn" type="button" onclick="openAuthModal()" title="Sign in with Google">R</button>
+        <div class="user-bar" id="userBar" style="display:none">
+            <span class="user-bar-name" id="userBarName" style="display:none"></span>
+            <button class="user-avatar sp-avatar-pill" type="button" id="userAvatar" title="Account" aria-label="Account" onclick="toggleUserMenu()">
+                <img id="userAvatarImg" src="" alt="" width="28" height="28" referrerpolicy="no-referrer">
+                <span class="avatar-initial" id="userAvatarInitial" style="display:none">R</span>
+            </button>
         </div>
-
-        <div class="card">
-            <h2>المستند</h2>
-            <label class="file-drop">
-                <input type="file" id="pdfFile" accept="application/pdf">
-                <div id="dropLabel">اضغط لاختيار ملف PDF…</div>
-            </label>
-            <select id="voiceSelect" class="sel" title="الصوت"></select>
+        <div class="user-menu" id="userMenu" style="display:none">
+            <div class="user-menu-name" id="userMenuName"></div>
+            <div class="user-menu-email" id="userMenuEmail"></div>
+            <button class="user-menu-signout" id="signOutBtn" onclick="signOut()">Sign out</button>
         </div>
+    </div>
+</header>
 
-        <div class="card">
-            <h2>التنقل</h2>
-            <div class="pager">
-                <button class="btn btn-ghost btn-sq" id="prevBtn" onclick="prevPage()" disabled aria-label="الصفحة السابقة">◀</button>
-                <div class="pageinfo">
-                    ص <input type="number" id="pageInput" min="1" value="1" onchange="jumpToPage()" disabled>
-                    / <span id="totalPages">—</span>
-                </div>
-                <button class="btn btn-ghost btn-sq" id="nextBtn" onclick="nextPage()" disabled aria-label="الصفحة التالية">▶</button>
-            </div>
-        </div>
+<!-- 2. Middle 3-Region Paper Workspace (Reading Setup closed by default) -->
+<div class="app library-mode inspector-collapsed" id="appShell">
+    <!-- Simplified Material 3 Navigation Rail -->
+    <aside class="sp-rail" aria-label="Library Navigation">
+        <button class="m3-rail-fab" id="railUploadBtn" type="button" onclick="openFileChooser()" title="Open PDF Book" aria-label="Open PDF Book">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
 
-        <div class="status" id="statusEl" role="status" aria-live="polite">
-            <span class="dot"></span>
-            <svg class="ring" viewBox="0 0 24 24">
-                <circle class="bg" cx="12" cy="12" r="9.6"></circle>
-                <circle class="fg" cx="12" cy="12" r="9.6"></circle>
-            </svg>
-            <span class="pct" id="pctTxt">0%</span>
-            <span id="statusTxt">بانتظار ملف…</span>
-        </div>
+        <nav class="m3-rail-nav">
+            <button class="m3-rail-dest active" id="railDestAll" type="button" onclick="showLibraryHome();setLibraryFilter('all')">
+                <span class="m3-rail-pill">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+                </span>
+                <span class="m3-rail-lbl" id="railLblAll">Library</span>
+            </button>
 
+            <button class="m3-rail-dest" id="railDestBooks" type="button" onclick="showLibraryHome();setLibraryFilter('books')">
+                <span class="m3-rail-pill">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                </span>
+                <span class="m3-rail-lbl" id="railLblBooks">Books</span>
+            </button>
+
+            <button class="m3-rail-dest" id="railDestVoices" type="button" onclick="showLibraryHome();setLibraryFilter('voices')">
+                <span class="m3-rail-pill">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </span>
+                <span class="m3-rail-lbl" id="railLblVoices">Voices</span>
+            </button>
+        </nav>
+
+        <div class="m3-rail-divider" id="railBooksDivider" style="display:none"></div>
+        <div class="sp-rail-list" id="spRailList"></div>
     </aside>
 
-    <main class="viewer" id="viewer">
-        <div class="library-home" id="libraryHome">
-            <div class="home-topbar">
-                <div class="home-toplink">
-                    <span class="home-toplink-stack">
-                        <strong>منفذ</strong>
-                    </span>
+    <!-- Center Paper Canvas (Library Home + PDF Reader) -->
+    <main class="viewer home-mode" id="viewer">
+        <div class="library-home show" id="libraryHome">
+            <!-- Calm Editorial Library Header + Filter Chips -->
+            <div class="m3-home-header">
+                <div class="m3-home-title-wrap">
+                    <h1 id="homePageHeading">Your Library</h1>
+                    <p id="homePageSubheading">Read PDF books aloud with synchronized word highlighting and your local voice.</p>
                 </div>
-                <nav class="home-nav" aria-label="تنقّل الصفحة الرئيسية">
-                    <button type="button" onclick="scrollHomeSection('continueSection')">المكتبة</button>
-                    <button type="button" onclick="scrollHomeSection('mixSection')">أدوات التركيز</button>
-                </nav>
-                <label class="home-search">
-                    <span>⌕</span>
-                    <input type="search" id="librarySearchInput" placeholder="ابحث في ملفاتك المحفوظة محليًا">
-                </label>
-                <button class="signin-btn" id="signinBtn" type="button"
-                        onclick="openAuthModal()" title="تسجيل الدخول بحساب قوقل">
-                    <span>تسجيل الدخول</span>
-                </button>
-                <div class="user-bar" id="userBar" style="display:none">
-                    <span class="user-bar-name" id="userBarName"></span>
-                    <button class="user-bar-files" type="button" onclick="openMyFiles()">ملفاتي</button>
-                    <button class="user-avatar" type="button" id="userAvatar"
-                            title="الحساب" aria-label="الحساب" onclick="toggleUserMenu()">
-                        <img id="userAvatarImg" src="" alt="" width="28" height="28"
-                             referrerpolicy="no-referrer">
-                        <span class="avatar-initial" id="userAvatarInitial" style="display:none"></span>
-                    </button>
-                </div>
-                <button class="theme-toggle" type="button" onclick="toggleTheme()"
-                        title="تبديل بين الوضع الفاتح والداكن" aria-label="تبديل المظهر">
-                    <span class="moon" aria-hidden="true">☾</span>
-                    <span class="sun"  aria-hidden="true">☀</span>
-                </button>
-                <div class="user-menu" id="userMenu" style="display:none">
-                    <div class="user-menu-name" id="userMenuName"></div>
-                    <div class="user-menu-email" id="userMenuEmail"></div>
-                    <button class="user-menu-signout" onclick="signOut()">تسجيل الخروج</button>
-                </div>
+                <div class="home-filters" id="libraryFilterChips"></div>
             </div>
 
-            <section class="home-hero">
-                <div class="hero-copy">
-                    <h1>حوّل أي ملف PDF إلى جلسة قراءة مسموعة.</h1>
-                    <div class="hero-actions">
-                        <button class="hero-btn primary" type="button" onclick="openFileChooser()">ابدأ بملف PDF</button>
-                        <button class="hero-btn secondary" type="button" onclick="returnToCurrentDoc()">افتح آخر قراءة</button>
-                        <a class="hero-btn desktop" href="/desktop" title="منفذ لسطح المكتب — قريباً">
-                            منفذ لسطح المكتب <span class="soon-badge">قريباً</span>
-                        </a>
-                    </div>
-                    <div class="hero-summary" id="librarySummary"></div>
-                </div>
-                <div class="hero-spotlight" id="heroSpotlight"></div>
-            </section>
+            <!-- Hidden compatibility hooks -->
+            <div id="spQuickGrid" style="display:none"></div>
+            <div id="librarySummary" style="display:none"></div>
+            <div id="heroSpotlight" style="display:none"></div>
 
-            <div class="home-filters" id="libraryFilterChips"></div>
-
-            <section class="home-section" id="continueSection">
+            <!-- Shelf 1: Continue Reading (shown only when books have progress) -->
+            <section class="home-section" id="continueSection" style="display:none">
                 <div class="section-heading">
                     <div>
-                        <h2>أكمل القراءة</h2>
-                        <p>ملفاتك التي لها موضع محفوظ تظهر هنا لتعود إليها بسرعة.</p>
+                        <h2 id="continueSectionTitle">Continue reading</h2>
                     </div>
+                    <button class="m3-btn text sm" id="continueShowAllBtn" type="button" onclick="setLibraryFilter('continue')">Show all</button>
                 </div>
-                <div class="doc-shelf" id="continueShelf"></div>
+                <div class="sp-cards-row" id="continueShelf"></div>
             </section>
 
+            <!-- Shelf 2: Your Books -->
             <section class="home-section" id="recentSection">
                 <div class="section-heading">
                     <div>
-                        <h2>مكتبتك المحلية</h2>
+                        <h2 id="recentSectionTitle">Books</h2>
                     </div>
-                    <button class="section-link" type="button" onclick="setLibraryFilter('all')">عرض الكل</button>
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <button class="m3-btn filled sm" id="shelfUploadBtn" type="button" onclick="openFileChooser()">+ Open PDF</button>
+                    </div>
                 </div>
-                <div class="doc-grid" id="recentGrid"></div>
+                <div class="sp-cards-row" id="recentGrid"></div>
             </section>
 
-            <section class="home-section" id="mixSection">
+            <!-- Shelf 3: Saved Voice Profiles (shown in Voices view) -->
+            <section class="home-section" id="voiceCloneHomeSection" aria-labelledby="vcHomeTitle" style="display:none">
                 <div class="section-heading">
                     <div>
-                        <h2>أدوات تركيز سريعة</h2>
-                        <p>اختصر الوصول إلى جلسات المتابعة، العربية، الطويلة، أو السريعة.</p>
+                        <h2 id="vcHomeTitle">Voice profiles</h2>
+                        <p id="vcHomeSub">Choose a saved local voice or create a new one for reading aloud</p>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                        <button type="button" class="m3-btn sm" id="vcHomeImportRayisBtn" style="display:none" onclick="importSavedRayisVoice()">
+                            Import local preset
+                        </button>
+                        <button type="button" class="m3-btn tonal sm" id="vcNewVoiceBtn" onclick="openVoiceCloneModal()">+ New voice</button>
+                        <a class="m3-btn text sm" id="vcOpenStudioLink" href="/voice-studio">Voice Studio</a>
                     </div>
                 </div>
-                <div class="mix-grid" id="mixGrid"></div>
+                <div id="vcProfilesContainer"></div>
             </section>
 
-            <footer class="home-footer">
-                <div class="home-footer-inner">
-                    <div class="home-footer-brand">
-                        <strong>منفذ</strong>
-                        <span>حوّل أي ملف PDF إلى جلسة قراءة مسموعة.</span>
-                    </div>
-                    <a class="github-btn" href="https://github.com/Abdelrhman-Rayis/SimpleTTS"
-                       target="_blank" rel="noopener" title="GitHub repo" aria-label="GitHub">
-                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-                        <span>GitHub</span>
-                    </a>
-                </div>
-                <div class="home-footer-bottom">© 2026 منفذ · mnfz.tech</div>
-            </footer>
+            <!-- Hidden legacy mix hooks -->
+            <section class="home-section" id="mixSection" style="display:none">
+                <div id="mixGrid"></div>
+            </section>
         </div>
-        <div class="placeholder" id="placeholder"><span class="ico">PDF</span>لم يتم تحميل أي ملف بعد</div>
+
+        <div class="placeholder" id="placeholder" style="display:none"><span class="ico">PDF</span><span id="placeholderTxt">No PDF loaded yet</span></div>
         <div class="upload-overlay" id="uploadOverlay" style="display:none">
             <div class="upload-card">
                 <div class="upload-name" id="uploadName"></div>
-                <div class="upload-title" id="uploadTitle">جارٍ رفع الملف…</div>
+                <div class="upload-title" id="uploadTitle">Uploading PDF…</div>
                 <div class="upload-track"><div class="upload-fill" id="uploadFill"></div></div>
                 <div class="upload-pct" id="uploadPct">0%</div>
             </div>
         </div>
         <div class="toast" id="toast" style="display:none">
             <span id="toastMsg"></span>
-            <button onclick="resumePlayback()">متابعة</button>
+            <button id="toastResumeBtn" onclick="resumePlayback()">Resume</button>
             <button onclick="dismissToast()">✕</button>
         </div>
     </main>
 
-    <!-- Floating buttons live inside .app (not .viewer) so position:absolute uses
-         .app as containing block and they stay pinned while the PDF scrolls. -->
-    <button class="btn-help btn-home" id="homeBtn" onclick="showLibraryHome()" title="الصفحة الرئيسية" aria-label="الصفحة الرئيسية">⌂</button>
-    <button class="btn-help btn-mic" id="noteBtn" onclick="handleMicClick()"
-            title="سجّل ملاحظة صوتية (N)" aria-label="سجّل ملاحظة صوتية" aria-controls="notesPanel">
-        🎤<span class="note-cnt-badge" id="noteCntBadge"></span>
-    </button>
-    <button class="btn-help btn-access" id="accessBtn" onclick="toggleAccessPanel()"
-            title="أدوات الوصول والتركيز (A)" aria-label="أدوات الوصول والتركيز"
-            aria-expanded="false" aria-controls="accessPanel">Aa</button>
-    <div class="notes-float" id="notesPanel">
-        <div class="notes-hdr">
-            <span class="notes-hdr-title">الملاحظات الصوتية</span>
-            <button onclick="copyNotes()" title="نسخ الكل">نسخ</button>
-            <button onclick="clearNotes()" title="حذف الكل">مسح</button>
-            <button onclick="closeNotesPanel()">✕</button>
+    <!-- Right "Reading Companion" Panel (Simple, Paper-Like, Collapsible) -->
+    <aside class="sp-inspector" id="spInspector" aria-label="Reading Setup">
+        <div class="sp-insp-top">
+            <strong id="spInspHeader" dir="auto">Reading Setup</strong>
+            <button class="sp-nav-circle" id="hideInspBtn" type="button" onclick="toggleRightInspector()" title="Hide panel" aria-label="Hide panel">✕</button>
         </div>
-        <div class="notes-list" id="notesList"></div>
-        <div class="notes-empty" id="notesEmpty">لا توجد ملاحظات بعد.<br>اضغط 🎤 أثناء القراءة لتسجيل ملاحظة.</div>
-    </div>
 
+        <div class="m3-book-summary" onclick="returnToCurrentDoc()" title="Open active book">
+            <div class="sp-insp-cover" id="spInspCover">PDF</div>
+            <div style="min-width:0;flex:1">
+                <h3 class="sp-insp-title" id="spInspTitle" dir="auto">No book open</h3>
+                <p class="sp-insp-sub" id="spInspSub" dir="auto">Open a PDF to start listening</p>
+            </div>
+        </div>
+
+        <!-- Reading Voice Selector Card -->
+        <div class="sp-subcard">
+            <div class="sp-subcard-hdr">
+                <strong id="spVoiceCardLabel">Reading Voice</strong>
+                <a class="m3-btn text sm" id="inspStudioLink" href="/voice-studio">Studio</a>
+            </div>
+            <select id="voiceSelect" class="sp-select" title="Reading Voice"></select>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="m3-btn tonal sm" id="voiceCloneBarBtn" onclick="handleReaderVoiceCloneBtn()" style="flex:1">
+                    <span id="voiceCloneBarBtnLabel">Use My Voice</span>
+                </button>
+                <label class="m3-btn sm" style="cursor:pointer">
+                    <input type="file" id="pdfFile" accept="application/pdf" hidden>
+                    <span id="dropLabel">Open PDF</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Voice Notes Card -->
+        <div class="sp-subcard" id="notesPanel">
+            <div class="sp-subcard-hdr">
+                <strong><span id="notesHdrLabel">Voice notes</span> <span id="noteCntBadge" style="color:var(--m3-sub);font-weight:500"></span></strong>
+                <div style="display:flex;gap:4px">
+                    <button class="m3-btn text sm" id="copyNotesBtn" type="button" onclick="copyNotes()">Copy</button>
+                    <button class="m3-btn text sm" id="clearNotesBtn" type="button" onclick="clearNotes()">Clear</button>
+                </div>
+            </div>
+            <div class="sp-notes-list" id="notesList"></div>
+            <div class="sp-notes-empty" id="notesEmpty">Capture spoken notes tied to the active page while reading.</div>
+            <div style="display:flex;justify-content:flex-start;margin-top:2px">
+                <button class="m3-btn sm" id="noteBtn" type="button" onclick="handleMicClick()" title="Record a voice note (N)">
+                    Add voice note
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Settings, Language & Focus Panel, Reading Guide & Readable Text Drawer -->
     <div class="access-panel" id="accessPanel" role="dialog" aria-labelledby="accessTitle">
         <div class="access-hdr">
-            <span class="access-title" id="accessTitle">الوصول والتركيز</span>
-            <button onclick="closeAccessPanel()" aria-label="إغلاق أدوات الوصول">✕</button>
+            <span class="access-title" id="accessTitle">Settings</span>
+            <button onclick="closeAccessPanel()" aria-label="Close">✕</button>
+        </div>
+        <div class="m3-lang-row">
+            <span id="settingsLangLbl">Language</span>
+            <div class="m3-lang-seg" role="group" aria-label="Language">
+                <button type="button" id="langOptEn" class="active" onclick="applyAppLang('en')">English</button>
+                <button type="button" id="langOptAr" onclick="applyAppLang('ar')">العربية</button>
+            </div>
         </div>
         <div class="access-grid">
             <button class="access-toggle" id="accessContrast" onclick="toggleAccessPref('contrast')" aria-pressed="false">
-                <strong>تباين عالٍ</strong><span>نص أوضح وتحكمات وإبرازات أقوى.</span>
+                <strong id="accContrastTitle">High Contrast</strong><span id="accContrastDesc">Sharper text and stronger highlight contrast.</span>
             </button>
             <button class="access-toggle" id="accessFocus" onclick="toggleAccessPref('focus')" aria-pressed="false">
-                <strong>تركيز ADHD</strong><span>يعتم الصفحات غير النشطة ويقلل التشتيت البصري.</span>
+                <strong id="accFocusTitle">Focus Mode</strong><span id="accFocusDesc">Dims inactive pages to reduce visual distraction.</span>
             </button>
             <button class="access-toggle" id="accessGuide" onclick="toggleAccessPref('guide')" aria-pressed="false">
-                <strong>دليل القراءة</strong><span>اتبع المؤشر أو السطر الجاري نطقه.</span>
+                <strong id="accGuideTitle">Reading Guide</strong><span id="accGuideDesc">Horizontal line tracking the spoken row.</span>
             </button>
             <button class="access-toggle" id="accessMotion" onclick="toggleAccessPref('motion')" aria-pressed="false">
-                <strong>تقليل الحركة</strong><span>يعطّل الحركات غير الضرورية.</span>
+                <strong id="accMotionTitle">Reduce Motion</strong><span id="accMotionDesc">Disables non-essential animations.</span>
             </button>
             <button class="access-toggle" id="accessReadable" onclick="toggleAccessPref('readable')" aria-pressed="false">
-                <strong>نص قابل للقراءة</strong><span>يفتح النص المستخرج لقارئات الشاشة.</span>
+                <strong id="accReadableTitle">Extracted Transcript</strong><span id="accReadableDesc">Opens clean text view for screen readers.</span>
             </button>
         </div>
-        <div class="access-scale" aria-label="حجم النص القابل للقراءة">
-            <span>حجم النص القابل للقراءة</span>
-            <button onclick="changeReadableScale(-0.1)" aria-label="تصغير النص القابل للقراءة">A−</button>
-            <button onclick="changeReadableScale(0.1)" aria-label="تكبير النص القابل للقراءة">A+</button>
+        <div class="access-scale" aria-label="Transcript text size">
+            <span id="accScaleLbl">Transcript size</span>
+            <button onclick="changeReadableScale(-0.1)" aria-label="Smaller text">A−</button>
+            <button onclick="changeReadableScale(0.1)" aria-label="Larger text">A+</button>
         </div>
     </div>
 
     <div class="reading-guide" id="readingGuide" aria-hidden="true"></div>
 
-    <aside class="readable-pane" id="readablePane" aria-label="النص المستخرج القابل للقراءة">
+    <aside class="readable-pane" id="readablePane" aria-label="Extracted Readable Text">
         <div class="readable-hdr">
-            <strong id="readableTitle">النص القابل للقراءة</strong>
-            <button onclick="toggleAccessPref('readable', false)" aria-label="إغلاق النص القابل للقراءة">✕</button>
+            <strong id="readableTitle">Readable Transcript</strong>
+            <button onclick="toggleAccessPref('readable', false)" aria-label="Close">✕</button>
         </div>
         <div class="readable-body" id="readableBody"></div>
     </aside>
 </div>
 
+<!-- 3. Bottom Material 3 Audio Player Bar -->
+<footer class="sp-player sidebar">
+    <div class="sp-np-left">
+        <div class="sp-np-thumb" id="npThumb" onclick="returnToCurrentDoc()" style="cursor:pointer">PDF</div>
+        <div class="sp-np-meta">
+            <div style="display:flex;align-items:center;gap:6px">
+                <span class="sp-np-title" id="npTitle" dir="auto">No book loaded</span>
+                <span id="npVerified" hidden></span>
+            </div>
+            <div class="sp-np-status">
+                <div class="status" id="statusEl" role="status" aria-live="polite">
+                    <svg class="ring" viewBox="0 0 24 24" style="width:14px;height:14px">
+                        <circle class="bg" cx="12" cy="12" r="9.6"></circle>
+                        <circle class="fg" cx="12" cy="12" r="9.6"></circle>
+                    </svg>
+                    <span class="pct" id="pctTxt" style="display:none">0%</span>
+                    <span id="statusTxt">Select a PDF book to start listening</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="sp-np-center">
+        <div class="sp-transport-btns">
+            <div class="sp-rate-popover-wrap">
+                <button class="sp-t-btn" type="button" title="Playback Speed">
+                    <span id="rateDisplay">1×</span>
+                </button>
+                <div class="sp-rate-pop">
+                    <span id="speedPopLbl" style="font-size:11.5px;color:var(--m3-sub)">Speed</span>
+                    <input type="range" id="rateSlider" min="0.75" max="1.5" step="0.05" value="1" style="width:90px;accent-color:var(--m3-primary)">
+                </div>
+            </div>
+            <button class="sp-t-btn" id="prevBtn" onclick="prevParagraph()" disabled title="Previous Paragraph" aria-label="Previous Paragraph">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="sp-play-circle play-main" id="playMain" onclick="togglePlayPause()" disabled aria-label="Play or Pause">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <button class="sp-t-btn" id="nextBtn" onclick="nextParagraph()" disabled title="Next Paragraph" aria-label="Next Paragraph">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+            <button class="sp-t-btn" id="stopBtn" onclick="stopAudio()" disabled title="Stop Playback" aria-label="Stop Playback">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            </button>
+        </div>
+
+        <div class="sp-scrubber-row">
+            <span id="npCurTime">0:00</span>
+            <div class="sp-scrub-track" id="npScrubTrack" onclick="seekAudioFromBar(event)">
+                <div class="sp-scrub-fill" id="npScrubFill"></div>
+            </div>
+            <span id="npDurTime">0:00</span>
+        </div>
+        <audio id="player" hidden></audio>
+    </div>
+
+    <div class="sp-np-right">
+        <div class="sp-page-mini" title="Current Page">
+            <span id="npPageLbl">Page</span>
+            <input type="number" id="pageInput" min="1" value="1" onchange="jumpToPage()" disabled>
+            <span>/</span>
+            <span id="totalPages">—</span>
+        </div>
+        <button class="sp-t-btn" id="transcriptToggleBtn" type="button" onclick="toggleAccessPref('readable')" title="Readable Transcript">
+            <svg class="rtl-flip" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        </button>
+        <div class="sp-vol-wrap" title="Volume">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--m3-sub);flex-shrink:0"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+            <input type="range" id="spVolSlider" min="0" max="1" step="0.02" value="1" oninput="setMasterVolume(this.value)">
+        </div>
+        <button class="sp-t-btn" id="inspToggleBtn" type="button" onclick="toggleRightInspector()" title="Change Voice &amp; Reading Setup" aria-label="Change Voice">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+        </button>
+        <button class="sp-t-btn" id="helpOpenBtn" type="button" onclick="showHelp()" title="Keyboard Shortcuts (?)">?</button>
+    </div>
+</footer>
+
 <!-- Help modal -->
 <div class="modal-bg" id="helpModal" style="display:none" onclick="if(event.target===this)closeHelp()">
     <div class="modal">
         <div class="modal-header">
-            <h3>اختصارات لوحة المفاتيح</h3>
+            <h3 id="helpModalTitle">Keyboard Shortcuts</h3>
             <button onclick="closeHelp()">✕</button>
         </div>
-        <table class="kb">
-            <tr><td>Space</td><td>تشغيل أو إيقاف مؤقت</td></tr>
-            <tr><td>← →</td><td>الصفحة السابقة أو التالية</td></tr>
-            <tr><td>↑ ↓</td><td>زيادة أو تقليل السرعة بمقدار 0.1×</td></tr>
-            <tr><td>S / Esc</td><td>إيقاف ومسح التحديد</td></tr>
-            <tr><td>N</td><td>تسجيل ملاحظة صوتية</td></tr>
-            <tr><td>M</td><td>إظهار أو إخفاء الملاحظات</td></tr>
-            <tr><td>A</td><td>إظهار أو إخفاء أدوات الوصول</td></tr>
-            <tr><td>G</td><td>دليل القراءة</td></tr>
-            <tr><td>F</td><td>وضع تركيز ADHD</td></tr>
-            <tr><td>?</td><td>هذه الشاشة</td></tr>
+        <table class="kb" id="helpShortcutsTable">
+            <tr><td>Space</td><td data-i18n-kb="play">Play or Pause</td></tr>
+            <tr><td>← →</td><td data-i18n-kb="page">Previous or Next Paragraph</td></tr>
+            <tr><td>↑ ↓</td><td data-i18n-kb="speed">Adjust playback speed by 0.1×</td></tr>
+            <tr><td>S / Esc</td><td data-i18n-kb="stop">Stop &amp; clear highlight</td></tr>
+            <tr><td>N</td><td data-i18n-kb="note">Record a voice note</td></tr>
+            <tr><td>A</td><td data-i18n-kb="access">Focus &amp; Accessibility panel</td></tr>
+            <tr><td>G</td><td data-i18n-kb="guide">Reading guide line</td></tr>
+            <tr><td>F</td><td data-i18n-kb="focus">Focus mode</td></tr>
+            <tr><td>?</td><td data-i18n-kb="help">Show shortcuts</td></tr>
         </table>
     </div>
 </div>
 
 <script>
 /* ═══════════════════════════════════════════════════════
-   Theme (light / dark)
-   Persisted in localStorage['simpletts-theme']; defaults to
-   system preference. Toggle button in the library topbar.
+   Theme & Language (Defaults: Paper-Light Material 3 + English)
 ═══════════════════════════════════════════════════════ */
 (function initTheme(){
     let stored = null;
-    try { stored = localStorage.getItem('simpletts-theme'); } catch (_) {}
-    let theme = (stored === 'light' || stored === 'dark') ? stored : null;
-    if (!theme) {
-        const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-        theme = mq && mq.matches ? 'dark' : 'light';
-        // Track system changes if the user never picked one manually
-        if (mq && mq.addEventListener) {
-            mq.addEventListener('change', e => {
-                try { if (localStorage.getItem('simpletts-theme')) return; } catch (_) {}
-                document.documentElement.setAttribute('data-theme', e.matches ? 'dark' : 'light');
-            });
-        }
-    }
+    try { stored = localStorage.getItem('mnfz-m3-theme'); } catch (_) {}
+    const theme = (stored === 'light' || stored === 'dark') ? stored : 'light';
     document.documentElement.setAttribute('data-theme', theme);
 })();
 function toggleTheme(){
     const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
     const next = cur === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
-    try { localStorage.setItem('simpletts-theme', next); } catch (_) {}
+    try { localStorage.setItem('mnfz-m3-theme', next); } catch (_) {}
+    if (typeof renderVcProfilesSection === 'function') renderVcProfilesSection();
     saveUserPreferences();
 }
 
@@ -1624,7 +3185,7 @@ function ringSet(p) {
 
 function progressStart(text, engine, pageNum) {
     // Rolling chars/sec measured this session, else a per-engine starting guess.
-    const cps = synthCharsPerSec[engine] || (engine === 'piper' ? 60 : engine === 'azure' ? 110 : engine === 'tinyvoca' ? 90 : 28);
+    const cps = synthCharsPerSec[engine] || (engine === 'piper' ? 60 : engine === 'azure' ? 110 : engine === 'tinyvoca' ? 90 : engine === 'voice_clone' ? 22 : 28);
     progressEta = Math.max(1, text.length / cps);
     progressT0  = performance.now();
     statusEl.classList.add('gen');
@@ -1638,7 +3199,7 @@ function progressStart(text, engine, pageNum) {
         if (second !== shownSecond) {
             shownSecond = second;
             const total = Math.max(second, Math.ceil(progressEta));
-            setStatus(`جارٍ توليد صوت الصفحة ${pageNum} (الثانية ${second}/${total})`, 'busy');
+            setStatus(`Generating audio for page ${pageNum} (${second}s / ${total}s)`, 'busy');
         }
         progressRaf = requestAnimationFrame(tick);
     };
@@ -1673,7 +3234,7 @@ const uploadName    = document.getElementById('uploadName');
 function uploadBarShow(fileName) {
     if (!uploadOverlay) return;
     if (uploadName)  uploadName.textContent  = fileName || '';
-    if (uploadTitle) uploadTitle.textContent = 'جارٍ رفع الملف…';
+    if (uploadTitle) uploadTitle.textContent = 'Uploading PDF…';
     uploadOverlay.classList.remove('indeterminate');
     uploadBarSet(0);
     uploadOverlay.style.display = 'grid';
@@ -1689,7 +3250,7 @@ function uploadBarExtracting() {
     // Bytes are uploaded; the server is now extracting text/pages — duration is
     // unknown, so switch to an indeterminate animation.
     if (!uploadOverlay) return;
-    if (uploadTitle) uploadTitle.textContent = 'جارٍ معالجة الصفحات…';
+    if (uploadTitle) uploadTitle.textContent = 'Extracting pages…';
     if (uploadPct)   uploadPct.textContent   = '…';
     uploadOverlay.classList.add('indeterminate');
 }
@@ -1728,7 +3289,7 @@ function uploadFormData(url, formData, onProgress) {
 /* ═══════════════════════════════════════════════════════
    Voices
 ═══════════════════════════════════════════════════════ */
-async function loadVoices() {
+async function loadVoices(preferVoice = null) {
     const sel = document.getElementById('voiceSelect');
     sel.innerHTML = '';
     let voices = [];
@@ -1740,7 +3301,7 @@ async function loadVoices() {
     allVoices = voices;
 
     if (!voices.length) {
-        sel.innerHTML = '<option>الافتراضي</option>';
+        sel.innerHTML = '<option>Default Voice</option>';
         sel.style.display = 'none';
         selectedVoice = { name: '', engine: 'piper' };
         return;
@@ -1748,28 +3309,36 @@ async function loadVoices() {
 
     // "Auto" — picks the voice per paragraph based on its dominant language
     // (more Arabic letters → an Arabic voice, more Latin/English → an English
-    // voice). Listed first and selected by default.
-    const usableVoices = voices.filter(v => v.name && !v.disabled);
+    // voice). Listed first and selected by default. Exclude voice_clone setup trigger.
+    const usableVoices = voices.filter(v => v.name && !v.disabled && !v.setup_trigger && v.engine !== 'voice_clone');
     const autoLangs = new Set(usableVoices.map(voiceLangOf));
     const autoUseful = usableVoices.length > 0 && autoLangs.size > 1;
+    const isAr = document.documentElement.lang === 'ar';
     if (autoUseful) {
         const autoOpt = document.createElement('option');
         autoOpt.value = '__auto__';
-        autoOpt.textContent = '🌐 تلقائي — حسب لغة النص';
+        autoOpt.textContent = isAr ? 'تلقائي — حسب لغة النص' : 'Auto — Match Text Language';
         sel.appendChild(autoOpt);
     }
 
-    // Group by engine so Piper and Voxtral show as separate sections.
+    // Group by engine so Piper and Voice Clone show as separate sections.
     const groups = {};
     voices.forEach(v => {
         const eng = v.engine || 'piper';
         (groups[eng] = groups[eng] || []).push(v);
     });
-    const labelFor = eng => ({
-        piper:'بايبر (سريع)',
-        azure:'أزور سبيتش (عربي عصبي)',
-        kokoro:'كوكورو (مميز)',
-        tinyvoca:'تايني فوكا (فصحى)',
+    const labelFor = eng => isAr ? ({
+        piper: 'بايبر (سريع بدون إنترنت)',
+        azure: 'أزور العصبي (Azure)',
+        kokoro: 'كوكورو (Kokoro)',
+        tinyvoca: 'تايني فوكا (عربي فصيح)',
+        voice_clone: 'بصمتي الصوتية (محلي MLX)',
+    }[eng] || eng) : ({
+        piper: 'Piper (Fast Offline)',
+        azure: 'Azure Speech (Neural)',
+        kokoro: 'Kokoro (Premium)',
+        tinyvoca: 'TinyVoca (Arabic MSA)',
+        voice_clone: 'My Voice Clone (Local MLX)',
     }[eng] || eng);
 
     Object.keys(groups).forEach(eng => {
@@ -1778,32 +3347,60 @@ async function loadVoices() {
         groups[eng].forEach(v => {
             const o = document.createElement('option');
             o.value = JSON.stringify({ name: v.name, engine: eng });
-            o.textContent = v.label || v.name;
+            let optText = v.label || v.name;
+            if (isAr) {
+                if (eng === 'voice_clone') {
+                    if (v.setup_trigger) {
+                        optText = v.name === '__setup_clone__' && (!vcStore || !vcStore.profiles.length)
+                            ? 'اقرأ بصوتي (استنساخ صوتي…)'
+                            : '+ إنشاء بصمة صوتية جديدة…';
+                    } else if (optText.startsWith('Use My Voice — ')) {
+                        optText = 'اقرأ بصوتي — ' + optText.slice('Use My Voice — '.length).replace(/\s*\(Active\)$/, ' (مفعّل)');
+                    }
+                } else if (v.disabled && optText.includes('Azure voices off')) {
+                    optText = 'أصوات Azure معطّلة — فعّل AZURE_TTS_ENABLED=1';
+                }
+            }
+            o.textContent = optText;
             if (v.disabled) {
                 o.disabled = true;
                 o.dataset.placeholder = '1';
+            }
+            if (v.setup_trigger) {
+                o.dataset.setupTrigger = '1';
             }
             og.appendChild(o);
         });
         sel.appendChild(og);
     });
 
-    if (autoUseful) {
-        // Default to auto-by-language when more than one language is available.
+    if (preferVoice && preferVoice.name) {
+        const valStr = JSON.stringify({ name: preferVoice.name, engine: preferVoice.engine });
+        const exists = Array.from(sel.options).some(o => o.value === valStr);
+        if (exists) {
+            selectedVoice = { name: preferVoice.name, engine: preferVoice.engine };
+            sel.value = valStr;
+        }
+    } else if (autoUseful) {
+        // Default to auto-by-language when more than one language is available (leaves default unchanged!).
         selectedVoice = { auto: true, name: '', engine: 'piper' };
         sel.value = '__auto__';
     } else {
         // Default: first Piper voice if available, else first overall.
-        const def = (groups.piper && groups.piper[0]) || voices[0];
+        const def = (groups.piper && groups.piper[0]) || voices.find(v => !v.setup_trigger) || voices[0];
         const usable = def && !def.disabled;
         selectedVoice = usable ? { name: def.name, engine: def.engine || 'piper' } : { name: '', engine: 'piper' };
         if (usable) sel.value = JSON.stringify(selectedVoice);
     }
 
+    sel.dataset.prevValue = sel.value;
+    if (typeof syncVoiceCloneBarBtn === 'function') syncVoiceCloneBarBtn();
+
     // Hide picker only if there's a single real option and no placeholder hint.
     const selectableCount = voices.filter(v => !v.disabled).length;
     const hasPlaceholder = voices.some(v => v.disabled);
     if (selectableCount === 1 && !hasPlaceholder && !autoUseful) sel.style.display = 'none';
+    else sel.style.display = '';
 }
 
 /* ── Auto language voice selection ──────────────────────────────────────────
@@ -1841,7 +3438,7 @@ function detectTextLang(text) {
 }
 
 function pickAutoVoice(text) {
-    const usable = allVoices.filter(v => v.name && !v.disabled);
+    const usable = allVoices.filter(v => v.name && !v.disabled && !v.setup_trigger && v.engine !== 'voice_clone');
     if (!usable.length) return { name: '', engine: 'piper' };
     const lang = detectTextLang(text);
     const byLang = usable.filter(v => voiceLangOf(v) === lang);
@@ -1858,13 +3455,28 @@ function voiceForText(text) {
 }
 
 document.getElementById('voiceSelect').addEventListener('change', e => {
-    if (e.target.value === '__auto__') {
+    const sel = e.target;
+    if (sel.value === '__auto__') {
         selectedVoice = { auto: true, name: '', engine: 'piper' };
     } else {
-        try { selectedVoice = JSON.parse(e.target.value); }
-        catch (_) { selectedVoice = { name: e.target.value, engine: 'piper' }; }
+        let parsed = null;
+        try { parsed = JSON.parse(sel.value); }
+        catch (_) { parsed = { name: sel.value, engine: 'piper' }; }
+        // If user selected "Use My Voice" before cloning (or "+ New Voice Clone"), open the guided clone popup!
+        if (parsed && parsed.name === '__setup_clone__') {
+            sel.value = sel.dataset.prevValue || '__auto__';
+            window._vcAutoSelectAfterEnroll = true;
+            if (typeof openVoiceCloneModal === 'function') openVoiceCloneModal('enroll');
+            return;
+        }
+        selectedVoice = parsed;
     }
     if (!selectedVoice.auto && !selectedVoice.name) return;
+    sel.dataset.prevValue = sel.value;
+    if (selectedVoice.engine === 'voice_clone' && typeof activateBackendProfile === 'function') {
+        activateBackendProfile(selectedVoice.name);
+    }
+    if (typeof syncVoiceCloneBarBtn === 'function') syncVoiceCloneBarBtn();
     cancelPrefetches();
     scheduleCurrentDocPersist({
         voiceName: selectedVoice.name,
@@ -1940,7 +3552,8 @@ function docMonogram(name) {
 function relativeTime(ts) {
     const delta = Date.now() - (ts || Date.now());
     const mins = Math.round(delta / 60000);
-    const rtf = new Intl.RelativeTimeFormat('ar', { numeric: 'auto' });
+    const lang = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+    const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
     if (Math.abs(mins) < 60) return rtf.format(-mins, 'minute');
     const hours = Math.round(mins / 60);
     if (Math.abs(hours) < 24) return rtf.format(-hours, 'hour');
@@ -1972,9 +3585,11 @@ function hasSavedProgress(item) {
 }
 
 function progressLabel(item) {
-    if (!item) return 'مستند جديد';
+    const isAr = document.documentElement.lang === 'ar';
+    if (!item) return isAr ? 'مستند جديد' : 'New document';
     const page = Math.max(1, item.progressPage || 1);
-    return item.totalPages ? `الصفحة ${page} من ${item.totalPages}` : `الصفحة ${page}`;
+    if (isAr) return item.totalPages ? `الصفحة ${page} من ${item.totalPages}` : `الصفحة ${page}`;
+    return item.totalPages ? `Page ${page} of ${item.totalPages}` : `Page ${page}`;
 }
 
 function countLabel(n, singular, plural = `${singular}s`) {
@@ -1982,12 +3597,23 @@ function countLabel(n, singular, plural = `${singular}s`) {
 }
 
 function voiceEngineLabel(engine) {
+    const isAr = document.documentElement.lang === 'ar';
+    if (isAr) {
+        return ({
+            piper: 'بايبر',
+            kokoro: 'كوكورو',
+            azure: 'أزور',
+            tinyvoca: 'تايني فوكا',
+            voice_clone: 'بصمتي الصوتية',
+        }[engine] || 'صوت');
+    }
     return ({
-        piper: 'بايبر',
-        kokoro: 'كوكورو',
-        azure: 'أزور',
-        tinyvoca: 'تايني فوكا',
-    }[engine] || 'صوت');
+        piper: 'Piper Offline',
+        kokoro: 'Kokoro',
+        azure: 'Azure Neural',
+        tinyvoca: 'TinyVoca Arabic',
+        voice_clone: 'My Voice Clone',
+    }[engine] || 'Voice');
 }
 
 function openLibraryDb() {
@@ -2120,8 +3746,8 @@ async function deleteLibraryItem(id, ev) {
     if (ev) { ev.stopPropagation(); ev.preventDefault(); }
     if (!id) return;
     const item = libraryItems.find(it => it.id === id);
-    const name = ((item && item.fileName) || 'هذا الملف').replace(/\.pdf$/i, '');
-    if (!confirm('حذف «' + name + '» من مكتبتك؟ لا يمكن التراجع عن هذا الإجراء.')) return;
+    const name = ((item && item.fileName) || 'this book').replace(/\.pdf$/i, '');
+    if (!confirm(`Remove "${name}" from your library?`)) return;
 
     // Best-effort server delete (won't block the local removal if it fails).
     if (isSignedIn()) {
@@ -2237,178 +3863,227 @@ function filteredLibraryItems() {
     });
 }
 
+const COVER_PALETTES_LIGHT = [
+    ['#EBF2FC', '#DCE8FA', '#0B3B8C'],
+    ['#F5EFE6', '#EAE0D0', '#4A3823'],
+    ['#EAF4EE', '#D8EAE0', '#164E2E'],
+    ['#F9EFEA', '#F1DFD6', '#692B18'],
+    ['#F0EEF8', '#E2DDF2', '#3D2C6D'],
+    ['#EEF3F5', '#DCE6EA', '#234452'],
+];
+const COVER_PALETTES_DARK = [
+    ['#222C3C', '#1B2330', '#D3E3FD'],
+    ['#2E2923', '#24201B', '#EFE3D3'],
+    ['#212F27', '#1A251F', '#CCE8D6'],
+    ['#332623', '#271D1B', '#F5D8D0'],
+    ['#2A2736', '#201E2A', '#E2DCF5'],
+    ['#232D32', '#1B2327', '#D3E5ED'],
+];
+
+function paletteForTitle(str) {
+    let h = 0;
+    const s = String(str || 'PDF');
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const bank = isDark ? COVER_PALETTES_DARK : COVER_PALETTES_LIGHT;
+    return bank[h % bank.length];
+}
+
+function spCoverMarkup(item) {
+    if (item && item.thumb) {
+        return `<img src="${item.thumb}" alt="">`;
+    }
+    const isAr = document.documentElement.lang === 'ar';
+    const cleanTitle = ((item && item.fileName) || (isAr ? 'كتاب PDF' : 'PDF Book')).replace(/\.pdf$/i, '');
+    const [c1, c2, ink] = paletteForTitle(cleanTitle);
+    return `
+        <div class="sp-cover-art" style="background:linear-gradient(155deg, ${c1}, ${c2});color:${ink}">
+            <span class="m3-art-tag">${isAr ? 'كتاب PDF' : 'PDF BOOK'}</span>
+            <strong dir="auto">${esc(cleanTitle)}</strong>
+        </div>
+    `;
+}
+
+function syncRailNavActive() {
+    const map = {
+        railDestAll: libraryFilter === 'all' || libraryFilter === 'continue' || libraryFilter === 'arabic',
+        railDestBooks: libraryFilter === 'books',
+        railDestVoices: libraryFilter === 'voices',
+    };
+    Object.entries(map).forEach(([id, on]) => {
+        document.getElementById(id)?.classList.toggle('active', !!on);
+    });
+}
+
 function renderFilterChips() {
     if (!libraryFilterChips) return;
-    // Filters only earn their visual weight once the library is sizeable.
-    if (libraryItems.length < 5) {
-        libraryFilterChips.innerHTML = '';
-        libraryFilterChips.style.display = 'none';
-        return;
-    }
-    libraryFilterChips.style.display = '';
+    const isAr = document.documentElement.lang === 'ar';
     const chips = [
-        { key: 'all', label: 'كل الملفات', count: libraryItems.length },
-        { key: 'continue', label: 'متابعة', count: libraryItems.filter(hasSavedProgress).length },
-        { key: 'arabic', label: 'العربية', count: libraryItems.filter(item => item.rtl).length },
-        { key: 'long', label: 'قراءات طويلة', count: libraryItems.filter(item => (item.totalPages || 0) >= 20).length },
-        { key: 'short', label: 'قراءات سريعة', count: libraryItems.filter(item => (item.totalPages || 0) > 0 && (item.totalPages || 0) < 10).length },
+        { key: 'all', label: isAr ? 'الكل' : 'All' },
+        { key: 'books', label: isAr ? 'الكتب' : 'Books' },
+        { key: 'continue', label: isAr ? 'قيد القراءة' : 'In Progress' },
+        { key: 'voices', label: isAr ? 'الأصوات' : 'Voice Profiles' },
+        { key: 'arabic', label: isAr ? 'العربية' : 'Arabic' },
     ];
     libraryFilterChips.innerHTML = chips.map(chip => `
-        <button class="filter-chip ${libraryFilter === chip.key ? 'active' : ''} ${chip.count === 0 && chip.key !== 'all' ? 'empty' : ''}" type="button" onclick="setLibraryFilter('${chip.key}')">
-            <span>${esc(chip.label)}</span>
-            <small>${chip.count}</small>
+        <button class="sp-pill ${libraryFilter === chip.key ? 'active' : ''}" type="button" onclick="setLibraryFilter('${chip.key}')">
+            ${esc(chip.label)}
         </button>
     `).join('');
+    syncRailNavActive();
 }
 
-function cardMedia(item, wide = false) {
-    if (item.thumb) {
-        return `<div class="doc-media ${wide ? 'wide' : 'tall'}"><img src="${item.thumb}" alt=""></div>`;
-    }
-    return `<div class="doc-media ${wide ? 'wide' : 'tall'}"><div class="doc-fallback"><span>PDF</span><strong>${esc(docMonogram(item.fileName))}</strong></div></div>`;
-}
+function renderSpotifyQuickStrip() {}
 
-function renderHeroSpotlight(items) {
-    if (!heroSpotlight) return;
-    const spotlight = currentDocMeta || items[0] || libraryItems[0];
-    if (!spotlight) {
-        heroSpotlight.innerHTML = `
-            <div class="hero-empty">
-                <div>
-                    <strong>مرحبًا بك في SimpleTTS.</strong><br>
-                    افتح ملف PDF وسيظهر هنا كجلسة قراءة مسموعة مع غلاف، تقدم، وزر متابعة مباشر.
-                </div>
+function renderSpotifyMediaCard(item) {
+    const isAr = document.documentElement.lang === 'ar';
+    const title = (item.fileName || (isAr ? 'ملف بدون عنوان' : 'Untitled PDF')).replace(/\.pdf$/i, '');
+    const inProg = hasSavedProgress(item);
+    const sub = `${progressLabel(item)} · ${voiceEngineLabel(item.voiceEngine || selectedVoice.engine)}`;
+    return `
+        <article class="sp-media-card" onclick="openLibraryItem('${item.id}', ${inProg})">
+            <div class="sp-cover-wrap">
+                ${spCoverMarkup(item)}
+                <button class="sp-card-del" type="button" onclick="deleteLibraryItem('${item.id}', event)" title="${isAr ? 'حذف من المكتبة' : 'Remove from library'}" aria-label="Remove">✕</button>
+                <button class="sp-float-play" type="button" onclick="event.stopPropagation();openLibraryItem('${item.id}', true)" title="${isAr ? 'استماع' : 'Listen'}" aria-label="Play ${esc(title)}">
+                    <svg class="rtl-flip" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                </button>
             </div>
-        `;
-        return;
-    }
-    const pct = docProgressPct(spotlight);
-    heroSpotlight.innerHTML = `
-        <div class="hero-spotlight-card ${spotlight.rtl ? 'doc-rtl' : ''}">
-            <div class="hero-spotlight-media">${spotlight.thumb ? `<img src="${spotlight.thumb}" alt="">` : `<div class="doc-fallback"><span>الحالي</span><strong>${esc(docMonogram(spotlight.fileName))}</strong></div>`}</div>
-            <div class="hero-spotlight-copy">
-                <div>
-                    <div class="hero-spotlight-meta">
-                        <span class="hero-tag">${esc(relativeTime(spotlight.lastOpened))}</span>
-                        <span class="hero-tag">${esc(progressLabel(spotlight))}</span>
-                    </div>
-                    <h3 dir="auto">${esc((spotlight.fileName || 'ملف PDF بلا عنوان').replace(/\.pdf$/i, ''))}</h3>
-                    <p dir="auto">${esc(spotlight.excerpt || 'محفوظ محليًا لتتمكن من فتحه فورًا من مكتبتك.')}</p>
-                </div>
-                <div>
-                    <div class="doc-progress"><span style="width:${pct}%"></span></div>
-                    <div class="doc-actions" style="padding:12px 0 0">
-                        <small>${esc(countLabel(spotlight.totalPages || 0, 'صفحة', 'صفحات'))} · ${esc(voiceEngineLabel(spotlight.voiceEngine || selectedVoice.engine))}</small>
-                        <div class="doc-actions-row">
-                            <button class="mini-btn ghost" type="button" onclick="openLibraryItem('${spotlight.id}', false)">فتح</button>
-                            <button class="mini-btn primary" type="button" onclick="openLibraryItem('${spotlight.id}', true)">متابعة</button>
-                            <button class="mini-btn danger" type="button" onclick="deleteLibraryItem('${spotlight.id}', event)" aria-label="حذف الملف" title="حذف">حذف</button>
-                        </div>
-                    </div>
-                </div>
+            <div>
+                <h3 class="sp-card-title" dir="auto">${esc(title)}</h3>
+                <p class="sp-card-sub">${esc(sub)}</p>
             </div>
-        </div>
+        </article>
     `;
 }
 
 function renderContinueShelf(items) {
     if (!continueShelf || !continueSection) return;
+    if (libraryFilter === 'voices') {
+        continueSection.style.display = 'none';
+        return;
+    }
     const continueItems = items.filter(hasSavedProgress).slice(0, 8);
+    if (!continueItems.length) {
+        continueSection.style.display = 'none';
+        continueShelf.innerHTML = '';
+        return;
+    }
     continueSection.style.display = '';
-    continueShelf.innerHTML = continueItems.length ? continueItems.map(item => `
-        <article class="doc-card ${item.rtl ? 'doc-rtl' : ''}">
-            <button class="doc-card-hit" type="button" onclick="openLibraryItem('${item.id}', false)" aria-label="افتح ${esc(item.fileName)}">
-                ${cardMedia(item, true)}
-                <div class="doc-card-body">
-                    <h3 class="doc-title" dir="auto">${esc((item.fileName || 'ملف PDF بلا عنوان').replace(/\.pdf$/i, ''))}</h3>
-                    <div class="doc-progress"><span style="width:${docProgressPct(item)}%"></span></div>
-                </div>
-            </button>
-            <div class="doc-actions">
-                <small>${esc(progressLabel(item))}</small>
-                <div class="doc-actions-row">
-                    <button class="mini-btn primary" type="button" onclick="openLibraryItem('${item.id}', true)">متابعة</button>
-                    <button class="mini-btn danger" type="button" onclick="deleteLibraryItem('${item.id}', event)" aria-label="حذف الملف" title="حذف">حذف</button>
-                </div>
-            </div>
-        </article>
-    `).join('') : `
-        <div class="home-empty">
-            <strong>لا توجد ملفات قيد المتابعة بعد.</strong>
-            عندما تبدأ القراءة وتتوقف في المنتصف، ستظهر هنا مع زر متابعة مباشر.
-        </div>
-    `;
+    continueShelf.innerHTML = continueItems.map(renderSpotifyMediaCard).join('');
 }
 
 function renderRecentGrid(items) {
     if (!recentGrid) return;
-    recentGrid.innerHTML = items.length ? items.slice(0, 12).map(item => `
-        <article class="doc-card ${item.rtl ? 'doc-rtl' : ''}">
-            <button class="doc-card-hit" type="button" onclick="openLibraryItem('${item.id}', false)" aria-label="افتح ${esc(item.fileName)}">
-                ${cardMedia(item, false)}
-                <div class="doc-card-body">
-                    <h3 class="doc-title" dir="auto">${esc((item.fileName || 'ملف PDF بلا عنوان').replace(/\.pdf$/i, ''))}</h3>
+    const recentSec = document.getElementById('recentSection');
+    if (libraryFilter === 'voices') {
+        if (recentSec) recentSec.style.display = 'none';
+        return;
+    }
+    if (recentSec) recentSec.style.display = '';
+    const isAr = document.documentElement.lang === 'ar';
+
+    if (items.length) {
+        recentGrid.innerHTML = items.slice(0, 12).map(renderSpotifyMediaCard).join('');
+        return;
+    }
+
+    recentGrid.innerHTML = `
+        <div class="m3-empty-paper" role="button" tabindex="0" onclick="openFileChooser()">
+            <div class="m3-empty-info">
+                <div class="m3-empty-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/></svg>
                 </div>
-            </button>
-            <div class="doc-actions">
-                <small>${esc(progressLabel(item))}</small>
-                <div class="doc-actions-row">
-                    ${hasSavedProgress(item) ? `<button class="mini-btn primary" type="button" onclick="openLibraryItem('${item.id}', true)">متابعة</button>` : `<button class="mini-btn ghost" type="button" onclick="openLibraryItem('${item.id}', false)">فتح</button>`}
-                    <button class="mini-btn danger" type="button" onclick="deleteLibraryItem('${item.id}', event)" aria-label="حذف الملف" title="حذف">حذف</button>
+                <div>
+                    <h3>${isAr ? 'افتح كتاب PDF للبدء بالقراءة الصوتية' : 'Open a PDF book to read aloud'}</h3>
+                    <p>${isAr ? 'اسحب أي ملف PDF إلى هنا أو اختره من جهازك للاستماع مع تظليل متزامن للكلمات.' : 'Drop any PDF here or browse from your Mac for synchronized word highlighting.'}</p>
                 </div>
             </div>
-        </article>
-    `).join('') : (libraryItems.length && libraryFilter !== 'all' ? `
-        <div class="home-empty">
-            <strong>لا توجد ملفات تطابق هذا الفلتر.</strong>
-            جرّب فلترًا آخر أو اضغط <button class="section-link" type="button" onclick="setLibraryFilter('all')" style="display:inline">كل الملفات</button> لرؤية كل ما في مكتبتك.
+            <button class="m3-btn filled" type="button" onclick="event.stopPropagation();openFileChooser()">
+                ${isAr ? 'اختيار ملف PDF' : 'Choose PDF'}
+            </button>
         </div>
-    ` : `
-        <div class="home-empty">
-            <strong>مكتبتك فارغة.</strong>
-            أسقط ملف PDF في أي مكان على الصفحة أو استخدم زر الاختيار بالأعلى لبدء سجل قراءة محلي.
-        </div>
-    `);
-}
-
-function renderMixGrid() {
-    if (!mixGrid) return;
-    // Quick-focus tools are only meaningful for a signed-in library — hide the
-    // whole section for logged-out visitors.
-    const loggedIn = !!currentLibraryOwner();
-    if (mixSection) mixSection.style.display = loggedIn ? '' : 'none';
-    if (!loggedIn) { mixGrid.innerHTML = ''; return; }
-    mixGrid.innerHTML = mixDefinitions(libraryItems).map(mix => `
-        <button class="mix-card ${libraryFilter === mix.key ? 'active' : ''}" type="button" onclick="setLibraryFilter('${mix.key}')">
-            <span class="mix-badge">${mix.count} ${esc(countLabel(mix.count, 'ملف', 'ملفات'))}</span>
-            <strong>${esc(mix.title)}</strong>
-            <p>${esc(mix.blurb)}</p>
-        </button>
-    `).join('');
-}
-
-function renderLibrarySummary() {
-    if (!librarySummary) return;
-    const docs = libraryItems.length;
-    const inProgress = libraryItems.filter(hasSavedProgress).length;
-    const currentLabel = currentDocMeta ? progressLabel(currentDocMeta) : 'اختر ملف PDF للبدء';
-    librarySummary.innerHTML = `
-        <div class="hero-stat"><strong>${docs}</strong><span>${esc(countLabel(docs, 'ملف محفوظ', 'ملفات محفوظة'))}</span></div>
-        <div class="hero-stat"><strong>${inProgress}</strong><span>${esc(countLabel(inProgress, 'موضع متابعة', 'مواضع متابعة'))}</span></div>
-        <div class="hero-stat"><strong>${esc(selectedVoice.auto ? 'تلقائي' : voiceEngineLabel(selectedVoice.engine))}</strong><span>${esc(currentLabel)}</span></div>
     `;
+}
+
+function renderMixGrid() {}
+function renderLibrarySummary() {}
+function renderHeroSpotlight() {}
+
+function renderSpotifyLeftRail() {
+    const list = document.getElementById('spRailList');
+    const div = document.getElementById('railBooksDivider');
+    if (!list) return;
+    const bookItems = libraryItems.slice(0, 4);
+    if (div) div.style.display = bookItems.length ? '' : 'none';
+    list.innerHTML = bookItems.map(item => {
+        const title = (item.fileName || 'PDF').replace(/\.pdf$/i, '');
+        const isCur = currentDocId === item.id;
+        const [c1, c2, ink] = paletteForTitle(title);
+        const inner = item.thumb
+            ? `<img src="${item.thumb}" alt="">`
+            : `<div style="width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(155deg,${c1},${c2});color:${ink}">${esc(docMonogram(item.fileName))}</div>`;
+        return `
+            <button class="sp-rail-tile ${isCur ? 'active-rail' : ''}" type="button" onclick="openLibraryItem('${item.id}', false)" title="${esc(title)}">
+                ${inner}
+            </button>
+        `;
+    }).join('');
+}
+
+function syncSpotifyInspectorAndPlayer() {
+    const isAr = document.documentElement.lang === 'ar';
+    const activeDoc = currentDocMeta || libraryItems[0] || null;
+    const inspHdr = document.getElementById('spInspHeader');
+    const inspCover = document.getElementById('spInspCover');
+    const inspTitle = document.getElementById('spInspTitle');
+    const inspSub = document.getElementById('spInspSub');
+    const npThumb = document.getElementById('npThumb');
+    const npTitle = document.getElementById('npTitle');
+    const statusTxtEl = document.getElementById('statusTxt');
+
+    let voiceDesc = selectedVoice.auto
+        ? (isAr ? 'تلقائي حسب اللغة' : 'Auto Voice')
+        : voiceEngineLabel(selectedVoice.engine);
+    if (selectedVoice.engine === 'voice_clone' && typeof vcStore !== 'undefined') {
+        const pf = vcStore.profiles.find(p => p.id === selectedVoice.name);
+        if (pf) voiceDesc = pf.name;
+    }
+
+    if (inspHdr) inspHdr.textContent = isAr ? 'إعدادات القراءة' : 'Reading Setup';
+
+    if (activeDoc) {
+        const cleanName = (activeDoc.fileName || (isAr ? 'كتاب بدون عنوان' : 'Untitled Book')).replace(/\.pdf$/i, '');
+        if (inspCover) inspCover.innerHTML = activeDoc.thumb ? `<img src="${activeDoc.thumb}" alt="">` : esc(docMonogram(activeDoc.fileName));
+        if (inspTitle) inspTitle.textContent = cleanName;
+        if (inspSub) inspSub.textContent = `${progressLabel(activeDoc)} · ${voiceDesc}`;
+        if (npThumb) npThumb.innerHTML = activeDoc.thumb ? `<img src="${activeDoc.thumb}" alt="">` : esc(docMonogram(activeDoc.fileName));
+        if (npTitle) npTitle.textContent = cleanName;
+    } else {
+        if (inspCover) inspCover.textContent = 'PDF';
+        if (inspTitle) inspTitle.textContent = isAr ? 'لا يوجد كتاب مفتوح' : 'No book open';
+        if (inspSub) inspSub.textContent = isAr ? `الصوت الحالي: ${voiceDesc}` : `Voice: ${voiceDesc}`;
+        if (npThumb) npThumb.textContent = 'PDF';
+        if (npTitle) npTitle.textContent = isAr ? 'لم يتم اختيار كتاب' : 'No book loaded';
+        if (statusTxtEl && !pdfPages.length && !statusEl.classList.contains('busy')) {
+            statusTxtEl.textContent = isAr ? 'اختر كتاب PDF للبدء بالاستماع' : 'Select a PDF book to start listening';
+        }
+    }
 }
 
 function renderLibraryHome() {
     if (!libraryHome) return;
     renderFilterChips();
     const items = filteredLibraryItems();
-    renderLibrarySummary();
-    renderHeroSpotlight(items);
     renderContinueShelf(items);
     renderRecentGrid(items);
-    renderMixGrid();
-    if (homeBtn) homeBtn.style.display = pdfPages.length ? 'grid' : 'none';
+    const vcSec = document.getElementById('voiceCloneHomeSection');
+    if (vcSec) {
+        vcSec.style.display = (libraryFilter === 'voices') ? '' : 'none';
+    }
+    if (typeof renderVcProfilesSection === 'function') renderVcProfilesSection();
+    renderSpotifyLeftRail();
+    syncSpotifyInspectorAndPlayer();
 }
 
 function scheduleCurrentDocPersist(patch) {
@@ -2520,10 +4195,14 @@ viewer.addEventListener('drop', async e => {
     }
 });
 
-/* Play button icon reflects current playback state */
+/* Play button icon reflects current playback state (ignoring iOS silent unlock WAV) */
+const PLAY_SVG_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+const PAUSE_SVG_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 function updatePlayIcon() {
     if (!playMain) return;
-    playMain.textContent = (player.paused || player.ended) ? '▶' : '⏸';
+    const isSilentUnlock = typeof _SILENT_WAV !== 'undefined' && player.getAttribute('src') === _SILENT_WAV;
+    const activelyPlaying = isPlaying && !isSilentUnlock && !player.paused && !player.ended;
+    playMain.innerHTML = activelyPlaying ? PAUSE_SVG_ICON : PLAY_SVG_ICON;
 }
 onPlayer('play',  updatePlayIcon);
 onPlayer('pause', updatePlayIcon);
@@ -2863,8 +4542,99 @@ function finishPlayback() {
 ═══════════════════════════════════════════════════════ */
 function updatePager() {
     pageInput.value = currentPage;
-    prevBtn.disabled = currentPage <= 1 || !pdfPages.length;
-    nextBtn.disabled = currentPage >= pdfPages.length || !pdfPages.length;
+    const hasDoc = pdfPages.length > 0;
+    prevBtn.disabled = !hasDoc;
+    nextBtn.disabled = !hasDoc;
+}
+
+function _pageParagraphs(pageNum) {
+    if (pageNum < 1 || pageNum > pdfPages.length) return [];
+    const pd = pdfPages[pageNum - 1];
+    return pd ? buildParagraphs(pd.words) : [];
+}
+
+function _currentParagraphIndex(pageNum, paras) {
+    if (!paras.length) return -1;
+    if (pageNum !== currentPage) return -1;
+    const refIdx = currentHLIdx >= 0 ? currentHLIdx : (isPlaying ? playStartIdx : -1);
+    if (refIdx < 0) return -1;
+    for (let i = 0; i < paras.length; i++) {
+        if (refIdx >= paras[i].startSpeakIdx && refIdx <= paras[i].endSpeakIdx) return i;
+    }
+    let best = 0;
+    for (let i = 0; i < paras.length; i++) {
+        if (paras[i].startSpeakIdx <= refIdx) best = i;
+    }
+    return best;
+}
+
+async function _jumpToParagraph(pageNum, para) {
+    if (!para || pageNum < 1 || pageNum > pdfPages.length) return;
+    await renderPageInto(pageNum);
+    if (pageNum !== currentPage) {
+        setActivePage(pageNum, false);
+    }
+    if (isPlaying) {
+        await playFromWord(pageNum, para.startSpeakIdx);
+    } else {
+        cancelPipeline();
+        player.pause();
+        stopLoop();
+        highlightSpeakRange(para.startSpeakIdx, para.endSpeakIdx);
+        playStartIdx = para.startSpeakIdx;
+        playEndIdx = para.endSpeakIdx;
+        pinVisiblePage(pageNum);
+        pageInput.value = pageNum;
+        scheduleCurrentDocPersist({
+            progressPage: pageNum,
+            progressWordIdx: para.startSpeakIdx,
+            playbackRate,
+            lastOpened: Date.now(),
+        });
+    }
+}
+
+async function nextParagraph() {
+    if (!pdfPages.length) return;
+    const pageNum = (isPlaying || currentHLIdx >= 0) ? currentPage : visiblePage;
+    const paras = _pageParagraphs(pageNum);
+    const curIdx = _currentParagraphIndex(pageNum, paras);
+
+    if (curIdx + 1 < paras.length) {
+        await _jumpToParagraph(pageNum, paras[curIdx + 1]);
+        return;
+    }
+    for (let p = pageNum + 1; p <= pdfPages.length; p++) {
+        const nextParas = _pageParagraphs(p);
+        if (nextParas.length) {
+            await _jumpToParagraph(p, nextParas[0]);
+            return;
+        }
+    }
+    const isAr = document.documentElement.lang === 'ar';
+    setStatus(isAr ? 'نهاية المستند.' : 'End of document.', 'ok');
+}
+
+async function prevParagraph() {
+    if (!pdfPages.length) return;
+    const pageNum = (isPlaying || currentHLIdx >= 0) ? currentPage : visiblePage;
+    const paras = _pageParagraphs(pageNum);
+    const curIdx = _currentParagraphIndex(pageNum, paras);
+
+    if (curIdx > 0) {
+        await _jumpToParagraph(pageNum, paras[curIdx - 1]);
+        return;
+    }
+    for (let p = pageNum - 1; p >= 1; p--) {
+        const prevParas = _pageParagraphs(p);
+        if (prevParas.length) {
+            await _jumpToParagraph(p, prevParas[prevParas.length - 1]);
+            return;
+        }
+    }
+    if (paras.length) {
+        await _jumpToParagraph(pageNum, paras[0]);
+    }
 }
 
 async function prevPage() {
@@ -3163,7 +4933,7 @@ async function loadPDF(explicitFile, options = {}) {
     pageChunks.clear();
 
     playMain.disabled = true;
-    setStatus('جارٍ التحميل…', 'busy');
+    setStatus('Loading PDF…', 'busy');
     placeholder.style.display = 'none';
     uploadBarShow(file.name);
 
@@ -3172,7 +4942,7 @@ async function loadPDF(explicitFile, options = {}) {
     currentDocId = options.docId || makeDocId(file);
     currentDocMeta = options.meta ? { ...options.meta } : null;
     serverPdfDocId = '';
-    dropLabel.innerHTML = `<span class="fname">${esc(currentFileName)}</span>`;
+    dropLabel.textContent = 'Open PDF';
 
     try {
         const ab   = await file.arrayBuffer();
@@ -3242,7 +5012,8 @@ async function loadPDF(explicitFile, options = {}) {
             console.warn('Could not save PDF to local library:', err);
         }
 
-        setStatus('تم التحميل. اضغط كلمة أو ابدأ التشغيل.', 'ok');
+        setStatus('Ready — click any word or press Play.', 'ok');
+        syncSpotifyInspectorAndPlayer();
 
         // Resume prompt
         const saved = options.saved || loadSavedProgress();
@@ -3308,7 +5079,7 @@ function stopAudio() {
         playbackRate,
         lastOpened: Date.now(),
     });
-    setStatus('تم الإيقاف.', '');
+    setStatus('Stopped.', '');
 }
 
 function togglePlayPause() {
@@ -3316,10 +5087,12 @@ function togglePlayPause() {
     // The first tap's silent unlock clip can still be playing here; it isn't audio.
     if (!player.paused && !player.ended && player.getAttribute('src') !== _SILENT_WAV) {
         player.pause();
-        setStatus('متوقف مؤقتًا.', '');
+        setStatus('Paused.', '');
     } else if (isPlaying && !player.ended) {
         safePlay();
-        setStatus(`يتم تشغيل الصفحة ${currentPage}.`, 'busy');
+        setStatus(`Playing page ${currentPage}.`, 'busy');
+    } else if (currentHLIdx >= 0) {
+        playFromWord(currentPage, currentHLIdx);
     } else {
         playFromPage();
     }
@@ -3367,14 +5140,14 @@ async function playEntry(entry) {
 
     if (entry.state !== 'ready') {
         speechStart = 0; speechEnd = 0; internalGaps = []; speechOnlyDuration = 0;
-        setStatus(`جارٍ توليد صوت الصفحة ${chunk.page}…`, 'busy');
+        setStatus(`Generating audio for page ${chunk.page}…`, 'busy');
         progressStart(chunk.text, entry.voice.engine, chunk.page);
         await entry.ready;
         if (isStale()) return;
         if (entry.state !== 'ready') {
             progressHide();
             console.error(entry.error);
-            setStatus('فشل توليد الصوت: ' + (entry.error && entry.error.message), 'err');
+            setStatus('Synthesis failed: ' + (entry.error && entry.error.message), 'err');
             isPlaying = false;
             pipeline.switching = false;
             return;
@@ -3389,7 +5162,7 @@ async function playEntry(entry) {
 
     startEntryAudio(entry);
     pipeline.switching = false;
-    setStatus(`يتم تشغيل الصفحة ${chunk.page}.`, 'busy');
+    setStatus(`Playing page ${chunk.page}.`, 'busy');
     saveProgress(chunk.page, playStartIdx);
     syncPipeline();
 }
@@ -3557,7 +5330,8 @@ function nextChunkAfter(chunk) {
 ═══════════════════════════════════════════════════════ */
 function entryKey(chunk) {
     const voice = voiceForText(chunk.voiceText);
-    return `${chunk.page}:${chunk.startSpeakIdx}:${chunk.endSpeakIdx}:${voice.engine}:${voice.name}`;
+    const rev = voice.engine === 'voice_clone' ? `:${window._vcSignature || 'v0'}` : '';
+    return `${chunk.page}:${chunk.startSpeakIdx}:${chunk.endSpeakIdx}:${voice.engine}:${voice.name}${rev}`;
 }
 
 function resetEntry(entry) {
@@ -3812,8 +5586,8 @@ window.addEventListener('keydown', e => {
     }
     switch (e.key) {
         case ' ':          e.preventDefault(); togglePlayPause();  break;
-        case 'ArrowLeft':  e.preventDefault(); prevPage();          break;
-        case 'ArrowRight': e.preventDefault(); nextPage();          break;
+        case 'ArrowLeft':  e.preventDefault(); prevParagraph();     break;
+        case 'ArrowRight': e.preventDefault(); nextParagraph();     break;
         case 'ArrowUp':    e.preventDefault(); changeRate(0.1);     break;
         case 'ArrowDown':  e.preventDefault(); changeRate(-0.1);    break;
         case 's': case 'S': case 'Escape': stopAudio(); break;
@@ -3917,19 +5691,24 @@ viewer.addEventListener('mousemove', e => moveReadingGuideToClientY(e.clientY));
 
 function renderReadablePane() {
     if (!readablePane || !readableBody) return;
+    const isAr = document.documentElement.lang === 'ar';
     readableBody.innerHTML = '';
 
     if (!pdfPages.length) {
-        readableTitle.textContent = 'النص القابل للقراءة';
+        readableTitle.textContent = isAr ? 'النص القابل للقراءة' : 'Readable Transcript';
         const empty = document.createElement('div');
         empty.className = 'readable-empty';
-        empty.textContent = 'حمّل ملف PDF لإظهار النص المستخرج بشكل مناسب لقارئات الشاشة.';
+        empty.textContent = isAr
+            ? 'افتح ملف PDF لإظهار النص المستخرج بشكل مناسب لقارئات الشاشة.'
+            : 'Open a PDF book to view clean extracted text for reading and screen readers.';
         readableBody.appendChild(empty);
         return;
     }
 
     const pageNum = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length));
-    readableTitle.textContent = `النص القابل للقراءة · الصفحة ${pageNum} / ${pdfPages.length}`;
+    readableTitle.textContent = isAr
+        ? `النص القابل للقراءة · الصفحة ${pageNum} / ${pdfPages.length}`
+        : `Readable Transcript · Page ${pageNum} / ${pdfPages.length}`;
     const pd = pdfPages[pageNum - 1];
     const paras = buildParagraphs(pd.words);
 
@@ -3948,7 +5727,9 @@ function renderReadablePane() {
         btn.type = 'button';
         btn.dir = 'auto';
         btn.textContent = para.text;
-        btn.setAttribute('aria-label', `شغّل الفقرة ${i + 1} في الصفحة ${pageNum}`);
+        btn.setAttribute('aria-label', isAr
+            ? `شغّل الفقرة ${i + 1} في الصفحة ${pageNum}`
+            : `Play paragraph ${i + 1} on page ${pageNum}`);
         btn.addEventListener('click', () => playFromWord(pageNum, para.startSpeakIdx));
         readableBody.appendChild(btn);
     });
@@ -4600,24 +6381,812 @@ function startGoogleLogin() {
 })();
 </script>
 
+<!-- Material 3 Voice Profile Creation Modal -->
+<div class="vc-modal-overlay" id="voiceCloneModalOverlay" onclick="if(event.target===this)closeVoiceCloneModal()">
+    <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="vcModalHeading">
+        <div class="vc-modal-head">
+            <div>
+                <h2 id="vcModalHeading">Create Voice Profile</h2>
+                <div class="vc-sub" id="vcModalSub">Processed 100% locally on your Mac via Apple MLX — zero cloud uploads.</div>
+            </div>
+            <button type="button" class="m3-btn sm" onclick="closeVoiceCloneModal()" aria-label="Close">✕</button>
+        </div>
+
+        <div class="vc-field">
+            <label for="vcProfileNameInput" id="vcLblStep1">1. Voice Profile Name</label>
+            <input type="text" id="vcProfileNameInput" class="vc-input" value="My Voice" placeholder="e.g. My Voice, Evening Narrator…">
+        </div>
+
+        <div class="vc-field">
+            <label for="vcScriptSelect" id="vcLblStep2">2. Calibration Reading Script (10–14 seconds)</label>
+            <select id="vcScriptSelect" class="vc-input"></select>
+            <div class="vc-script-prompt">
+                <div class="vc-sub" id="vcScriptHint">Read aloud at a relaxed, natural pace.</div>
+                <blockquote class="vc-script-quote" id="vcScriptDisplay" dir="auto"></blockquote>
+                <details style="margin-top:8px">
+                    <summary id="vcTranscriptSummary" style="font-size:12px;color:var(--m3-sub);cursor:pointer">
+                        Uploading a pre-recorded clip with different words? Edit transcript
+                    </summary>
+                    <textarea id="vcCustomRefText" class="vc-input" style="margin-top:8px" rows="2" dir="auto"
+                              placeholder="Type the exact words spoken in your uploaded recording…"></textarea>
+                </details>
+            </div>
+        </div>
+
+        <div class="vc-field">
+            <label id="vcLblStep3">3. Record Microphone or Upload Audio</label>
+            <div class="vc-rec-bar">
+                <button type="button" class="m3-btn filled sm" id="vcRecToggleBtn" onclick="toggleVcMicRecording()">
+                    Record Microphone
+                </button>
+                <label class="m3-btn sm" style="cursor:pointer">
+                    <span id="vcUploadAudioLbl">Upload Audio</span>
+                    <input type="file" id="vcAudioUploadInput" accept="audio/*,.wav,.mp3,.m4a,.webm,.ogg" hidden onchange="onVcAudioFilePicked(this)">
+                </label>
+                <button type="button" class="m3-btn sm" id="vcModalImportRayisBtn" style="display:none" onclick="importSavedRayisVoice(true)">
+                    Import Local Preset
+                </button>
+                <div class="vc-meter" title="Input Level">
+                    <div class="vc-meter-fill" id="vcRecMeterFill"></div>
+                </div>
+                <span id="vcRecTimer" style="font-family:ui-monospace,monospace;font-size:12px;color:var(--m3-sub);direction:ltr">00:00</span>
+            </div>
+
+            <div id="vcCapturedPreviewRow" style="display:none;margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--m3-surface-low);border:1px solid var(--m3-outline-variant);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <span id="vcCapturedLabel" style="font-size:12.5px;font-weight:700;color:var(--m3-primary)">Recording ready</span>
+                <audio id="vcCapturedAudio" controls style="height:30px"></audio>
+            </div>
+        </div>
+
+        <div id="vcEnrollMsg" style="margin-bottom:10px;font-size:12.5px;font-weight:600"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:14px;border-top:1px solid var(--m3-outline-variant);flex-wrap:wrap">
+            <a href="/voice-studio" id="vcModalStudioHint" style="font-size:12px;color:var(--m3-primary);text-decoration:none;font-weight:600">
+                Open Voice Studio for speed, pitch &amp; line controls
+            </a>
+            <div style="display:flex;gap:8px">
+                <button type="button" class="m3-btn" id="vcCancelBtn" onclick="closeVoiceCloneModal()">Cancel</button>
+                <button type="button" class="m3-btn filled" id="vcEnrollSubmitBtn" onclick="submitVoiceCloneEnrollment()">
+                    Save &amp; Use Voice
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   Player Bar Helpers, Full Bilingual LTR/RTL I18n & Saved Voices
+═══════════════════════════════════════════════════════ */
+function fmtClock(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return '0:00';
+    const s = Math.floor(sec);
+    const m = Math.floor(s / 60);
+    return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+onPlayer('timeupdate', () => {
+    const cur = player.currentTime || 0;
+    const dur = player.duration || 0;
+    const curEl = document.getElementById('npCurTime');
+    const durEl = document.getElementById('npDurTime');
+    const fill = document.getElementById('npScrubFill');
+    if (curEl) curEl.textContent = fmtClock(cur);
+    if (durEl) durEl.textContent = dur > 0 ? fmtClock(dur) : '0:00';
+    if (fill) fill.style.width = (dur > 0 ? Math.min(100, (cur / dur) * 100) : 0) + '%';
+});
+
+onPlayer('play', updatePlayIcon);
+onPlayer('pause', updatePlayIcon);
+onPlayer('ended', updatePlayIcon);
+
+function seekAudioFromBar(ev) {
+    const track = document.getElementById('npScrubTrack');
+    if (!track || !player || !Number.isFinite(player.duration) || player.duration <= 0) return;
+    const rect = track.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+    player.currentTime = frac * player.duration;
+}
+
+function setMasterVolume(val) {
+    const v = Math.max(0, Math.min(1, parseFloat(val) || 1));
+    if (player) player.volume = v;
+    if (standbyPlayer) standbyPlayer.volume = v;
+}
+
+function toggleRightInspector() {
+    const shell = document.getElementById('appShell');
+    if (!shell) return;
+    const collapsed = shell.classList.toggle('inspector-collapsed');
+    const isOpen = !collapsed;
+    const topBtn = document.getElementById('topInspToggleBtn');
+    if (topBtn) {
+        topBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        topBtn.classList.toggle('active-panel', isOpen);
+    }
+}
+
+function toggleAppLang() {
+    const cur = document.documentElement.lang === 'ar' ? 'ar' : 'en';
+    const next = cur === 'en' ? 'ar' : 'en';
+    applyAppLang(next);
+}
+
+function setTxt(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+}
+
+function setAttr(id, attr, val) {
+    const el = document.getElementById(id);
+    if (el) el.setAttribute(attr, val);
+}
+
+function applyAppLang(lang) {
+    const isAr = lang === 'ar';
+    document.documentElement.lang = isAr ? 'ar' : 'en';
+    document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+    document.title = isAr ? 'منفذ — مكتبة الكتب الصوتية وملفات PDF' : 'Mnfz — Audio Book & PDF Library';
+    try { localStorage.setItem('mnfz-ui-lang', isAr ? 'ar' : 'en'); } catch (_) {}
+
+    // Top bar
+    setTxt('brandTitleTxt', isAr ? 'منفذ' : 'Mnfz');
+    setAttr('homeBtn', 'title', isAr ? 'مكتبة منفذ' : 'Mnfz Library');
+    setAttr('navBackBtn', 'title', isAr ? 'العودة إلى المكتبة' : 'Back to Library');
+    setAttr('navFwdBtn', 'title', isAr ? 'الذهاب إلى الكتاب الحالي' : 'Return to Active Book');
+    setAttr('librarySearchInput', 'placeholder', isAr ? 'ابحث في الكتب أو الأصوات…' : 'Search books or voices…');
+    setAttr('omniBrowseBtn', 'title', isAr ? 'فتح ملف PDF من جهازك' : 'Open a PDF book');
+    setTxt('topStudioLink', isAr ? 'استوديو الصوت' : 'Voice Studio');
+    setAttr('topInspToggleBtn', 'title', isAr ? 'تغيير الصوت وإعدادات القراءة' : 'Change Voice & Reading Setup');
+    setAttr('accessBtn', 'title', isAr ? 'الإعدادات (A)' : 'Settings (A)');
+    setTxt('settingsLangLbl', isAr ? 'اللغة' : 'Language');
+    document.getElementById('langOptEn')?.classList.toggle('active', !isAr);
+    document.getElementById('langOptAr')?.classList.toggle('active', isAr);
+    setAttr('themeToggleBtn', 'title', isAr ? 'تبديل المظهر الفاتح / الداكن' : 'Switch Light / Dark Theme');
+    setAttr('signinBtn', 'title', isAr ? 'تسجيل الدخول عبر Google' : 'Sign in with Google');
+    setTxt('signOutBtn', isAr ? 'تسجيل الخروج' : 'Sign out');
+
+    // Left Navigation Rail
+    setAttr('railUploadBtn', 'title', isAr ? 'فتح كتاب PDF' : 'Open PDF Book');
+    setTxt('railLblAll', isAr ? 'المكتبة' : 'Library');
+    setTxt('railLblBooks', isAr ? 'الكتب' : 'Books');
+    setTxt('railLblVoices', isAr ? 'الأصوات' : 'Voices');
+
+    // Center Library Canvas
+    setTxt('homePageHeading', isAr ? 'مكتبتك' : 'Your Library');
+    setTxt('homePageSubheading', isAr
+        ? 'استمع إلى كتب PDF بتظليل متزامن للكلمات وبصوتك المحلي الخاص.'
+        : 'Read PDF books aloud with synchronized word highlighting and your local voice.');
+    setTxt('continueSectionTitle', isAr ? 'متابعة القراءة' : 'Continue reading');
+    setTxt('continueShowAllBtn', isAr ? 'عرض الكل' : 'Show all');
+    setTxt('recentSectionTitle', isAr ? 'الكتب' : 'Books');
+    setTxt('shelfUploadBtn', isAr ? '+ فتح PDF' : '+ Open PDF');
+    setTxt('vcHomeTitle', isAr ? 'البصمات الصوتية' : 'Voice profiles');
+    setTxt('vcHomeSub', isAr
+        ? 'اختر صوتاً محفوظاً على جهازك أو أنشئ بصمة صوتية جديدة للقراءة'
+        : 'Choose a saved local voice or create a new one for reading aloud');
+    setTxt('vcHomeImportRayisBtn', isAr ? 'استيراد الصوت المحلي' : 'Import local preset');
+    setTxt('vcNewVoiceBtn', isAr ? '+ صوت جديد' : '+ New voice');
+    setTxt('vcOpenStudioLink', isAr ? 'استوديو الصوت' : 'Voice Studio');
+    setTxt('placeholderTxt', isAr ? 'لم يتم تحميل ملف PDF بعد' : 'No PDF loaded yet');
+    setTxt('toastResumeBtn', isAr ? 'متابعة' : 'Resume');
+
+    // Right Reading Companion
+    setTxt('spInspHeader', isAr ? 'إعدادات القراءة' : 'Reading Setup');
+    setAttr('hideInspBtn', 'title', isAr ? 'إخفاء اللوحة' : 'Hide panel');
+    setTxt('spVoiceCardLabel', isAr ? 'صوت القراءة' : 'Reading Voice');
+    setTxt('inspStudioLink', isAr ? 'الاستوديو' : 'Studio');
+    if (!currentFileName) {
+        setTxt('dropLabel', isAr ? 'فتح PDF' : 'Open PDF');
+    }
+    setTxt('notesHdrLabel', isAr ? 'الملاحظات الصوتية' : 'Voice notes');
+    setTxt('copyNotesBtn', isAr ? 'نسخ' : 'Copy');
+    setTxt('clearNotesBtn', isAr ? 'مسح' : 'Clear');
+    setTxt('notesEmpty', isAr
+        ? 'سجّل ملاحظات صوتية مرتبطة بالصفحة الحالية أثناء الاستماع.'
+        : 'Capture spoken notes tied to the active page while reading.');
+    setTxt('noteBtn', isAr ? 'إضافة ملاحظة صوتية' : 'Add voice note');
+
+    // Settings & Accessibility Panel
+    setTxt('accessTitle', isAr ? 'الإعدادات' : 'Settings');
+    setTxt('accContrastTitle', isAr ? 'تباين عالٍ' : 'High Contrast');
+    setTxt('accContrastDesc', isAr ? 'نص أكثر وضوحاً وتباين أقوى للتظليل.' : 'Sharper text and stronger highlight contrast.');
+    setTxt('accFocusTitle', isAr ? 'وضع التركيز' : 'Focus Mode');
+    setTxt('accFocusDesc', isAr ? 'تعتيم الصفحات غير النشطة لتقليل التشتت.' : 'Dims inactive pages to reduce visual distraction.');
+    setTxt('accGuideTitle', isAr ? 'مسطرة القراءة' : 'Reading Guide');
+    setTxt('accGuideDesc', isAr ? 'شريط أفقي يتتبع السطر المقروء.' : 'Horizontal line tracking the spoken row.');
+    setTxt('accMotionTitle', isAr ? 'تقليل الحركة' : 'Reduce Motion');
+    setTxt('accMotionDesc', isAr ? 'إيقاف التأثيرات الحركية غير الضرورية.' : 'Disables non-essential animations.');
+    setTxt('accReadableTitle', isAr ? 'النص المستخرج' : 'Extracted Transcript');
+    setTxt('accReadableDesc', isAr ? 'عرض النص النظيف لقارئات الشاشة.' : 'Opens clean text view for screen readers.');
+    setTxt('accScaleLbl', isAr ? 'حجم النص' : 'Transcript size');
+
+    // Bottom Player Bar
+    setTxt('speedPopLbl', isAr ? 'السرعة' : 'Speed');
+    setAttr('prevBtn', 'title', isAr ? 'الفقرة السابقة' : 'Previous Paragraph');
+    setAttr('prevBtn', 'aria-label', isAr ? 'الفقرة السابقة' : 'Previous Paragraph');
+    setAttr('nextBtn', 'title', isAr ? 'الفقرة التالية' : 'Next Paragraph');
+    setAttr('nextBtn', 'aria-label', isAr ? 'الفقرة التالية' : 'Next Paragraph');
+    setTxt('npPageLbl', isAr ? 'صفحة' : 'Page');
+    setAttr('transcriptToggleBtn', 'title', isAr ? 'النص المستخرج' : 'Readable Transcript');
+    setAttr('inspToggleBtn', 'title', isAr ? 'تغيير الصوت وإعدادات القراءة' : 'Change Voice & Reading Setup');
+    setAttr('helpOpenBtn', 'title', isAr ? 'اختصارات لوحة المفاتيح (?)' : 'Keyboard Shortcuts (?)');
+
+    // Help Shortcuts Modal
+    setTxt('helpModalTitle', isAr ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts');
+    const kbTranslations = isAr ? {
+        play: 'تشغيل أو إيقاف مؤقت',
+        page: 'الفقرة السابقة أو التالية',
+        speed: 'تعديل سرعة القراءة بمقدار 0.1×',
+        stop: 'إيقاف ومسح التظليل',
+        note: 'تسجيل ملاحظة صوتية',
+        access: 'لوحة التركيز وسهولة القراءة',
+        guide: 'تفعيل مسطرة القراءة',
+        focus: 'تفعيل وضع التركيز',
+        help: 'عرض الاختصارات',
+    } : {
+        play: 'Play or Pause',
+        page: 'Previous or Next Paragraph',
+        speed: 'Adjust playback speed by 0.1×',
+        stop: 'Stop & clear highlight',
+        note: 'Record a voice note',
+        access: 'Focus & Accessibility panel',
+        guide: 'Reading guide line',
+        focus: 'Focus mode',
+        help: 'Show shortcuts',
+    };
+    document.querySelectorAll('[data-i18n-kb]').forEach(td => {
+        const k = td.getAttribute('data-i18n-kb');
+        if (kbTranslations[k]) td.textContent = kbTranslations[k];
+    });
+
+    // Voice Clone Enrollment Modal
+    setTxt('vcModalHeading', isAr ? 'إنشاء بصمة صوتية جديدة' : 'Create Voice Profile');
+    setTxt('vcModalSub', isAr
+        ? 'تتم المعالجة محلياً ١٠٠٪ على جهازك عبر Apple MLX دون رفع أي بيانات للسحابة.'
+        : 'Processed 100% locally on your Mac via Apple MLX — zero cloud uploads.');
+    setTxt('vcLblStep1', isAr ? '١. اسم البصمة الصوتية' : '1. Voice Profile Name');
+    setAttr('vcProfileNameInput', 'placeholder', isAr ? 'مثال: صوتي الشخصي، صوت السرد الهادئ…' : 'e.g. My Voice, Evening Narrator…');
+    setTxt('vcLblStep2', isAr ? '٢. نص المعايرة الصوتية (١٠–١٤ ثانية)' : '2. Calibration Reading Script (10–14 seconds)');
+    setTxt('vcTranscriptSummary', isAr
+        ? 'ترفع تسجيلاً بكلمات مختلفة؟ عدّل النص المطابق هنا'
+        : 'Uploading a pre-recorded clip with different words? Edit transcript');
+    setAttr('vcCustomRefText', 'placeholder', isAr
+        ? 'اكتب الكلمات المنطوقة في التسجيل الصوتي المرفوع…'
+        : 'Type the exact words spoken in your uploaded recording…');
+    setTxt('vcLblStep3', isAr ? '٣. سجّل بالميكروفون أو ارفع ملفاً صوتياً' : '3. Record Microphone or Upload Audio');
+    if (!vcStore.mediaRecorder || vcStore.mediaRecorder.state !== 'recording') {
+        setTxt('vcRecToggleBtn', isAr ? 'تسجيل بالميكروفون' : 'Record Microphone');
+    }
+    setTxt('vcUploadAudioLbl', isAr ? 'رفع ملف صوتي' : 'Upload Audio');
+    setTxt('vcModalImportRayisBtn', isAr ? 'استيراد الصوت المحلي' : 'Import Local Preset');
+    setTxt('vcModalStudioHint', isAr
+        ? 'افتح استوديو الصوت للتحكم بالسرعة والطبقة والنبرة'
+        : 'Open Voice Studio for speed, pitch & line controls');
+    setTxt('vcCancelBtn', isAr ? 'إلغاء' : 'Cancel');
+    setTxt('vcEnrollSubmitBtn', isAr ? 'حفظ واستخدام الصوت' : 'Save & Use Voice');
+
+    // Auth Modal
+    setTxt('authModalTitleTxt', isAr ? 'تسجيل الدخول إلى منفذ' : 'Sign in to Mnfz');
+    setTxt('authModalSubTxt', isAr ? 'زامن مكتبتك وتقدّم القراءة عبر أجهزتك' : 'Sync your library and reading progress across devices');
+    setTxt('authGoogleBtnTxt', isAr ? 'المتابعة باستخدام Google' : 'Continue with Google');
+    setTxt('authModalNoteTxt', isAr ? 'تسجيل دخول آمن عبر Google OAuth — لا نخزّن كلمات مرور' : 'Google OAuth only — no passwords stored');
+
+    renderVcModalScripts();
+    syncVoiceCloneBarBtn();
+    renderReadablePane();
+    if (typeof allVoices !== 'undefined' && allVoices.length) {
+        const keep = selectedVoice && !selectedVoice.auto && selectedVoice.name ? selectedVoice : null;
+        loadVoices(keep).then(() => renderLibraryHome());
+    } else {
+        renderLibraryHome();
+    }
+}
+
+const vcStore = {
+    available: false,
+    hasRayisPreset: false,
+    profiles: [],
+    activeProfile: null,
+    tonePresets: {},
+    scripts: [],
+    selectedScriptId: 'storyteller_en',
+    capturedBlob: null,
+    capturedFilename: 'recording.webm',
+    recStream: null,
+    mediaRecorder: null,
+    recChunks: [],
+    recStartTs: 0,
+    recTimerId: null,
+    audioCtx: null,
+    analyserRaf: null,
+    sampleAudio: new Audio(),
+};
+
+(function initSavedUiLang() {
+    let saved = 'en';
+    try { saved = localStorage.getItem('mnfz-ui-lang') || 'en'; } catch (_) {}
+    applyAppLang(saved === 'ar' ? 'ar' : 'en');
+})();
+
+async function initVoiceCloneStudio() {
+    try {
+        const st = await fetch('/voice-clone/state').then(r => r.json());
+        applyVcServerState(st);
+    } catch (err) {
+        console.warn('Voice clone init warning:', err);
+    }
+}
+
+function applyVcServerState(st) {
+    if (!st) return;
+    vcStore.available = !!st.available;
+    vcStore.hasRayisPreset = !!st.has_local_rayis_preset;
+    vcStore.profiles = st.profiles || [];
+    vcStore.activeProfile = st.active_profile || null;
+    vcStore.tonePresets = st.tone_presets || {};
+    vcStore.scripts = st.calibration_scripts || [];
+    window._vcSignature = (vcStore.activeProfile && vcStore.activeProfile.signature) || ('v_' + Date.now());
+
+    renderVcProfilesSection();
+    renderVcModalScripts();
+    syncVoiceCloneBarBtn();
+    renderSpotifyLeftRail();
+    syncSpotifyInspectorAndPlayer();
+}
+
+function syncVoiceCloneBarBtn() {
+    const btn = document.getElementById('voiceCloneBarBtn');
+    const lbl = document.getElementById('voiceCloneBarBtnLabel');
+    if (!btn || !lbl) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const isUsingClone = selectedVoice && selectedVoice.engine === 'voice_clone';
+    btn.classList.toggle('filled', !!isUsingClone);
+    btn.classList.toggle('tonal', !isUsingClone);
+    if (isUsingClone) {
+        lbl.textContent = isAr ? 'استوديو الصوت' : 'Voice Studio';
+    } else if (vcStore.activeProfile) {
+        lbl.textContent = isAr ? 'اقرأ بصوتي' : 'Use My Voice';
+    } else {
+        lbl.textContent = isAr ? 'استنساخ صوتي' : 'Clone My Voice';
+    }
+}
+
+function handleReaderVoiceCloneBtn() {
+    if (!vcStore.activeProfile) {
+        window._vcAutoSelectAfterEnroll = true;
+        openVoiceCloneModal();
+        return;
+    }
+    if (selectedVoice && selectedVoice.engine === 'voice_clone') {
+        const url = `/voice-studio?profile=${encodeURIComponent(selectedVoice.name)}`;
+        if (typeof pdfPages !== 'undefined' && pdfPages.length > 0) {
+            window.open(url, '_blank');
+        } else {
+            window.location.href = url;
+        }
+    } else {
+        selectSavedProfileForReading(vcStore.activeProfile.id);
+    }
+}
+
+async function activateBackendProfile(profileId) {
+    if (!profileId || profileId === '__setup_clone__') return;
+    try {
+        const res = await fetch(`/voice-clone/activate/${encodeURIComponent(profileId)}`, { method: 'POST' }).then(r => r.json());
+        if (res && res.state) applyVcServerState(res.state);
+    } catch (_) {}
+}
+
+async function selectSavedProfileForReading(profileId) {
+    const prof = vcStore.profiles.find(p => p.id === profileId) || vcStore.activeProfile;
+    if (!prof) {
+        window._vcAutoSelectAfterEnroll = true;
+        openVoiceCloneModal();
+        return;
+    }
+    const isAr = document.documentElement.lang === 'ar';
+    await activateBackendProfile(prof.id);
+    const target = { name: prof.id, engine: 'voice_clone' };
+    await loadVoices(target);
+    cancelPrefetches();
+    scheduleCurrentDocPersist({ voiceName: target.name, voiceEngine: target.engine });
+    renderLibraryHome();
+    if (typeof setStatus === 'function') {
+        setStatus(isAr ? `الصوت المفعّل: ${prof.name}` : `Voice active: ${prof.name}`, 'ok');
+    }
+}
+
+function drawMaterialWave(canvas, peaks, isSelected) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(140, rect.width || 200);
+    const h = Math.max(24, rect.height || 28);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const arr = (peaks && peaks.length) ? peaks.slice(0, 40) : Array.from({ length: 40 }, (_, i) => 0.25 + 0.35 * Math.sin(i * 0.4));
+    const padX = 8;
+    const usableW = w - padX * 2;
+    const gap = 2.5;
+    const bw = Math.max(1.5, (usableW - gap * (arr.length - 1)) / arr.length);
+    const mid = h / 2;
+    ctx.fillStyle = isSelected
+        ? (isDark ? '#A8C7FA' : '#0B57D0')
+        : (isDark ? 'rgba(196, 199, 197, 0.45)' : 'rgba(68, 71, 70, 0.38)');
+    arr.forEach((p, i) => {
+        const amp = Math.max(0.16, p) * (h * 0.72);
+        const x = padX + i * (bw + gap);
+        ctx.fillRect(x, mid - amp / 2, bw, amp);
+    });
+}
+
+function renderVcProfilesSection() {
+    const container = document.getElementById('vcProfilesContainer');
+    const impBtn = document.getElementById('vcHomeImportRayisBtn');
+    const modalImpBtn = document.getElementById('vcModalImportRayisBtn');
+
+    const hasLocalAlready = vcStore.profiles.some(p => p.id === 'vc_rayis_local');
+    if (impBtn) impBtn.style.display = (vcStore.hasRayisPreset && !hasLocalAlready) ? '' : 'none';
+    if (modalImpBtn) modalImpBtn.style.display = vcStore.hasRayisPreset ? '' : 'none';
+    if (!container) return;
+
+    const isAr = document.documentElement.lang === 'ar';
+    const query = (librarySearchInput?.value || '').trim().toLowerCase();
+    const visibleProfiles = vcStore.profiles.filter(p => !query || (p.name || '').toLowerCase().includes(query));
+
+    const cardsHtml = visibleProfiles.map(p => {
+        const isReadingWithThis = selectedVoice && selectedVoice.engine === 'voice_clone' && selectedVoice.name === p.id;
+        const presetKey = (p.settings && p.settings.tone_preset) || 'natural';
+        const presetInfo = vcStore.tonePresets[presetKey];
+        const presetName = presetInfo ? (isAr ? presetInfo.label_ar : presetInfo.label_en) : (isAr ? 'مخصص' : 'Custom');
+        const speedVal = Number((p.settings && p.settings.speed) || 1).toFixed(2);
+
+        return `
+            <article class="m3-voice-card ${isReadingWithThis ? 'active-voice' : ''}" data-pid="${esc(p.id)}">
+                <button class="sp-card-del" type="button" data-act="delete" title="${isAr ? 'حذف البصمة الصوتية' : 'Delete voice profile'}" aria-label="Delete">✕</button>
+                <div class="m3-voice-top">
+                    <div class="m3-voice-avatar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                    </div>
+                    <div style="min-width:0;flex:1">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                            <h3 class="sp-card-title" dir="auto">${esc(p.name)}</h3>
+                            ${isReadingWithThis ? `<span class="m3-voice-badge">${isAr ? 'مفعّل' : 'Active'}</span>` : ''}
+                        </div>
+                        <p class="sp-card-sub">${p.duration_sec}s · ${esc(presetName)} · ${speedVal}×</p>
+                    </div>
+                </div>
+                <canvas class="m3-voice-wave sp-voice-canvas"></canvas>
+                <div class="m3-voice-actions">
+                    <button type="button" class="m3-btn ${isReadingWithThis ? 'filled' : 'tonal'} sm" data-act="select">
+                        ${isReadingWithThis ? (isAr ? 'مفعّل' : 'Using') : (isAr ? 'استخدام' : 'Use Voice')}
+                    </button>
+                    <button type="button" class="m3-btn sm" data-act="sample" title="${isAr ? 'سماع عينة' : 'Play voice sample'}">
+                        ${isAr ? 'معاينة' : 'Sample'}
+                    </button>
+                    <a class="m3-btn text sm" href="/voice-studio?profile=${encodeURIComponent(p.id)}" onclick="event.stopPropagation()">
+                        ${isAr ? 'تخصيص' : 'Studio'}
+                    </a>
+                </div>
+            </article>
+        `;
+    });
+
+    cardsHtml.push(`
+        <article class="m3-voice-card dashed" onclick="openVoiceCloneModal()">
+            <div class="m3-voice-top" style="padding:0">
+                <div class="m3-voice-avatar">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+                </div>
+                <div>
+                    <h3 class="sp-card-title">${isAr ? 'إضافة بصمة صوتية جديدة' : 'Create Voice Profile'}</h3>
+                    <p class="sp-card-sub">${isAr ? 'سجّل ١٢ ثانية أو ارفع مقطعاً صوتياً محلياً' : 'Record 12s or upload a local audio sample'}</p>
+                </div>
+            </div>
+        </article>
+    `);
+
+    container.innerHTML = `<div class="m3-voices-grid">${cardsHtml.join('')}</div>`;
+
+    container.querySelectorAll('.m3-voice-card[data-pid]').forEach((card, i) => {
+        const prof = visibleProfiles[i];
+        if (!prof) return;
+        const isReading = selectedVoice && selectedVoice.engine === 'voice_clone' && selectedVoice.name === prof.id;
+        requestAnimationFrame(() => drawMaterialWave(card.querySelector('.sp-voice-canvas'), prof.peaks, isReading));
+
+        card.addEventListener('click', e => {
+            if (e.target.closest('button') || e.target.closest('a')) return;
+            selectSavedProfileForReading(prof.id);
+        });
+        card.querySelector('[data-act="sample"]').addEventListener('click', e => {
+            e.stopPropagation();
+            vcStore.sampleAudio.src = `${prof.ref_audio_url}?t=${Date.now()}`;
+            vcStore.sampleAudio.play().catch(() => {});
+        });
+        card.querySelector('[data-act="select"]').addEventListener('click', e => {
+            e.stopPropagation();
+            selectSavedProfileForReading(prof.id);
+        });
+        card.querySelector('[data-act="delete"]').addEventListener('click', async e => {
+            e.stopPropagation();
+            const msg = isAr ? `هل تريد حذف البصمة الصوتية "${prof.name}"؟` : `Delete voice profile "${prof.name}"?`;
+            if (!confirm(msg)) return;
+            const res = await fetch(`/voice-clone/profiles/${encodeURIComponent(prof.id)}`, { method: 'DELETE' }).then(r => r.json());
+            if (selectedVoice && selectedVoice.engine === 'voice_clone' && selectedVoice.name === prof.id) {
+                selectedVoice = { auto: true, name: '', engine: 'piper' };
+            }
+            applyVcServerState(res.state);
+            await loadVoices();
+            renderLibraryHome();
+        });
+    });
+}
+
+/* ── Voice Creation Modal Logic ── */
+function openVoiceCloneModal() {
+    const ov = document.getElementById('voiceCloneModalOverlay');
+    if (!ov) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const msgEl = document.getElementById('vcEnrollMsg');
+    if (msgEl) msgEl.textContent = '';
+    const nameIn = document.getElementById('vcProfileNameInput');
+    if (nameIn) {
+        nameIn.value = vcStore.profiles.length === 0
+            ? (isAr ? 'صوتي الشخصي' : 'My Voice')
+            : (isAr ? `بصمة صوتية ${vcStore.profiles.length + 1}` : `Voice Profile ${vcStore.profiles.length + 1}`);
+    }
+    if (isAr && vcStore.scripts.some(s => s.id === 'arabic_fusha')) {
+        vcStore.selectedScriptId = 'arabic_fusha';
+        renderVcModalScripts();
+    }
+    ov.classList.add('open');
+}
+
+function closeVoiceCloneModal() {
+    stopVcMicRecordingIfActive();
+    const ov = document.getElementById('voiceCloneModalOverlay');
+    if (ov) ov.classList.remove('open');
+}
+
+function renderVcModalScripts() {
+    const sel = document.getElementById('vcScriptSelect');
+    if (!sel || !vcStore.scripts.length) return;
+    const isAr = document.documentElement.lang === 'ar';
+    if (!vcStore.scripts.some(s => s.id === vcStore.selectedScriptId)) {
+        vcStore.selectedScriptId = vcStore.scripts[0].id;
+    }
+    sel.innerHTML = vcStore.scripts.map(s =>
+        `<option value="${esc(s.id)}" ${s.id === vcStore.selectedScriptId ? 'selected' : ''}>${esc(isAr ? (s.title_ar || s.title_en) : (s.title_en || s.title_ar))}</option>`
+    ).join('');
+    sel.onchange = () => {
+        vcStore.selectedScriptId = sel.value;
+        updateVcScriptTextDisplay();
+    };
+    updateVcScriptTextDisplay();
+}
+
+function updateVcScriptTextDisplay() {
+    const cur = vcStore.scripts.find(s => s.id === vcStore.selectedScriptId) || vcStore.scripts[0];
+    if (!cur) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const quote = document.getElementById('vcScriptDisplay');
+    const hint = document.getElementById('vcScriptHint');
+    const customTa = document.getElementById('vcCustomRefText');
+    if (quote) quote.textContent = cur.text;
+    if (hint) hint.textContent = isAr ? (cur.hint_ar || cur.hint_en || '') : (cur.hint_en || cur.hint_ar || '');
+    if (customTa && !customTa.dataset.dirty) customTa.value = cur.text;
+}
+
+document.getElementById('vcCustomRefText')?.addEventListener('input', e => {
+    e.target.dataset.dirty = e.target.value.trim() ? '1' : '';
+});
+
+async function toggleVcMicRecording() {
+    if (vcStore.mediaRecorder && vcStore.mediaRecorder.state === 'recording') {
+        stopVcMicRecordingIfActive();
+        return;
+    }
+    const isAr = document.documentElement.lang === 'ar';
+    const msgEl = document.getElementById('vcEnrollMsg');
+    if (msgEl) msgEl.textContent = '';
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+        vcStore.recStream = stream;
+        vcStore.recChunks = [];
+        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+            ? 'audio/webm;codecs=opus'
+            : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+        const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        vcStore.mediaRecorder = mr;
+
+        mr.ondataavailable = e => {
+            if (e.data && e.data.size > 0) vcStore.recChunks.push(e.data);
+        };
+        mr.onstop = () => {
+            const blob = new Blob(vcStore.recChunks, { type: mr.mimeType || 'audio/webm' });
+            const ext = (mr.mimeType || '').includes('mp4') ? '.m4a' : '.webm';
+            setCapturedVoiceBlob(blob, 'mic_recording' + ext, isAr ? 'تم التقاط التسجيل الصوتي' : 'Microphone recording captured');
+        };
+
+        vcStore.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = vcStore.audioCtx.createMediaStreamSource(stream);
+        const analyser = vcStore.audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const buf = new Uint8Array(analyser.frequencyBinCount);
+        const meterFill = document.getElementById('vcRecMeterFill');
+        const tickMeter = () => {
+            if (!vcStore.mediaRecorder || vcStore.mediaRecorder.state !== 'recording') return;
+            analyser.getByteTimeDomainData(buf);
+            let sum = 0;
+            for (let i = 0; i < buf.length; i++) {
+                const v = (buf[i] - 128) / 128;
+                sum += v * v;
+            }
+            const rms = Math.sqrt(sum / buf.length);
+            if (meterFill) meterFill.style.width = Math.min(100, Math.round(rms * 340)) + '%';
+            vcStore.analyserRaf = requestAnimationFrame(tickMeter);
+        };
+
+        mr.start(150);
+        vcStore.recStartTs = Date.now();
+        requestAnimationFrame(tickMeter);
+
+        const btn = document.getElementById('vcRecToggleBtn');
+        if (btn) btn.innerHTML = `<span class="vc-rec-dot"></span> ${isAr ? 'إيقاف التسجيل' : 'Stop Recording'}`;
+        const timerEl = document.getElementById('vcRecTimer');
+        vcStore.recTimerId = setInterval(() => {
+            const sec = Math.floor((Date.now() - vcStore.recStartTs) / 1000);
+            if (timerEl) timerEl.textContent = `00:${String(sec).padStart(2, '0')}`;
+            if (sec >= 25) stopVcMicRecordingIfActive();
+        }, 300);
+    } catch (_) {
+        if (msgEl) {
+            msgEl.style.color = 'var(--m3-error)';
+            msgEl.textContent = isAr
+                ? 'تعذر الوصول إلى الميكروفون — يرجى رفع ملف صوتي بدلاً من ذلك.'
+                : 'Could not access microphone — please upload an audio file instead.';
+        }
+    }
+}
+
+function stopVcMicRecordingIfActive() {
+    clearInterval(vcStore.recTimerId);
+    cancelAnimationFrame(vcStore.analyserRaf);
+    const isAr = document.documentElement.lang === 'ar';
+    const meterFill = document.getElementById('vcRecMeterFill');
+    if (meterFill) meterFill.style.width = '0%';
+    const btn = document.getElementById('vcRecToggleBtn');
+    if (btn) btn.textContent = isAr ? 'تسجيل بالميكروفون' : 'Record Microphone';
+
+    if (vcStore.mediaRecorder && vcStore.mediaRecorder.state === 'recording') {
+        vcStore.mediaRecorder.stop();
+    }
+    if (vcStore.recStream) {
+        vcStore.recStream.getTracks().forEach(t => t.stop());
+        vcStore.recStream = null;
+    }
+    if (vcStore.audioCtx) {
+        vcStore.audioCtx.close().catch(() => {});
+        vcStore.audioCtx = null;
+    }
+}
+
+function onVcAudioFilePicked(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const isAr = document.documentElement.lang === 'ar';
+    setCapturedVoiceBlob(file, file.name, isAr ? `تم اختيار: ${file.name}` : `Selected: ${file.name}`);
+}
+
+function setCapturedVoiceBlob(blob, filename, label) {
+    vcStore.capturedBlob = blob;
+    vcStore.capturedFilename = filename;
+    const row = document.getElementById('vcCapturedPreviewRow');
+    const lbl = document.getElementById('vcCapturedLabel');
+    const aud = document.getElementById('vcCapturedAudio');
+    if (row) row.style.display = 'flex';
+    if (lbl) lbl.textContent = label;
+    if (aud) aud.src = URL.createObjectURL(blob);
+}
+
+async function submitVoiceCloneEnrollment() {
+    const isAr = document.documentElement.lang === 'ar';
+    const msgEl = document.getElementById('vcEnrollMsg');
+    const btn = document.getElementById('vcEnrollSubmitBtn');
+    if (!vcStore.capturedBlob) {
+        if (msgEl) {
+            msgEl.style.color = 'var(--m3-error)';
+            msgEl.textContent = isAr ? 'يرجى تسجيل صوتك أو اختيار ملف صوتي أولاً.' : 'Please record your voice or pick an audio file first.';
+        }
+        return;
+    }
+    const curScript = vcStore.scripts.find(s => s.id === vcStore.selectedScriptId) || vcStore.scripts[0];
+    const customTa = document.getElementById('vcCustomRefText');
+    const refText = (customTa && customTa.value.trim()) || (curScript ? curScript.text : '');
+    const profName = document.getElementById('vcProfileNameInput')?.value.trim() || (isAr ? 'صوتي الشخصي' : 'My Voice');
+
+    const fd = new FormData();
+    fd.append('audio', vcStore.capturedBlob, vcStore.capturedFilename);
+    fd.append('name', profName);
+    fd.append('ref_text', refText);
+    fd.append('script_id', vcStore.selectedScriptId || 'custom');
+
+    btn.disabled = true;
+    btn.textContent = isAr ? 'جارٍ الحفظ…' : 'Saving…';
+    if (msgEl) {
+        msgEl.style.color = 'var(--m3-sub)';
+        msgEl.textContent = isAr ? 'جارٍ معالجة البصمة الصوتية محلياً…' : 'Processing voice locally on your Mac…';
+    }
+
+    try {
+        const res = await fetch('/voice-clone/enroll', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Voice clone enrollment failed');
+
+        applyVcServerState(data.state);
+        await loadVoices({ name: data.profile.id, engine: 'voice_clone' });
+        cancelPrefetches();
+        scheduleCurrentDocPersist({ voiceName: data.profile.id, voiceEngine: 'voice_clone' });
+        renderLibraryHome();
+        window._vcAutoSelectAfterEnroll = false;
+        closeVoiceCloneModal();
+    } catch (err) {
+        if (msgEl) {
+            msgEl.style.color = 'var(--m3-error)';
+            msgEl.textContent = err.message;
+        }
+    } finally {
+        btn.disabled = false;
+        btn.textContent = isAr ? 'حفظ واستخدام الصوت' : 'Save & Use Voice';
+    }
+}
+
+async function importSavedRayisVoice(closeAfter = false) {
+    try {
+        const res = await fetch('/voice-clone/import-rayis', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not import saved voice');
+        applyVcServerState(data.state);
+        await loadVoices({ name: data.profile.id, engine: 'voice_clone' });
+        cancelPrefetches();
+        scheduleCurrentDocPersist({ voiceName: data.profile.id, voiceEngine: 'voice_clone' });
+        renderLibraryHome();
+        if (closeAfter) closeVoiceCloneModal();
+    } catch (err) {
+        alert(err.message);
+    }
+}
+
+initVoiceCloneStudio();
+</script>
+
 <!-- Auth Modal -->
 <div class="auth-modal-overlay" id="authModalOverlay" style="visibility:hidden">
     <div class="auth-modal">
-        <button class="auth-modal-close" onclick="closeAuthModal()" aria-label="إغلاق">✕</button>
-        <div class="auth-modal-icon">
+        <button class="auth-modal-close" onclick="closeAuthModal()" aria-label="Close">✕</button>
+        <div class="auth-modal-icon" style="color:var(--m3-primary)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                 <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
             </svg>
         </div>
-        <h2 class="auth-modal-title">تسجيل الدخول إلى منفذ</h2>
-        <p class="auth-modal-sub">احفظ ملفاتك وتقدّم قراءتك عبر جميع أجهزتك</p>
+        <h2 class="auth-modal-title" id="authModalTitleTxt" style="color:var(--m3-text)">Sign in to Mnfz</h2>
+        <p class="auth-modal-sub" id="authModalSubTxt" style="color:var(--m3-sub)">Sync your library and reading progress across devices</p>
         <div class="auth-modal-google" id="authModalGoogleBtn">
             <button class="google-custom-btn" onclick="startGoogleLogin()">
                 <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-                <span>تسجيل الدخول بحساب Google</span>
+                <span id="authGoogleBtnTxt">Continue with Google</span>
             </button>
         </div>
-        <p class="auth-modal-note">نستخدم Google فقط — لا كلمات مرور، لا حسابات جديدة</p>
+        <p class="auth-modal-note" id="authModalNoteTxt" style="color:var(--m3-muted)">Google OAuth only — no passwords stored</p>
     </div>
 </div>
 
