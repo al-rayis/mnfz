@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mnfz — Voice Clone Studio</title>
+  <link rel="icon" type="image/png" href="/assets/mnfz-logo.png">
+  <style>
+    @font-face{font-family:"Thmanyah Sans UI";src:url("https://framerusercontent.com/assets/x6EBzvXf1Fi35XhsRoHxePDVo.woff2") format("woff2");font-display:swap;font-style:normal;font-weight:400}
+    @font-face{font-family:"Thmanyah Sans UI";src:url("https://framerusercontent.com/assets/oE98mOPE28KTzUeptOLRIaqW1I.woff2") format("woff2");font-display:swap;font-style:normal;font-weight:500}
+    @font-face{font-family:"Thmanyah Sans UI";src:url("https://framerusercontent.com/assets/LZvgFRUsP7pGWYj3tKxMUrKuhSY.woff2") format("woff2");font-display:swap;font-style:normal;font-weight:700}
+
+    :root, :root[data-theme="light"] {
+      --bg: #F6F5F1;
+      --surface: #FFFEFA;
+      --surface-low: #FAF9F5;
+      --surface-container: #EFECE6;
+      --surface-high: #E5E2DC;
+      --outline-variant: #E0DDD5;
+      --outline: #C4C7C5;
+      --text: #1F1F1F;
+      --sub: #444746;
+      --muted: #747775;
+      --primary: #0B57D0;
+      --primary-hover: #0842A0;
+      --on-primary: #FFFFFF;
+      --primary-container: #D3E3FD;
+      --on-primary-container: #041E49;
+      --danger: #B3261E;
+      --danger-container: #F9DEDC;
+      --shadow-soft: 0 1px 2px rgba(31, 31, 31, 0.05), 0 4px 12px rgba(31, 31, 31, 0.04);
+      --shadow-pop: 0 12px 32px rgba(31, 31, 31, 0.14);
+      color-scheme: light;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #131314;
+      --surface: #1E1F20;
+      --surface-low: #1B1C1D;
+      --surface-container: #282A2C;
+      --surface-high: #333538;
+      --outline-variant: #3C4043;
+      --outline: #8E918F;
+      --text: #E3E3E3;
+      --sub: #C4C7C5;
+      --muted: #8E918F;
+      --primary: #8AB4F8;
+      --primary-hover: #AECBFA;
+      --on-primary: #041E49;
+      --primary-container: #1B3A6B;
+      --on-primary-container: #E8F0FE;
+      --danger: #F2B8B5;
+      --danger-container: #601410;
+      --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.22);
+      --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.5);
+      color-scheme: dark;
+    }
+
+    :root {
+      --font-sans: "Google Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Thmanyah Sans UI", sans-serif;
+      --font-ar: "Thmanyah Sans UI", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    html[dir="rtl"] body {
+      font-family: var(--font-ar);
+      direction: rtl;
+      text-align: right;
+      font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "ss01" 0;
+    }
+    html[dir="rtl"] h1,
+    html[dir="rtl"] h2,
+    html[dir="rtl"] h3,
+    html[dir="rtl"] button,
+    html[dir="rtl"] strong {
+      letter-spacing: 0 !important;
+    }
+    html[dir="rtl"] .rtl-flip {
+      transform: scaleX(-1);
+    }
+
+    .studio-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 0 12px 12px;
+      gap: 10px;
+    }
+
+    .topbar {
+      height: 60px;
+      padding: 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .home-circle {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      display: grid;
+      place-items: center;
+      text-decoration: none;
+      transition: transform 0.12s, box-shadow 0.15s;
+      flex-shrink: 0;
+    }
+    .home-circle:hover {
+      box-shadow: var(--shadow-soft);
+      transform: translateY(-1px);
+    }
+    .studio-logo-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 10px;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .studio-logo-link:hover {
+      background: var(--surface-container);
+    }
+    .studio-logo-img {
+      height: 26px;
+      width: auto;
+      display: block;
+    }
+    .logo-dark { display: none; }
+    :root[data-theme="dark"] .logo-light { display: none; }
+    :root[data-theme="dark"] .logo-dark { display: block; }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .title-group span {
+      font-size: 12px;
+      color: var(--sub);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 15px;
+      border-radius: 999px;
+      border: 1px solid var(--outline);
+      background: transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .pill-btn:hover:not(:disabled) {
+      background: var(--surface-container);
+    }
+    .pill-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .pill-btn.tonal {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: transparent;
+    }
+    .pill-btn.tonal:hover:not(:disabled) {
+      filter: brightness(0.97);
+    }
+    .pill-btn.filled {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .pill-btn.filled:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+    .pill-btn.sm {
+      height: 29px;
+      padding: 0 12px;
+      font-size: 12px;
+    }
+    .pill-btn.danger-subtle {
+      border-color: transparent;
+      color: var(--sub);
+    }
+    .pill-btn.danger-subtle:hover {
+      color: var(--danger);
+      background: var(--danger-container);
+    }
+    .theme-btn .sun { display: none; }
+    .theme-btn .moon { display: inline; }
+    :root[data-theme="dark"] .theme-btn .sun { display: inline; }
+    :root[data-theme="dark"] .theme-btn .moon { display: none; }
+
+    .status-strip {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 16px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .status-strip.show { display: flex; }
+
+    .studio-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 960px) {
+      html, body { overflow: auto; height: auto; }
+      .studio-shell { height: auto; }
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+
+    .pane {
+      background: var(--surface-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: 16px;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .pane.main-pane {
+      background: var(--surface);
+      box-shadow: var(--shadow-soft);
+    }
+
+    .section-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .section-hdr h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .sub-hint {
+      font-size: 12.5px;
+      color: var(--sub);
+      margin-top: 2px;
+    }
+
+    /* Saved Voice Profiles List */
+    .profiles-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .profile-item {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--outline-variant);
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, box-shadow 0.14s;
+    }
+    .profile-item:hover {
+      border-color: var(--outline);
+      box-shadow: var(--shadow-soft);
+    }
+    .profile-item.selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .profile-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .profile-name {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .profile-item.selected .profile-name {
+      color: var(--primary);
+    }
+    .active-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .profile-meta {
+      font-size: 12px;
+      color: var(--sub);
+    }
+    .profile-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Controls Card */
+    .controls-card {
+      background: var(--surface);
+      border: 1px solid var(--outline-variant);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--sub);
+      margin-bottom: 5px;
+    }
+    .input, .select {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--outline);
+      background: var(--surface-low);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+    }
+    .input:focus, .select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-container);
+    }
+
+    .sliders-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+    .slider-top span:first-child { color: var(--sub); }
+    .val-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text);
+      background: var(--surface-container);
+      padding: 2px 7px;
+      border-radius: 6px;
+      direction: ltr;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+      height: 4px;
+      direction: ltr;
+    }
+
+    /* Line-by-Line Cards */
+    .lines-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .line-card {
+      background: var(--surface-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: 14px;
+      padding: 14px 16px;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .line-card:hover {
+      background: var(--surface);
+      border-color: var(--outline);
+    }
+    .line-card.playing {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .line-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .line-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 9px;
+      min-width: 24px;
+    }
+    .line-ta {
+      flex: 1;
+      resize: vertical;
+      min-height: 48px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--outline-variant);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .line-ta:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-container);
+    }
+    .line-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding-inline-start: 34px;
+      flex-wrap: wrap;
+    }
+    .wave-canvas {
+      flex: 1;
+      min-width: 150px;
+      height: 30px;
+      background: var(--surface-container);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .seed-box {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-container);
+      border-radius: 999px;
+      padding: 2px 4px 2px 10px;
+      gap: 4px;
+      direction: ltr;
+    }
+    .seed-box span {
+      font-size: 11px;
+      color: var(--sub);
+    }
+    .seed-box input {
+      width: 48px;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .seed-box input:focus { outline: none; }
+    .seed-box button {
+      background: var(--surface);
+      border: 1px solid var(--outline-variant);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seed-box button:hover {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: transparent;
+    }
+    .line-drawer {
+      margin-top: 12px;
+      padding-top: 12px;
+      padding-inline-start: 34px;
+      border-top: 1px solid var(--outline-variant);
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px 16px;
+    }
+
+    /* Modals */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 22, 28, 0.42);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 100;
+    }
+    .modal-bg.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      background: var(--surface);
+      border: 1px solid var(--outline-variant);
+      border-radius: 20px;
+      padding: 24px 26px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-pop);
+      text-align: start;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .modal-head h3 { margin: 0; font-size: 18px; }
+    .script-box {
+      padding: 14px 16px;
+      background: var(--surface-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: 12px;
+      font-size: 15px;
+      line-height: 1.7;
+      margin-top: 8px;
+      unicode-bidi: plaintext;
+    }
+    .rec-strip {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px;
+      background: var(--surface-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: 12px;
+      margin-top: 6px;
+    }
+    .meter {
+      flex: 1;
+      min-width: 90px;
+      height: 6px;
+      background: var(--surface-high);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-shell">
+    <header class="topbar">
+      <div class="brand-left">
+        <a class="studio-logo-link" href="/" id="homeLinkBtn" title="Back to Mnfz Library">
+          <img class="studio-logo-img logo-light" src="/assets/mnfz-logo.png" alt="Mnfz">
+          <img class="studio-logo-img logo-dark" src="/assets/mnfz-logo-dark.png" alt="Mnfz">
+        </a>
+        <div class="title-group">
+          <h1 id="studioTitle">Voice Clone Studio</h1>
+          <span id="studioSub">100% Local Apple MLX · Manage saved profiles &amp; line-by-line direction</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a class="pill-btn" href="/" id="backLibBtn">
+          <svg class="rtl-flip" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          <span id="backLibTxt">Back to Library</span>
+        </a>
+        <button class="pill-btn" id="playSeqBtn" type="button">▶ Play Sequence</button>
+        <button class="pill-btn tonal" id="renderAllBtn" type="button">Synthesize All</button>
+        <button class="pill-btn filled" id="exportMp3Btn" type="button">Export MP3</button>
+        <button class="pill-btn" id="exportWavBtn" type="button">WAV</button>
+        <button class="pill-btn" id="langBtn" type="button" onclick="toggleLang()">العربية</button>
+        <button class="pill-btn theme-btn" id="themeBtn" type="button" onclick="toggleStudioTheme()" title="Toggle Light / Dark Theme">
+          <span class="moon">☾</span>
+          <span class="sun">☀</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="status-strip" id="statusBanner">
+      <span id="statusText">Working…</span>
+      <audio id="exportAudio" controls style="height:28px;display:none"></audio>
+    </div>
+
+    <div class="studio-grid">
+      <!-- Left Sidebar: Saved Voice Profiles + Profile Settings -->
+      <aside class="pane">
+        <div>
+          <div class="section-hdr" style="margin-bottom:10px">
+            <div>
+              <h2 id="savedVoicesHdr">Saved Voices</h2>
+              <div class="sub-hint" id="savedVoicesSub">All voice profiles stored on your Mac</div>
+            </div>
+            <button class="pill-btn sm filled" id="newVoiceTopBtn" type="button" onclick="openEnrollModal()">+ New Voice</button>
+          </div>
+          <div class="profiles-list" id="profilesList"></div>
+        </div>
+
+        <div class="controls-card" id="profileSettingsPanel">
+          <div class="section-hdr">
+            <div>
+              <h2 id="profSettingsHdr" style="font-size:15px">Profile Settings</h2>
+              <div class="sub-hint" id="profSettingsSub">Saved to this profile for book reading</div>
+            </div>
+            <button class="pill-btn sm" id="resetProfBtn" type="button" onclick="resetCurrentProfileSettings()">Reset</button>
+          </div>
+
+          <div class="field">
+            <label for="profNameInput" id="profNameLbl">Profile Name</label>
+            <input type="text" id="profNameInput" class="input" dir="auto" placeholder="e.g. Warm Book Narrator" />
+          </div>
+
+          <div class="field">
+            <label for="profPresetSelect" id="profPresetLbl">Tone Preset</label>
+            <select id="profPresetSelect" class="select"></select>
+          </div>
+
+          <div class="sliders-stack" id="profSliders"></div>
+
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--sub);cursor:pointer">
+            <input type="checkbox" id="profAutoClean" checked />
+            <span id="autoCleanLbl">Auto-clean leaked leading "s" sibilant</span>
+          </label>
+        </div>
+      </aside>
+
+      <!-- Main Stage: Line-by-Line Script Director -->
+      <main class="pane main-pane">
+        <div class="section-hdr">
+          <div>
+            <h2 id="directorHdr">Line-by-Line Script Director</h2>
+            <div class="sub-hint" id="directorSub">Test scripts and override speed, pitch, tone, or seed per line</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="pill-btn sm" id="pasteScriptBtn" type="button" onclick="openBulkTextModal()">Paste Script</button>
+            <label class="pill-btn sm" style="cursor:pointer">
+              <span id="loadTxtLbl">Load .txt</span>
+              <input type="file" accept=".txt,.md,text/plain" hidden onchange="loadTxtFile(this)" />
+            </label>
+            <button class="pill-btn sm" id="dlTxtBtn" type="button" onclick="downloadTxtScript()">Download .txt</button>
+            <button class="pill-btn sm tonal" id="addLineBtn" type="button" onclick="addLine()">+ Add Line</button>
+          </div>
+        </div>
+
+        <div class="lines-list" id="linesList"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Enrollment Modal -->
+  <div class="modal-bg" id="enrollModal" onclick="if(event.target===this)closeEnrollModal()">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="enrollModalTitle">Create New Voice Profile</h3>
+        <button class="pill-btn sm" type="button" onclick="closeEnrollModal()">✕</button>
+      </div>
+
+      <div class="field" style="margin-bottom:14px">
+        <label for="newProfName" id="enrollStep1Lbl">1. Voice Profile Name</label>
+        <input type="text" id="newProfName" class="input" dir="auto" value="My Voice" placeholder="e.g. Evening Narrator" />
+      </div>
+
+      <div class="field" style="margin-bottom:14px">
+        <label for="scriptSelect" id="enrollStep2Lbl">2. Calibration Reading Script (~12 seconds)</label>
+        <select id="scriptSelect" class="select"></select>
+        <div class="script-box" id="scriptBox" dir="auto"></div>
+        <details style="margin-top:8px">
+          <summary id="enrollEditSummary" style="font-size:12px;color:var(--sub);cursor:pointer">Uploading a clip with different words? Edit transcript</summary>
+          <textarea id="customRefTa" class="input" rows="2" dir="auto" style="margin-top:6px"></textarea>
+        </details>
+      </div>
+
+      <div class="field" style="margin-bottom:14px">
+        <label id="enrollStep3Lbl">3. Record Microphone or Upload Audio</label>
+        <div class="rec-strip">
+          <button class="pill-btn sm filled" type="button" id="recBtn" onclick="toggleMic()">Record Mic</button>
+          <label class="pill-btn sm" style="cursor:pointer">
+            <span id="uploadAudioSpan">Upload Audio</span>
+            <input type="file" accept="audio/*,.wav,.mp3,.m4a,.webm,.ogg" hidden onchange="pickAudioFile(this)" />
+          </label>
+          <button class="pill-btn sm" type="button" id="importRayisBtn" style="display:none" onclick="importRayis()">Import Local Preset</button>
+          <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+          <span id="recClock" style="font-family:var(--font-mono);font-size:12px;direction:ltr">00:00</span>
+        </div>
+        <div id="recPreviewWrap" style="display:none;margin-top:10px;align-items:center;justify-content:space-between;gap:10px">
+          <span id="recPreviewLabel" style="font-size:12px;font-weight:600;color:var(--primary)">Audio ready</span>
+          <audio id="recPreviewAudio" controls style="height:30px"></audio>
+        </div>
+      </div>
+
+      <div id="enrollErr" style="font-size:12.5px;color:var(--danger);margin-bottom:10px"></div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="pill-btn" id="enrollCancelBtn" type="button" onclick="closeEnrollModal()">Cancel</button>
+        <button class="pill-btn filled" type="button" id="saveProfBtn" onclick="submitEnrollment()">Save Profile</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk Paste Modal -->
+  <div class="modal-bg" id="bulkModal" onclick="if(event.target===this)closeBulkTextModal()">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 id="bulkModalTitle">Paste &amp; Auto-Split Script</h3>
+        <button class="pill-btn sm" type="button" onclick="closeBulkTextModal()">✕</button>
+      </div>
+      <div class="field" style="margin-bottom:14px">
+        <label for="bulkTa" id="bulkModalLbl">Paragraphs will split into natural breath lines (≤ 26 words per line)</label>
+        <textarea id="bulkTa" class="input" rows="9" dir="auto" placeholder="Paste any story, chapter, or script here…"></textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button class="pill-btn" id="bulkCancelBtn" type="button" onclick="closeBulkTextModal()">Cancel</button>
+        <button class="pill-btn filled" id="bulkApplyBtn" type="button" onclick="applyBulkText()">Load into Studio</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function initStudioTheme() {
+      let stored = null;
+      try { stored = localStorage.getItem('mnfz-m3-theme'); } catch (_) {}
+      const theme = (stored === 'light' || stored === 'dark') ? stored : 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+
+    function toggleStudioTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('mnfz-m3-theme', next); } catch (_) {}
+      renderLines();
+    }
+
+    const SLIDERS = [
+      { key: 'speed', label_en: 'Speed', label_ar: 'سرعة القراءة', min: 0.70, max: 1.45, step: 0.01, fmt: v => Number(v).toFixed(2) + '×' },
+      { key: 'pitch_semitones', label_en: 'Pitch / Tone Shift', label_ar: 'طبقة الصوت (Pitch)', min: -4.0, max: 4.0, step: 0.1, fmt: v => (v > 0 ? '+' : '') + Number(v).toFixed(1) + ' st' },
+      { key: 'warmth_db', label_en: 'Warmth (Bass EQ)', label_ar: 'دفء الصوت (Warmth EQ)', min: -6.0, max: 6.0, step: 0.5, fmt: v => (v > 0 ? '+' : '') + Number(v).toFixed(1) + ' dB' },
+      { key: 'presence_db', label_en: 'Clarity (Presence EQ)', label_ar: 'وضوح المخارج (Clarity EQ)', min: -6.0, max: 6.0, step: 0.5, fmt: v => (v > 0 ? '+' : '') + Number(v).toFixed(1) + ' dB' },
+      { key: 'gain_db', label_en: 'Volume Gain', label_ar: 'مستوى الصوت (Gain)', min: -6.0, max: 6.0, step: 0.5, fmt: v => (v > 0 ? '+' : '') + Number(v).toFixed(1) + ' dB' },
+      { key: 'pause_after', label_en: 'Pause After Line', label_ar: 'وقفة بعد السطر', min: 0.00, max: 2.00, step: 0.04, fmt: v => Number(v).toFixed(2) + 's' },
+      { key: 'temperature', label_en: 'Temperature (Expressiveness)', label_ar: 'التعبير والتلوين (Temperature)', min: 0.15, max: 1.35, step: 0.01, fmt: v => Number(v).toFixed(2) },
+      { key: 'top_p', label_en: 'Top-P (Nucleus)', label_ar: 'تنوع النطق (Top-P)', min: 0.50, max: 1.00, step: 0.01, fmt: v => Number(v).toFixed(2) },
+      { key: 'top_k', label_en: 'Top-K', label_ar: 'مرشحات النطق (Top-K)', min: 5, max: 100, step: 1, fmt: v => String(Math.round(v)) },
+      { key: 'repetition_penalty', label_en: 'Repetition Penalty', label_ar: 'منع التكرار', min: 1.00, max: 1.35, step: 0.01, fmt: v => Number(v).toFixed(2) },
+      { key: 'seed', label_en: 'Default Seed', label_ar: 'البذرة الصوتية (Seed)', min: 1, max: 999, step: 1, fmt: v => '#' + Math.round(v) },
+    ];
+
+    const st = {
+      lang: 'en',
+      profiles: [],
+      selectedId: null,
+      defaults: {},
+      presets: {},
+      scripts: [],
+      hasRayis: false,
+      saveTimer: null,
+      audio: new Audio(),
+      playingIdx: -1,
+      seqActive: false,
+      capturedBlob: null,
+      capturedName: 'recording.webm',
+      mr: null,
+      stream: null,
+      actx: null,
+      raf: null,
+      clockId: null,
+      t0: 0,
+      lines: [
+        { text: 'So I just finished reading chapter one and chapter two, and the pacing feels clear and natural.', seed: 38, overrides: {}, open: false, audioUrl: null, peaks: null, dur: null, busy: false },
+        { text: 'You can save multiple voice profiles here and choose any of them when reading a book in Mnfz.', seed: 39, overrides: {}, open: false, audioUrl: null, peaks: null, dur: null, busy: false },
+      ],
+    };
+
+    function isAr() { return st.lang === 'ar'; }
+
+    function setTxt(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function applyLang(lang) {
+      st.lang = lang === 'ar' ? 'ar' : 'en';
+      const ar = isAr();
+      document.documentElement.lang = ar ? 'ar' : 'en';
+      document.documentElement.dir = ar ? 'rtl' : 'ltr';
+      document.title = ar ? 'منفذ — استوديو البصمة الصوتية' : 'Mnfz — Voice Clone Studio';
+      try { localStorage.setItem('mnfz-ui-lang', st.lang); } catch (_) {}
+
+      setTxt('studioTitle', ar ? 'استوديو البصمة الصوتية' : 'Voice Clone Studio');
+      setTxt('studioSub', ar ? 'معالجة محلية ١٠٠٪ عبر Apple MLX · إدارة الأصوات والتحكم بكل سطر' : '100% Local Apple MLX · Manage saved profiles & line-by-line direction');
+      setTxt('backLibTxt', ar ? 'العودة إلى المكتبة' : 'Back to Library');
+      if (!st.seqActive) setTxt('playSeqBtn', ar ? '▶ تشغيل التسلسل' : '▶ Play Sequence');
+      setTxt('renderAllBtn', ar ? 'توليد الكل' : 'Synthesize All');
+      setTxt('exportMp3Btn', ar ? 'تصدير MP3' : 'Export MP3');
+      setTxt('langBtn', ar ? 'English' : 'العربية');
+      setTxt('savedVoicesHdr', ar ? 'الأصوات المحفوظة' : 'Saved Voices');
+      setTxt('savedVoicesSub', ar ? 'جميع البصمات الصوتية المخزنة على جهازك' : 'All voice profiles stored on your Mac');
+      setTxt('newVoiceTopBtn', ar ? '+ صوت جديد' : '+ New Voice');
+      setTxt('profSettingsHdr', ar ? 'إعدادات الصوت' : 'Profile Settings');
+      setTxt('profSettingsSub', ar ? 'تُحفظ تلقائياً لاستخدامها عند قراءة الكتب' : 'Saved to this profile for book reading');
+      setTxt('resetProfBtn', ar ? 'إعادة ضبط' : 'Reset');
+      setTxt('profNameLbl', ar ? 'اسم البصمة الصوتية' : 'Profile Name');
+      setTxt('profPresetLbl', ar ? 'نمط النبرة' : 'Tone Preset');
+      setTxt('autoCleanLbl', ar ? 'تنظيف تلقائي لصوت السين الزائد في بداية المقطع' : 'Auto-clean leaked leading "s" sibilant');
+      setTxt('directorHdr', ar ? 'مخرج النصوص سطراً بسطر' : 'Line-by-Line Script Director');
+      setTxt('directorSub', ar ? 'جرّب النصوص وعدّل السرعة أو الطبقة أو النبرة لكل سطر على حدة' : 'Test scripts and override speed, pitch, tone, or seed per line');
+      setTxt('pasteScriptBtn', ar ? 'لصق نص' : 'Paste Script');
+      setTxt('loadTxtLbl', ar ? 'فتح ملف .txt' : 'Load .txt');
+      setTxt('dlTxtBtn', ar ? 'حفظ .txt' : 'Download .txt');
+      setTxt('addLineBtn', ar ? '+ إضافة سطر' : '+ Add Line');
+
+      setTxt('enrollModalTitle', ar ? 'إنشاء بصمة صوتية جديدة' : 'Create New Voice Profile');
+      setTxt('enrollStep1Lbl', ar ? '١. اسم البصمة الصوتية' : '1. Voice Profile Name');
+      setTxt('enrollStep2Lbl', ar ? '٢. نص المعايرة الصوتية (~١٢ ثانية)' : '2. Calibration Reading Script (~12 seconds)');
+      setTxt('enrollEditSummary', ar ? 'ترفع مقطعاً بكلمات مختلفة؟ عدّل النص هنا' : 'Uploading a clip with different words? Edit transcript');
+      setTxt('enrollStep3Lbl', ar ? '٣. التسجيل بالميكروفون أو رفع ملف صوتي' : '3. Record Microphone or Upload Audio');
+      if (!st.mr || st.mr.state !== 'recording') setTxt('recBtn', ar ? 'تسجيل بالميكروفون' : 'Record Mic');
+      setTxt('uploadAudioSpan', ar ? 'رفع ملف صوتي' : 'Upload Audio');
+      setTxt('importRayisBtn', ar ? 'استيراد الصوت المحلي' : 'Import Local Preset');
+      setTxt('enrollCancelBtn', ar ? 'إلغاء' : 'Cancel');
+      setTxt('saveProfBtn', ar ? 'حفظ الصوت' : 'Save Profile');
+
+      setTxt('bulkModalTitle', ar ? 'لصق وتقسيم النص تلقائياً' : 'Paste & Auto-Split Script');
+      setTxt('bulkModalLbl', ar ? 'سيتم تقسيم الفقرات إلى جمل طبيعية (≤ ٢٦ كلمة للسطر)' : 'Paragraphs will split into natural breath lines (≤ 26 words per line)');
+      setTxt('bulkCancelBtn', ar ? 'إلغاء' : 'Cancel');
+      setTxt('bulkApplyBtn', ar ? 'تحميل في الاستوديو' : 'Load into Studio');
+
+      renderProfiles();
+      renderProfileSettings();
+      renderScriptsSelect();
+      renderLines();
+    }
+
+    function toggleLang() {
+      applyLang(isAr() ? 'en' : 'ar');
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function currentProfile() {
+      return st.profiles.find(p => p.id === st.selectedId) || st.profiles[0] || null;
+    }
+
+    function setBanner(msg, audioUrl = null) {
+      const b = document.getElementById('statusBanner');
+      const t = document.getElementById('statusText');
+      const a = document.getElementById('exportAudio');
+      if (!msg) { b.classList.remove('show'); return; }
+      b.classList.add('show');
+      t.textContent = msg;
+      if (audioUrl) { a.style.display = ''; a.src = audioUrl; }
+      else { a.style.display = 'none'; }
+    }
+
+    async function loadState(preferId = null) {
+      const data = await fetch('/voice-clone/state').then(r => r.json());
+      st.profiles = data.profiles || [];
+      st.defaults = data.defaults || {};
+      st.presets = data.tone_presets || {};
+      st.scripts = data.calibration_scripts || [];
+      st.hasRayis = !!data.has_local_rayis_preset;
+
+      const urlProf = new URLSearchParams(location.search).get('profile');
+      const target = preferId || urlProf || st.selectedId || data.active_profile_id;
+      st.selectedId = (target && st.profiles.some(p => p.id === target))
+        ? target
+        : (st.profiles[0] ? st.profiles[0].id : null);
+
+      document.getElementById('importRayisBtn').style.display = st.hasRayis ? '' : 'none';
+      let savedLang = 'en';
+      try { savedLang = localStorage.getItem('mnfz-ui-lang') || 'en'; } catch (_) {}
+      applyLang(savedLang);
+    }
+
+    function renderProfiles() {
+      const wrap = document.getElementById('profilesList');
+      const ar = isAr();
+      if (!st.profiles.length) {
+        wrap.innerHTML = `<div style="padding:14px;background:var(--surface);border:1px dashed var(--outline);border-radius:12px;color:var(--sub);font-size:12.5px">
+          ${ar ? 'لا توجد بصمات صوتية محفوظة بعد. اضغط "+ صوت جديد" لإنشاء أول بصمة.' : 'No saved voice profiles yet. Click "+ New Voice" to create your first voice clone.'}
+        </div>`;
+        return;
+      }
+      wrap.innerHTML = st.profiles.map(p => {
+        const isSel = p.id === st.selectedId;
+        const presetKey = (p.settings && p.settings.tone_preset) || 'natural';
+        const pInfo = st.presets[presetKey];
+        const presetLabel = pInfo ? (ar ? pInfo.label_ar : pInfo.label_en) : (ar ? 'مخصص' : 'Custom');
+        const speed = Number((p.settings && p.settings.speed) || 1).toFixed(2);
+        return `
+          <div class="profile-item ${isSel ? 'selected' : ''}" data-id="${esc(p.id)}">
+            <div class="profile-top">
+              <span class="profile-name" dir="auto">${esc(p.name)}</span>
+              ${isSel ? `<span class="active-chip">${ar ? 'مفعّل' : 'Active'}</span>` : ''}
+            </div>
+            <div class="profile-meta">${p.duration_sec}s · ${esc(presetLabel)} · ${speed}×</div>
+            <div class="profile-actions">
+              <button class="pill-btn sm" type="button" data-act="ref">▶ ${ar ? 'معاينة' : 'Sample'}</button>
+              <button class="pill-btn sm" type="button" data-act="dup">${ar ? 'نسخ' : 'Duplicate'}</button>
+              <button class="pill-btn sm danger-subtle" type="button" data-act="del">${ar ? 'حذف' : 'Delete'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('.profile-item').forEach(el => {
+        const pid = el.dataset.id;
+        el.addEventListener('click', async e => {
+          const act = e.target.dataset.act;
+          if (act === 'ref') {
+            e.stopPropagation();
+            st.audio.src = `/voice-clone/profiles/${encodeURIComponent(pid)}/ref-audio?t=${Date.now()}`;
+            st.audio.play().catch(() => {});
+            return;
+          }
+          if (act === 'dup') {
+            e.stopPropagation();
+            const src = st.profiles.find(x => x.id === pid);
+            const name = prompt(ar ? 'اسم النسخة الجديدة:' : 'Name for duplicated profile:', src ? `${src.name} (2)` : 'New Preset');
+            if (!name) return;
+            const res = await fetch(`/voice-clone/profiles/${encodeURIComponent(pid)}/duplicate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name }),
+            }).then(r => r.json());
+            if (res.profile) await loadState(res.profile.id);
+            return;
+          }
+          if (act === 'del') {
+            e.stopPropagation();
+            if (!confirm(ar ? 'هل تريد حذف هذه البصمة الصوتية؟' : 'Delete this saved voice profile?')) return;
+            await fetch(`/voice-clone/profiles/${encodeURIComponent(pid)}`, { method: 'DELETE' });
+            await loadState();
+            return;
+          }
+          st.selectedId = pid;
+          await fetch(`/voice-clone/activate/${encodeURIComponent(pid)}`, { method: 'POST' });
+          st.lines.forEach(l => { l.audioUrl = null; });
+          renderProfiles();
+          renderProfileSettings();
+          renderLines();
+        });
+      });
+    }
+
+    function renderProfileSettings() {
+      const panel = document.getElementById('profileSettingsPanel');
+      const prof = currentProfile();
+      const ar = isAr();
+      if (!prof) {
+        panel.style.opacity = '0.45';
+        panel.style.pointerEvents = 'none';
+        return;
+      }
+      panel.style.opacity = '1';
+      panel.style.pointerEvents = 'auto';
+
+      const nameIn = document.getElementById('profNameInput');
+      nameIn.value = prof.name;
+      nameIn.onchange = () => {
+        prof.name = nameIn.value.trim() || prof.name;
+        scheduleSaveProfile();
+      };
+
+      const sel = document.getElementById('profPresetSelect');
+      sel.innerHTML = Object.entries(st.presets).map(([k, v]) =>
+        `<option value="${esc(k)}">${esc(ar ? (v.label_ar || v.label_en) : v.label_en)}</option>`
+      ).join('') + `<option value="custom">${ar ? 'ضبط يدوي مخصص' : 'Custom Manual Tuning'}</option>`;
+      sel.value = prof.settings.tone_preset || 'natural';
+      sel.onchange = () => {
+        const info = st.presets[sel.value];
+        prof.settings.tone_preset = sel.value;
+        if (info) {
+          prof.settings.pitch_semitones = info.pitch_semitones;
+          prof.settings.warmth_db = info.warmth_db;
+          prof.settings.presence_db = info.presence_db;
+          prof.settings.speed = info.speed;
+          prof.settings.temperature = info.temperature;
+        }
+        st.lines.forEach(l => { l.audioUrl = null; });
+        renderProfileSettings();
+        scheduleSaveProfile();
+      };
+
+      const stack = document.getElementById('profSliders');
+      stack.innerHTML = '';
+      SLIDERS.forEach(sp => {
+        const val = prof.settings[sp.key] !== undefined ? prof.settings[sp.key] : st.defaults[sp.key];
+        const item = document.createElement('div');
+        item.className = 'slider-row';
+        item.innerHTML = `
+          <div class="slider-top">
+            <span>${esc(ar ? sp.label_ar : sp.label_en)}</span>
+            <span class="val-chip">${esc(sp.fmt(val ?? 0))}</span>
+          </div>
+          <input type="range" min="${sp.min}" max="${sp.max}" step="${sp.step}" value="${val ?? 0}" />
+        `;
+        const rng = item.querySelector('input');
+        const box = item.querySelector('.val-chip');
+        rng.addEventListener('input', () => {
+          const num = sp.step >= 1 ? parseInt(rng.value, 10) : parseFloat(rng.value);
+          prof.settings[sp.key] = num;
+          if (['pitch_semitones', 'warmth_db', 'presence_db', 'speed'].includes(sp.key)) {
+            prof.settings.tone_preset = 'custom';
+            sel.value = 'custom';
+          }
+          box.textContent = sp.fmt(num);
+          st.lines.forEach(l => { l.audioUrl = null; });
+          scheduleSaveProfile();
+        });
+        stack.appendChild(item);
+      });
+
+      const cb = document.getElementById('profAutoClean');
+      cb.checked = prof.settings.auto_clean_sibilant !== false;
+      cb.onchange = () => {
+        prof.settings.auto_clean_sibilant = cb.checked;
+        st.lines.forEach(l => { l.audioUrl = null; });
+        scheduleSaveProfile();
+      };
+    }
+
+    function resetCurrentProfileSettings() {
+      const prof = currentProfile();
+      if (!prof) return;
+      prof.settings = { ...st.defaults };
+      st.lines.forEach(l => { l.audioUrl = null; });
+      renderProfileSettings();
+      scheduleSaveProfile();
+    }
+
+    function scheduleSaveProfile() {
+      const prof = currentProfile();
+      if (!prof) return;
+      clearTimeout(st.saveTimer);
+      st.saveTimer = setTimeout(async () => {
+        await fetch(`/voice-clone/profiles/${encodeURIComponent(prof.id)}/settings`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: prof.name, settings: prof.settings }),
+        });
+        renderProfiles();
+      }, 260);
+    }
+
+    /* ── Line-by-Line Script Director ── */
+    function drawPeaks(canvas, peaks) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(140, rect.width || 180);
+      const h = Math.max(24, rect.height || 30);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const arr = (peaks && peaks.length) ? peaks : Array.from({ length: 64 }, () => 0.14);
+      const gap = 2;
+      const bw = Math.max(1.5, (w - gap * (arr.length + 1)) / arr.length);
+      const mid = h / 2;
+      ctx.fillStyle = peaks
+        ? (isDark ? '#A8C7FA' : '#0B57D0')
+        : (isDark ? 'rgba(196,199,197,0.22)' : 'rgba(68,71,70,0.22)');
+      arr.forEach((p, i) => {
+        const amp = Math.max(0.08, p) * (h * 0.78);
+        const x = gap + i * (bw + gap);
+        ctx.fillRect(x, mid - amp / 2, bw, amp);
+      });
+    }
+
+    function renderLines() {
+      const wrap = document.getElementById('linesList');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      const prof = currentProfile();
+      const ar = isAr();
+
+      st.lines.forEach((line, idx) => {
+        const card = document.createElement('div');
+        const isPlaying = st.playingIdx === idx;
+        card.className = `line-card ${isPlaying ? 'playing' : ''}`;
+        const wc = line.text.trim() ? line.text.trim().split(/\s+/).length : 0;
+
+        card.innerHTML = `
+          <div class="line-head">
+            <span class="line-num">${String(idx + 1).padStart(2, '0')}</span>
+            <textarea class="line-ta" rows="2" dir="auto" placeholder="${ar ? 'اكتب جملة لتوليدها صوتياً…' : 'Type a sentence to synthesize…'}"></textarea>
+          </div>
+          <div class="line-bar">
+            <button class="pill-btn sm ${isPlaying ? 'filled' : 'tonal'}" type="button" data-act="play" ${line.busy ? 'disabled' : ''}>
+              ${line.busy ? (ar ? 'جارٍ التوليد…' : 'Rendering…') : isPlaying ? (ar ? '⏹ إيقاف' : '⏹ Stop') : (ar ? '▶ تشغيل' : '▶ Play')}
+            </button>
+            <button class="pill-btn sm" type="button" data-act="render" ${line.busy ? 'disabled' : ''}>${ar ? 'توليد' : 'Render'}</button>
+            <canvas class="wave-canvas" title="${ar ? 'اضغط للتشغيل' : 'Click to play'}"></canvas>
+            <span class="val-chip">${wc} ${ar ? 'كلمة' : 'words'}${line.dur ? ' · ' + line.dur + 's' : ''}</span>
+            <span class="seed-box">
+              <span>Seed</span>
+              <input type="number" value="${line.seed}" />
+              <button type="button" data-act="reroll" title="${ar ? 'تجربة تنغيم صوتي جديد' : 'Try a new vocal inflection'}">↻ ${ar ? 'تغيير' : 'Re-roll'}</button>
+            </span>
+            <button class="pill-btn sm" type="button" data-act="drawer">${ar ? 'خصائص السطر' : 'Line Params'} ${line.open ? '▴' : '▾'}</button>
+            <button class="pill-btn sm" type="button" data-act="split">${ar ? 'تقسيم' : 'Split'}</button>
+            <button class="pill-btn sm danger-subtle" type="button" data-act="del">✕</button>
+          </div>
+          <div class="line-drawer" style="display:${line.open ? 'grid' : 'none'}"></div>
+        `;
+
+        const ta = card.querySelector('.line-ta');
+        ta.value = line.text;
+        ta.addEventListener('input', () => { line.text = ta.value; line.audioUrl = null; });
+
+        const seedIn = card.querySelector('.seed-box input');
+        seedIn.addEventListener('change', () => {
+          line.seed = parseInt(seedIn.value, 10) || 38;
+          line.audioUrl = null;
+        });
+
+        card.querySelector('[data-act="reroll"]').onclick = () => {
+          line.seed = Math.floor(100 + Math.random() * 8900);
+          line.audioUrl = null;
+          synthLine(idx, true);
+        };
+        card.querySelector('[data-act="render"]').onclick = () => synthLine(idx, false);
+        card.querySelector('[data-act="play"]').onclick = () => {
+          if (st.playingIdx === idx) stopPlayback();
+          else synthLine(idx, true);
+        };
+        card.querySelector('.wave-canvas').onclick = () => synthLine(idx, true);
+        card.querySelector('[data-act="drawer"]').onclick = () => { line.open = !line.open; renderLines(); };
+        card.querySelector('[data-act="split"]').onclick = () => {
+          const words = line.text.trim().split(/\s+/);
+          if (words.length < 4) return;
+          const mid = Math.ceil(words.length / 2);
+          line.text = words.slice(0, mid).join(' ');
+          line.audioUrl = null;
+          st.lines.splice(idx + 1, 0, {
+            text: words.slice(mid).join(' '),
+            seed: line.seed + 50,
+            overrides: { ...line.overrides },
+            open: false, audioUrl: null, peaks: null, dur: null, busy: false,
+          });
+          renderLines();
+        };
+        card.querySelector('[data-act="del"]').onclick = () => {
+          if (st.lines.length <= 1) return;
+          st.lines.splice(idx, 1);
+          renderLines();
+        };
+
+        if (line.open) {
+          const dr = card.querySelector('.line-drawer');
+          const base = (prof && prof.settings) || st.defaults;
+          [SLIDERS[0], SLIDERS[1], SLIDERS[2], SLIDERS[3], SLIDERS[5], SLIDERS[6]].forEach(sp => {
+            const cur = line.overrides[sp.key] !== undefined ? line.overrides[sp.key] : base[sp.key];
+            const d = document.createElement('div');
+            d.className = 'slider-row';
+            d.innerHTML = `
+              <div class="slider-top"><span>${esc(ar ? sp.label_ar : sp.label_en)}</span><span class="val-chip">${esc(sp.fmt(cur ?? 0))}</span></div>
+              <input type="range" min="${sp.min}" max="${sp.max}" step="${sp.step}" value="${cur ?? 0}" />
+            `;
+            const r = d.querySelector('input');
+            const b = d.querySelector('.val-chip');
+            r.oninput = () => {
+              const num = parseFloat(r.value);
+              line.overrides[sp.key] = num;
+              line.audioUrl = null;
+              b.textContent = sp.fmt(num);
+            };
+            dr.appendChild(d);
+          });
+        }
+
+        wrap.appendChild(card);
+        requestAnimationFrame(() => drawPeaks(card.querySelector('.wave-canvas'), line.peaks));
+      });
+    }
+
+    function addLine(text = '') {
+      st.lines.push({
+        text, seed: 38 + st.lines.length, overrides: {},
+        open: false, audioUrl: null, peaks: null, dur: null, busy: false,
+      });
+      renderLines();
+    }
+
+    function stopPlayback() {
+      st.seqActive = false;
+      st.audio.pause();
+      st.playingIdx = -1;
+      document.getElementById('playSeqBtn').textContent = isAr() ? '▶ تشغيل التسلسل' : '▶ Play Sequence';
+      renderLines();
+    }
+
+    async function synthLine(idx, playAfter = false, onEnded = null) {
+      const prof = currentProfile();
+      if (!prof) { openEnrollModal(); return false; }
+      const line = st.lines[idx];
+      if (!line || !line.text.trim()) { if (onEnded) onEnded(); return true; }
+      if (!line.audioUrl) {
+        line.busy = true;
+        renderLines();
+        try {
+          const res = await fetch('/voice-clone/preview-line', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: line.text,
+              voice: prof.id,
+              overrides: { ...prof.settings, ...line.overrides, seed: line.seed },
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Synthesis failed');
+          line.audioUrl = data.audio_url;
+          line.peaks = data.peaks;
+          line.dur = data.duration_sec;
+        } catch (err) {
+          alert(err.message);
+          line.busy = false;
+          renderLines();
+          return false;
+        }
+        line.busy = false;
+        renderLines();
+      }
+      if (!playAfter) return true;
+      st.playingIdx = idx;
+      renderLines();
+      st.audio.src = line.audioUrl + '?t=' + Date.now();
+      st.audio.onended = () => {
+        if (onEnded) onEnded();
+        else { st.playingIdx = -1; renderLines(); }
+      };
+      st.audio.play().catch(() => {});
+      return true;
+    }
+
+    document.getElementById('renderAllBtn').onclick = async () => {
+      if (!currentProfile()) { openEnrollModal(); return; }
+      for (let i = 0; i < st.lines.length; i++) {
+        setBanner(isAr() ? `جارٍ توليد السطر ${i + 1} من ${st.lines.length}…` : `Synthesizing line ${i + 1} of ${st.lines.length}…`);
+        await synthLine(i, false);
+      }
+      setBanner(isAr() ? 'تم توليد جميع الأسطر.' : 'All lines synthesized.');
+      setTimeout(() => setBanner(''), 2500);
+    };
+
+    document.getElementById('playSeqBtn').onclick = () => {
+      if (st.seqActive || st.playingIdx >= 0) { stopPlayback(); return; }
+      const prof = currentProfile();
+      if (!prof) { openEnrollModal(); return; }
+      st.seqActive = true;
+      document.getElementById('playSeqBtn').textContent = isAr() ? '⏹ إيقاف' : '⏹ Stop';
+      let i = 0;
+      const step = () => {
+        if (!st.seqActive || i >= st.lines.length) { stopPlayback(); return; }
+        const cur = i++;
+        const pauseS = Number((st.lines[cur].overrides.pause_after ?? prof.settings.pause_after) || 0.25);
+        synthLine(cur, true, () => {
+          if (!st.seqActive) return;
+          setTimeout(step, Math.round(pauseS * 1000));
+        });
+      };
+      step();
+    };
+
+    async function exportAudio(fmt) {
+      const prof = currentProfile();
+      if (!prof) { openEnrollModal(); return; }
+      setBanner(isAr() ? `جارٍ المعالجة وتصدير ملف ${fmt.toUpperCase()}…` : `Mastering & exporting ${fmt.toUpperCase()}…`);
+      try {
+        const res = await fetch('/voice-clone/export', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            voice: prof.id,
+            format: fmt,
+            lines: st.lines.map(l => ({ text: l.text, seed: l.seed, overrides: l.overrides })),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Export failed');
+        setBanner(isAr() ? `تم التصدير: ${data.filename}` : `Mastered: ${data.filename}`, data.download_url);
+        const a = document.createElement('a');
+        a.href = data.download_url;
+        a.download = data.filename;
+        a.click();
+      } catch (err) {
+        setBanner('');
+        alert(err.message);
+      }
+    }
+    document.getElementById('exportMp3Btn').onclick = () => exportAudio('mp3');
+    document.getElementById('exportWavBtn').onclick = () => exportAudio('wav');
+
+    function splitTextToLines(raw, maxWords = 26) {
+      const cleaned = raw.replace(/\[([^\]]+)\]/g, '$1').replace(/[*_`#]+/g, '');
+      const out = [];
+      cleaned.split(/\r?\n/).forEach(p => {
+        const line = p.trim().replace(/\s+/g, ' ');
+        if (!line) return;
+        line.split(/(?<=[.!؟?;؛])\s+/).forEach(s => {
+          const words = s.trim().split(/\s+/).filter(Boolean);
+          for (let i = 0; i < words.length; i += maxWords) {
+            out.push(words.slice(i, i + maxWords).join(' '));
+          }
+        });
+      });
+      return out;
+    }
+
+    function openBulkTextModal() {
+      document.getElementById('bulkTa').value = '';
+      document.getElementById('bulkModal').classList.add('open');
+    }
+    function closeBulkTextModal() {
+      document.getElementById('bulkModal').classList.remove('open');
+    }
+    function applyBulkText() {
+      const lines = splitTextToLines(document.getElementById('bulkTa').value);
+      if (!lines.length) return;
+      st.lines = lines.map((t, i) => ({ text: t, seed: 38 + i, overrides: {}, open: false, audioUrl: null, peaks: null, dur: null, busy: false }));
+      closeBulkTextModal();
+      renderLines();
+    }
+    async function loadTxtFile(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const lines = splitTextToLines(await f.text());
+      input.value = '';
+      if (!lines.length) return;
+      st.lines = lines.map((t, i) => ({ text: t, seed: 38 + i, overrides: {}, open: false, audioUrl: null, peaks: null, dur: null, busy: false }));
+      renderLines();
+    }
+    function downloadTxtScript() {
+      const txt = st.lines.map(l => l.text.trim()).filter(Boolean).join('\n') + '\n';
+      const url = URL.createObjectURL(new Blob([txt], { type: 'text/plain;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'mnfz_script.txt';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderScriptsSelect() {
+      const sel = document.getElementById('scriptSelect');
+      if (!sel || !st.scripts.length) return;
+      const ar = isAr();
+      sel.innerHTML = st.scripts.map(s => `<option value="${esc(s.id)}">${esc(ar ? (s.title_ar || s.title_en) : s.title_en)}</option>`).join('');
+      const sync = () => {
+        const cur = st.scripts.find(x => x.id === sel.value) || st.scripts[0];
+        if (!cur) return;
+        document.getElementById('scriptBox').textContent = cur.text;
+        document.getElementById('customRefTa').value = cur.text;
+      };
+      sel.onchange = sync;
+      sync();
+    }
+
+    function openEnrollModal() {
+      document.getElementById('enrollErr').textContent = '';
+      document.getElementById('newProfName').value = isAr()
+        ? `بصمة صوتية ${st.profiles.length + 1}`
+        : `Voice Profile ${st.profiles.length + 1}`;
+      document.getElementById('enrollModal').classList.add('open');
+    }
+    function closeEnrollModal() {
+      stopMicIfRecording();
+      document.getElementById('enrollModal').classList.remove('open');
+    }
+
+    async function toggleMic() {
+      if (st.mr && st.mr.state === 'recording') { stopMicIfRecording(); return; }
+      try {
+        st.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chunks = [];
+        st.mr = new MediaRecorder(st.stream);
+        st.mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+        st.mr.onstop = () => {
+          st.capturedBlob = new Blob(chunks, { type: st.mr.mimeType || 'audio/webm' });
+          st.capturedName = 'mic.webm';
+          document.getElementById('recPreviewWrap').style.display = 'flex';
+          document.getElementById('recPreviewAudio').src = URL.createObjectURL(st.capturedBlob);
+        };
+        st.actx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = st.actx.createMediaStreamSource(st.stream);
+        const an = st.actx.createAnalyser();
+        an.fftSize = 256;
+        src.connect(an);
+        const buf = new Uint8Array(an.frequencyBinCount);
+        const tick = () => {
+          if (!st.mr || st.mr.state !== 'recording') return;
+          an.getByteTimeDomainData(buf);
+          let s = 0;
+          for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
+          document.getElementById('meterFill').style.width = Math.min(100, Math.round(Math.sqrt(s / buf.length) * 320)) + '%';
+          st.raf = requestAnimationFrame(tick);
+        };
+        st.mr.start(150);
+        st.t0 = Date.now();
+        requestAnimationFrame(tick);
+        document.getElementById('recBtn').textContent = isAr() ? 'إيقاف التسجيل' : 'Stop Recording';
+        st.clockId = setInterval(() => {
+          const sec = Math.floor((Date.now() - st.t0) / 1000);
+          document.getElementById('recClock').textContent = `00:${String(sec).padStart(2, '0')}`;
+          if (sec >= 25) stopMicIfRecording();
+        }, 300);
+      } catch (_) {
+        document.getElementById('enrollErr').textContent = isAr()
+          ? 'الميكروفون غير متاح — يرجى رفع ملف صوتي بدلاً من ذلك.'
+          : 'Microphone unavailable — please upload an audio file instead.';
+      }
+    }
+
+    function stopMicIfRecording() {
+      clearInterval(st.clockId);
+      cancelAnimationFrame(st.raf);
+      document.getElementById('meterFill').style.width = '0%';
+      document.getElementById('recBtn').textContent = isAr() ? 'تسجيل بالميكروفون' : 'Record Mic';
+      if (st.mr && st.mr.state === 'recording') st.mr.stop();
+      if (st.stream) { st.stream.getTracks().forEach(t => t.stop()); st.stream = null; }
+      if (st.actx) { st.actx.close().catch(() => {}); st.actx = null; }
+    }
+
+    function pickAudioFile(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      st.capturedBlob = f;
+      st.capturedName = f.name;
+      document.getElementById('recPreviewWrap').style.display = 'flex';
+      document.getElementById('recPreviewLabel').textContent = f.name;
+      document.getElementById('recPreviewAudio').src = URL.createObjectURL(f);
+    }
+
+    async function submitEnrollment() {
+      const errEl = document.getElementById('enrollErr');
+      if (!st.capturedBlob) {
+        errEl.textContent = isAr() ? 'يرجى التسجيل أو اختيار ملف صوتي أولاً.' : 'Please record or choose an audio file first.';
+        return;
+      }
+      const btn = document.getElementById('saveProfBtn');
+      btn.disabled = true;
+      btn.textContent = isAr() ? 'جارٍ الحفظ…' : 'Saving…';
+      try {
+        const fd = new FormData();
+        fd.append('audio', st.capturedBlob, st.capturedName);
+        fd.append('name', document.getElementById('newProfName').value.trim() || (isAr() ? 'صوتي الشخصي' : 'My Voice'));
+        fd.append('ref_text', document.getElementById('customRefTa').value.trim());
+        fd.append('script_id', document.getElementById('scriptSelect').value);
+        const res = await fetch('/voice-clone/enroll', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to save');
+        closeEnrollModal();
+        await loadState(data.profile.id);
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = isAr() ? 'حفظ الصوت' : 'Save Profile';
+      }
+    }
+
+    async function importRayis() {
+      const res = await fetch('/voice-clone/import-rayis', { method: 'POST' }).then(r => r.json());
+      closeEnrollModal();
+      if (res.profile) await loadState(res.profile.id);
+    }
+
+    loadState();
+  </script>
+</body>
+</html>

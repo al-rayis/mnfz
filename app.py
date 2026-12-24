@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, BackgroundTasks, HTTPException, Header, Request
+from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks, HTTPException, Header, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, FileResponse, JSONResponse, Response, StreamingResponse
@@ -42,6 +42,7 @@ if os.path.isfile(_env_path):
 import azure_voice
 import kokoro_voice
 import tinyvoca_voice
+import voice_clone
 import auth
 import synth_pipeline as pipeline
 
@@ -58,6 +59,7 @@ async def lifespan(_app: FastAPI):
     yield
     for worker in _piper_workers.values():
         worker.close()
+    voice_clone.close()
 
 
 def _env_int(name: str, default: int) -> int:
@@ -96,7 +98,7 @@ _SID_COOKIE = "mnfz_sid"
 _SID_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
 
 
-ENGINES = ("piper", "kokoro", "azure", "tinyvoca")
+ENGINES = ("piper", "kokoro", "azure", "tinyvoca", "voice_clone")
 SYNTH_MAX_CHARS = 10_000
 SYNTH_MAX_CHUNKS = 32
 SYNTH_TIMEOUT_S = _env_int("SYNTH_TIMEOUT_SECONDS", 60)
@@ -136,7 +138,8 @@ def normalize_wav(path: str) -> None:
     audio.export(path, format="wav")
 
 def cache_key(text: str, voice: str, engine: str) -> str:
-    payload = f"{engine}::{voice}::{text}"
+    sig = f"::{voice_clone.voice_signature(voice)}" if engine == "voice_clone" else ""
+    payload = f"{engine}::{voice}{sig}::{text}"
     return hashlib.sha256(payload.encode()).hexdigest()
 
 def cached_path(key: str) -> str:
@@ -259,6 +262,11 @@ def _warm_engines() -> None:
             tinyvoca_voice.warm()
     except Exception as e:
         log.warning("tiny-voca warm-up skipped: %s", e)
+    try:
+        if voice_clone.is_available():
+            voice_clone.warm()
+    except Exception as e:
+        log.warning("voice-clone warm-up skipped: %s", e)
     log.info("TTS engines warmed in %.2fs", time.perf_counter() - started)
 
 def _tinyvoca_synth(text: str, voice: str, output_path: str, cancel: threading.Event) -> None:
@@ -287,6 +295,8 @@ def _render_job(job: pipeline.Job) -> None:
             azure_voice.synthesize(text, voice, tmp, timeout=SYNTH_TIMEOUT_S)
         elif engine == "tinyvoca":
             _tinyvoca_synth(text, voice, tmp, job.cancel)
+        elif engine == "voice_clone":
+            voice_clone.synthesize(text, voice, tmp, should_cancel=job.cancel.is_set)
         else:
             piper_synth(text, voice, tmp, job.cancel)
         if job.cancel.is_set():
@@ -497,6 +507,17 @@ def read_root():
         headers={"Cache-Control": "no-store, max-age=0"},
     )
 
+
+@app.get("/assets/{filename}")
+def serve_static_asset(filename: str):
+    safe_name = os.path.basename(filename)
+    if safe_name != filename or safe_name not in {"mnfz-logo.png", "mnfz-logo-dark.png"}:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", safe_name)
+    if not os.path.isfile(path):
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
 @app.get("/voices")
 def list_voices():
     voices = []
@@ -529,6 +550,8 @@ def list_voices():
     voices.extend(azure_voice.list_voices())
     # tiny-voca Arabic voice, if its model files are in models/.
     voices.extend(tinyvoca_voice.list_voices())
+    # Local user voice clone (Qwen3-TTS MLX on-device).
+    voices.extend(voice_clone.list_voices())
     return {"voices": voices, "kokoro": kokoro_status}
 
 _ALEFS = frozenset("اأإآ")
@@ -754,6 +777,8 @@ def _voice_is_known(voice: str, engine: str) -> bool:
         return voice in {name for name, _, _ in azure_voice.ARABIC_VOICES}
     if engine == "tinyvoca":
         return voice in tinyvoca_voice.voice_names()
+    if engine == "voice_clone":
+        return voice in voice_clone.voice_names()
     return voice in _piper_voice_names()
 
 
@@ -783,6 +808,11 @@ def _check_request(raw_text: str, voice: str, raw_engine: str) -> tuple[str, str
         raise _Rejected(422, f"Unknown voice: {voice}")
     if engine == "tinyvoca" and not tinyvoca_voice.is_available() and not os.path.exists(cached_path(key)):
         raise _Rejected(503, "The tiny-voca voice is not installed on this server.")
+    if engine == "voice_clone" and not os.path.exists(cached_path(key)):
+        if not voice_clone.is_available():
+            raise _Rejected(503, "محرك استنساخ الصوت المحلي غير متاح على هذا الجهاز.")
+        if voice_clone.resolve_profile_for_voice(voice) is None:
+            raise _Rejected(404, "لم يتم إنشاء بصمة صوتية بعد. أنشئ بصمتك الصوتية أولاً.")
     return text, voice, engine, key
 
 
@@ -926,3 +956,206 @@ async def _prewarm_document(pages: list[dict], saved: tuple[str, str] | None) ->
                 await _ensure_cached(text, voice, engine, key, pipeline.PRIORITY_PREWARM)
             except Exception as e:
                 log.warning("Prewarm skipped a chunk: %s", getattr(e, "message", e) or type(e).__name__)
+
+
+# ── Local Voice Clone Studio Routes ───────────────────────────────────────────
+
+
+class VoiceCloneSettingsRequest(BaseModel):
+    name: str | None = None
+    settings: dict = {}
+
+
+class VoiceClonePreviewRequest(BaseModel):
+    text: str
+    voice: str = ""
+    overrides: dict = {}
+
+
+class VoiceCloneDuplicateRequest(BaseModel):
+    name: str = ""
+
+
+class VoiceCloneExportRequest(BaseModel):
+    voice: str = ""
+    format: str = "mp3"
+    lines: list[dict] = []
+
+
+@app.get("/voice-studio")
+def voice_studio_page():
+    with open("voice_studio.html", "r", encoding="utf-8") as f:
+        html = f.read()
+    return HTMLResponse(html, headers={"Cache-Control": "no-store, max-age=0"})
+
+
+def _voice_clone_state_payload() -> dict:
+    avail = voice_clone.availability()
+    profiles = [voice_clone.public_profile_view(p) for p in voice_clone.list_profiles()]
+    active = voice_clone.get_active_profile()
+    return {
+        "available": avail["available"],
+        "missing": avail["missing"],
+        "has_local_rayis_preset": avail["has_local_rayis_preset"],
+        "profiles": profiles,
+        "active_profile_id": active["id"] if active else None,
+        "active_profile": voice_clone.public_profile_view(active) if active else None,
+        "defaults": voice_clone.DEFAULT_SETTINGS,
+        "tone_presets": voice_clone.TONE_PRESETS,
+        "calibration_scripts": voice_clone.CALIBRATION_SCRIPTS,
+    }
+
+
+@app.get("/voice-clone/state")
+def get_voice_clone_state():
+    return _voice_clone_state_payload()
+
+
+@app.post("/voice-clone/enroll")
+async def enroll_voice_clone(
+    audio: UploadFile = File(...),
+    name: str = Form("صوتي الشخصي"),
+    ref_text: str = Form(...),
+    script_id: str = Form("storyteller_en"),
+    replace_profile_id: str = Form(""),
+):
+    raw_bytes = await audio.read()
+    try:
+        prof = await anyio.to_thread.run_sync(
+            voice_clone.enroll_voice,
+            raw_bytes,
+            audio.filename or "recording.webm",
+            name,
+            ref_text,
+            script_id,
+            replace_profile_id.strip() or None,
+        )
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {
+        "ok": True,
+        "profile": voice_clone.public_profile_view(prof),
+        "state": _voice_clone_state_payload(),
+    }
+
+
+@app.post("/voice-clone/import-rayis")
+async def import_rayis_local_voice():
+    try:
+        prof = await anyio.to_thread.run_sync(voice_clone.import_local_rayis_voice)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {
+        "ok": True,
+        "profile": voice_clone.public_profile_view(prof),
+        "state": _voice_clone_state_payload(),
+    }
+
+
+@app.post("/voice-clone/activate/{profile_id}")
+def activate_voice_clone_profile(profile_id: str):
+    try:
+        prof = voice_clone.set_active_profile(profile_id)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    return {
+        "ok": True,
+        "profile": voice_clone.public_profile_view(prof),
+        "state": _voice_clone_state_payload(),
+    }
+
+
+@app.put("/voice-clone/profiles/{profile_id}/settings")
+def update_voice_clone_settings(profile_id: str, req: VoiceCloneSettingsRequest):
+    try:
+        patch = {"settings": req.settings}
+        if req.name is not None:
+            patch["name"] = req.name
+        prof = voice_clone.update_profile_settings(profile_id, patch)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {
+        "ok": True,
+        "profile": voice_clone.public_profile_view(prof),
+        "state": _voice_clone_state_payload(),
+    }
+
+
+@app.delete("/voice-clone/profiles/{profile_id}")
+def remove_voice_clone_profile(profile_id: str):
+    voice_clone.delete_profile(profile_id)
+    return {"ok": True, "state": _voice_clone_state_payload()}
+
+
+@app.get("/voice-clone/profiles/{profile_id}/ref-audio")
+def serve_voice_clone_ref_audio(profile_id: str):
+    prof = voice_clone.load_profile(profile_id)
+    if not prof or not os.path.isfile(prof["ref_wav"]):
+        raise HTTPException(status_code=404, detail="Reference audio not found")
+    return FileResponse(prof["ref_wav"], media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+@app.post("/voice-clone/preview-line")
+async def preview_voice_clone_line(req: VoiceClonePreviewRequest):
+    try:
+        meta = await anyio.to_thread.run_sync(
+            voice_clone.preview_sentence, req.text, req.voice, req.overrides
+        )
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"ok": True, **meta}
+
+
+@app.post("/voice-clone/profiles/{profile_id}/duplicate")
+def duplicate_voice_clone_profile(profile_id: str, req: VoiceCloneDuplicateRequest):
+    try:
+        prof = voice_clone.duplicate_profile(profile_id, req.name or None)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {
+        "ok": True,
+        "profile": voice_clone.public_profile_view(prof),
+        "state": _voice_clone_state_payload(),
+    }
+
+
+@app.post("/voice-clone/export")
+async def export_voice_clone_script(req: VoiceCloneExportRequest):
+    try:
+        out_path = await anyio.to_thread.run_sync(
+            voice_clone.export_studio_script, req.voice, req.lines, req.format
+        )
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {
+        "ok": True,
+        "filename": out_path.name,
+        "download_url": f"/voice-clone/exports/{out_path.name}",
+    }
+
+
+@app.get("/voice-clone/exports/{filename}")
+def serve_voice_clone_export(filename: str):
+    if not re.fullmatch(r"mnfz_voice_[0-9]+_[0-9a-f]{6}\.(?:mp3|wav)", filename or ""):
+        raise HTTPException(status_code=404, detail="Export not found")
+    target = voice_clone.CLONES_DIR / "exports" / filename
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Export not found")
+    media = "audio/mpeg" if filename.endswith(".mp3") else "audio/wav"
+    return FileResponse(
+        str(target),
+        media_type=media,
+        filename=filename,
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/voice-clone/previews/{filename}")
+def serve_voice_clone_preview(filename: str):
+    if not re.fullmatch(r"preview_[0-9a-f]{20}\.wav", filename or ""):
+        raise HTTPException(status_code=404, detail="Preview not found")
+    target = voice_clone.PREVIEWS_DIR / filename
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="Preview not found")
+    return FileResponse(str(target), media_type="audio/wav", headers={"Cache-Control": "no-cache"})
+

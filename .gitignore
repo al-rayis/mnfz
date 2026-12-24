@@ -10,6 +10,7 @@ desktop.log
 .env
 mnfz_users.db
 audio_cache/
+voice_clones/
 
 # Cloudflare Worker tooling
 node_modules/
