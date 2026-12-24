@@ -1,0 +1,9 @@
+{
+  "name": "mnfz-proxy",
+  "main": "worker/modal_proxy.ts",
+  "compatibility_date": "2026-11-26",
+  "routes": [
+    { "pattern": "mnfz.tech", "custom_domain": true },
+    { "pattern": "www.mnfz.tech", "custom_domain": true }
+  ]
+}
