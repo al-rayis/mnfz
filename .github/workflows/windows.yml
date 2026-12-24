@@ -29,8 +29,8 @@ jobs:
       - name: Install and test packaged runtime
         run: |
           $app = "$env:LOCALAPPDATA\Programs\Mnfz"
-          $install = Start-Process output\win\Mnfz-Windows-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
-          if ($install.ExitCode) { throw "Installer returned $($install.ExitCode)" }
+          $install = Start-Process output\win\Mnfz-Windows-x64.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=setup.log' -Wait -PassThru
+          if ($install.ExitCode) { Get-Content setup.log -Tail 40 -ErrorAction Continue; throw "Installer returned $($install.ExitCode)" }
           & "$app\runtime\python.exe" -B -X utf8 windows/smoke.py
           if ($LASTEXITCODE) { throw "Runtime check failed" }
           $gui = Start-Process "$app\Mnfz.exe" -WorkingDirectory $app -ArgumentList '--smoke-test' -PassThru
