@@ -10,13 +10,14 @@ from fastapi.responses import RedirectResponse
 root = Path(__file__).resolve().parent.parent
 os.chdir(root)
 sys.path.insert(0, str(root))
-os.environ.update(MNFZ_PREVIEW_MAC="1", MNFZ_MAC_DOWNLOAD_URL="")
+os.environ.update(MNFZ_PREVIEW_MAC="1", MNFZ_MAC_DOWNLOAD_URL="", MNFZ_PREVIEW_WINDOWS="1", MNFZ_WINDOWS_DOWNLOAD_URL="")
 
-from app import desktop_page, download_desktop, serve_static_asset
+from app import desktop_page, download_desktop, download_windows, serve_static_asset
 
 preview = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 preview.get("/desktop")(desktop_page)
 preview.get("/desktop/download")(download_desktop)
+preview.get("/desktop/download/windows")(download_windows)
 preview.get("/assets/{filename}")(serve_static_asset)
 
 
