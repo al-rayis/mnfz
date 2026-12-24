@@ -41,7 +41,8 @@ RUN mkdir -p models/tiny-voca-arabic-v2.1 models/catt-ed && \
     python -m zipfile -e /tmp/catt-ed.zip models/catt-ed && rm /tmp/catt-ed.zip
 
 COPY third_party ./third_party
-COPY app.py azure_voice.py kokoro_voice.py tinyvoca_voice.py synth_pipeline.py index.html desktop.html auth.py ./
+COPY static ./static
+COPY app.py azure_voice.py kokoro_voice.py tinyvoca_voice.py synth_pipeline.py voice_clone.py voice_clone_worker.py index.html voice_studio.html desktop.html auth.py ./
 
 EXPOSE 8001
 
