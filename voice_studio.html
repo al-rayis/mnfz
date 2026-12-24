@@ -148,6 +148,38 @@
       display: block;
     }
     .logo-dark { display: none; }
+
+        .m3-logo-anim.logo-dark { display: none; }
+        :root[data-theme="dark"] .m3-logo-anim.logo-light { display: none; }
+        :root[data-theme="dark"] .m3-logo-anim.logo-dark { display: block; }
+        /* Animated logo: only the blue signal waves move (text layer is static) */
+        .m3-logo-anim { position: relative; display: block; width: fit-content; line-height: 0; }
+        .m3-logo-anim .wv {
+            position: absolute; inset: 0; width: 100%; height: 100%;
+            object-fit: contain; pointer-events: none;
+            transform-origin: 75% 60%;
+            opacity: 0;
+            animation: mnfzWaveIn 0.62s cubic-bezier(0.2, 0.8, 0.2, 1) forwards,
+                       mnfzWavePulse 0.9s ease-in-out 1s 1;
+        }
+        .m3-logo-anim .w1 { animation-delay: 0.15s, 1.00s; }
+        .m3-logo-anim .w2 { animation-delay: 0.32s, 1.16s; }
+        .m3-logo-anim .w3 { animation-delay: 0.49s, 1.32s; }
+        .studio-logo-link:hover .m3-logo-anim .wv { animation: mnfzWavePulse 0.9s ease-in-out 1; opacity: 1; }
+        .studio-logo-link:hover .m3-logo-anim .w2 { animation-delay: 0.14s; }
+        .studio-logo-link:hover .m3-logo-anim .w3 { animation-delay: 0.28s; }
+        @keyframes mnfzWaveIn {
+            0%   { opacity: 0; transform: translate(-7%, 5%) scale(0.72); }
+            60%  { opacity: 1; }
+            100% { opacity: 1; transform: translate(0, 0) scale(1); }
+        }
+        @keyframes mnfzWavePulse {
+            0%, 100% { opacity: 1; transform: scale(1); filter: none; }
+            45%      { opacity: 0.45; transform: scale(1.06); filter: brightness(1.25); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .m3-logo-anim .wv { animation: none !important; opacity: 1; }
+        }
     :root[data-theme="dark"] .logo-light { display: none; }
     :root[data-theme="dark"] .logo-dark { display: block; }
 
@@ -605,8 +637,8 @@
     <header class="topbar">
       <div class="brand-left">
         <a class="studio-logo-link" href="/" id="homeLinkBtn" title="Back to Mnfz Library">
-          <img class="studio-logo-img logo-light" src="/assets/mnfz-logo.png" alt="Mnfz">
-          <img class="studio-logo-img logo-dark" src="/assets/mnfz-logo-dark.png" alt="Mnfz">
+          <span class="m3-logo-anim logo-light" role="img" aria-label="Mnfz"><img class="studio-logo-img" src="/assets/mnfz-logo-text-light.png" alt=""><img class="wv w1" src="/assets/mnfz-logo-wave1-light.png" alt=""><img class="wv w2" src="/assets/mnfz-logo-wave2-light.png" alt=""><img class="wv w3" src="/assets/mnfz-logo-wave3-light.png" alt=""></span>
+          <span class="m3-logo-anim logo-dark" role="img" aria-label="Mnfz"><img class="studio-logo-img" src="/assets/mnfz-logo-text-dark.png" alt=""><img class="wv w1" src="/assets/mnfz-logo-wave1-dark.png" alt=""><img class="wv w2" src="/assets/mnfz-logo-wave2-dark.png" alt=""><img class="wv w3" src="/assets/mnfz-logo-wave3-dark.png" alt=""></span>
         </a>
         <div class="title-group">
           <h1 id="studioTitle">Voice Clone Studio</h1>

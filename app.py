@@ -511,7 +511,7 @@ def read_root():
 @app.get("/assets/{filename}")
 def serve_static_asset(filename: str):
     safe_name = os.path.basename(filename)
-    if safe_name != filename or safe_name not in {"mnfz-logo.png", "mnfz-logo-dark.png"}:
+    if safe_name != filename or not re.fullmatch(r"mnfz-logo(-[a-z0-9]+)*\.png", safe_name):
         return JSONResponse({"error": "Not found"}, status_code=404)
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", safe_name)
     if not os.path.isfile(path):
