@@ -1244,6 +1244,49 @@
         }
         body.reader-active .app {
             padding-top: 10px;
+            grid-template-columns: minmax(0, 1fr) 280px;
+        }
+        body.reader-active .app.inspector-collapsed {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .m3-rail-hover-zone {
+            display: none;
+            position: fixed;
+            top: 22px;
+            bottom: 74px;
+            left: 0;
+            width: 22px;
+            z-index: 65;
+        }
+        html[dir="rtl"] .m3-rail-hover-zone {
+            left: auto;
+            right: 0;
+        }
+        body.reader-active .m3-rail-hover-zone {
+            display: block;
+        }
+        body.reader-active .sp-rail {
+            position: fixed;
+            top: 12px;
+            bottom: 84px;
+            left: 12px;
+            width: 76px;
+            z-index: 68;
+            transform: translateX(calc(-100% - 18px));
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.22s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+        }
+        html[dir="rtl"] body.reader-active .sp-rail {
+            left: auto;
+            right: 12px;
+            transform: translateX(calc(100% + 18px));
+        }
+        body.reader-active.rail-reveal .sp-rail {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+            box-shadow: var(--m3-shadow-pop);
         }
         .sp-search-nav {
             display: inline-flex;
@@ -2651,8 +2694,9 @@
 </head>
 <body>
 
-<!-- Top-edge hover trigger for distraction-free PDF reading -->
+<!-- Edge hover triggers for distraction-free PDF reading -->
 <div class="m3-topbar-hover-zone" id="topBarHoverZone" aria-hidden="true"></div>
+<div class="m3-rail-hover-zone" id="leftRailHoverZone" aria-hidden="true"></div>
 
 <!-- 1. Top Material 3 App Bar -->
 <header class="sp-topbar" id="spTopbar">
@@ -2717,7 +2761,7 @@
 <!-- 2. Middle 3-Region Paper Workspace (Reading Setup closed by default) -->
 <div class="app library-mode inspector-collapsed" id="appShell">
     <!-- Simplified Material 3 Navigation Rail -->
-    <aside class="sp-rail" aria-label="Library Navigation">
+    <aside class="sp-rail" id="spLeftRail" aria-label="Library Navigation">
         <button class="m3-rail-fab" id="railUploadBtn" type="button" onclick="openFileChooser()" title="Open PDF Book" aria-label="Open PDF Book">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
         </button>
@@ -3577,7 +3621,7 @@ function showLibraryHome() {
     stopLoop();
     isPlaying = false;
     cancelPipeline();
-    document.body.classList.remove('reader-active', 'topbar-reveal');
+    document.body.classList.remove('reader-active', 'topbar-reveal', 'rail-reveal');
     clearPdfSearchHighlights();
     const nav = document.getElementById('pdfSearchNav');
     if (nav) nav.style.display = 'none';
@@ -3593,7 +3637,7 @@ function showLibraryHome() {
 
 function showReaderView() {
     document.body.classList.add('reader-active');
-    document.body.classList.remove('topbar-reveal');
+    document.body.classList.remove('topbar-reveal', 'rail-reveal');
     if (librarySearchInput) {
         const isAr = document.documentElement.lang === 'ar';
         librarySearchInput.placeholder = isAr ? 'ابحث داخل هذا الملف…' : 'Search inside this PDF…';
@@ -4475,6 +4519,30 @@ if (librarySearchInput) {
     if (librarySearchInput) {
         librarySearchInput.addEventListener('focus', showBar);
         librarySearchInput.addEventListener('blur', scheduleHide);
+    }
+
+    const railHoverZone = document.getElementById('leftRailHoverZone');
+    const leftRail = document.getElementById('spLeftRail');
+    if (railHoverZone && leftRail) {
+        let railHideTimer = null;
+        const showRail = () => {
+            if (!document.body.classList.contains('reader-active')) return;
+            clearTimeout(railHideTimer);
+            document.body.classList.add('rail-reveal');
+        };
+        const scheduleRailHide = () => {
+            if (!document.body.classList.contains('reader-active')) return;
+            clearTimeout(railHideTimer);
+            railHideTimer = setTimeout(() => {
+                if (!leftRail.matches(':hover') && !railHoverZone.matches(':hover')) {
+                    document.body.classList.remove('rail-reveal');
+                }
+            }, 260);
+        };
+        railHoverZone.addEventListener('mouseenter', showRail);
+        leftRail.addEventListener('mouseenter', showRail);
+        leftRail.addEventListener('mouseleave', scheduleRailHide);
+        railHoverZone.addEventListener('mouseleave', scheduleRailHide);
     }
 })();
 
