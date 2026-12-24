@@ -80,7 +80,7 @@ gpu_image = (
 
 @app.cls(
     image=gpu_image,
-    gpu="L4",
+    gpu=["T4", "L4", "A10G", "L40S"],
     scaledown_window=120,
     timeout=300,
 )
@@ -90,10 +90,11 @@ class Qwen3TTSWorker:
         import torch
         from qwen_tts import Qwen3TTSModel
 
+        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
         self.model = Qwen3TTSModel.from_pretrained(
             QWEN_MODEL_ID,
             device_map="cuda:0",
-            dtype=torch.bfloat16,
+            dtype=dtype,
         )
 
     @modal.method()
@@ -215,6 +216,7 @@ class Qwen3TTSWorker:
     memory=2048,
     scaledown_window=300,
     volumes={DATA_DIR: data_vol},
+    secrets=[modal.Secret.from_name("mnfz-secrets")],
 )
 @modal.concurrent(max_inputs=20)
 @modal.asgi_app(label="mnfz")
@@ -233,6 +235,7 @@ def web():
             os.symlink(vol_path, app_path)
 
     os.environ["MNFZ_MODAL_GPU_VOICE"] = "1"
+    os.environ.setdefault("SYNTH_TIMEOUT_SECONDS", "120")
     os.environ.setdefault("MNFZ_DB_PATH", os.path.join(DATA_DIR, "mnfz_users.db"))
 
     from app import app as fastapi_app
