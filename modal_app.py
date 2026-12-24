@@ -15,7 +15,7 @@ import os
 import modal
 
 # Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
-BUILD_ID = "2026-12-24-desktop-release"
+BUILD_ID = "2026-12-24-single-web-container"
 RELEASE = "https://github.com/al-rayis/mnfz/releases/download/desktop-v1.0.0-preview.1"
 APP_DIR = "/app"
 DATA_DIR = "/data"
@@ -221,6 +221,9 @@ class Qwen3TTSWorker:
     image=web_image,
     cpu=2.0,
     memory=2048,
+    # The PDF page cache lives in process memory, so a second container would
+    # 404 page images for PDFs uploaded to the first one.
+    max_containers=1,
     scaledown_window=300,
     volumes={DATA_DIR: data_vol},
     secrets=[modal.Secret.from_name("mnfz-secrets")],
