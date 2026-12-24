@@ -14,6 +14,8 @@ Runs:
 import os
 import modal
 
+# Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
+BUILD_ID = "2026-12-24-animated-logo"
 APP_DIR = "/app"
 DATA_DIR = "/data"
 QWEN_MODEL_ID = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
@@ -238,6 +240,7 @@ def web():
         if not os.path.exists(app_path):
             os.symlink(vol_path, app_path)
 
+    os.environ["MNFZ_BUILD_ID"] = BUILD_ID
     os.environ["MNFZ_MODAL_GPU_VOICE"] = "1"
     os.environ.setdefault("SYNTH_TIMEOUT_SECONDS", "120")
     os.environ.setdefault("MNFZ_DB_PATH", os.path.join(DATA_DIR, "mnfz_users.db"))
