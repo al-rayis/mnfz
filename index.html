@@ -1190,6 +1190,7 @@
             background: var(--m3-bg) !important;
             color: var(--m3-text) !important;
             height: 100vh;
+            height: 100dvh;
             overflow: hidden;
             display: flex;
             flex-direction: column;
@@ -2996,9 +2997,47 @@
         .vc-rec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--m3-error); display: inline-block; animation: vcPulse 1s infinite; }
         @keyframes vcPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
+        @media (hover: none), (pointer: coarse) {
+            body.reader-active .sp-topbar {
+                position: static;
+                transform: none;
+                opacity: 1;
+                pointer-events: auto;
+                box-shadow: none;
+            }
+            body.reader-active .m3-topbar-hover-zone,
+            body.reader-active .m3-rail-hover-zone {
+                display: none !important;
+            }
+            body.reader-active .app {
+                padding-top: 4px;
+            }
+            .sp-player.sidebar {
+                padding-bottom: max(8px, env(safe-area-inset-bottom));
+            }
+        }
         @media (max-width: 1024px) {
             .app { grid-template-columns: 72px minmax(0, 1fr); }
             .sp-inspector { display: none; }
+            .app:not(.inspector-collapsed) .sp-inspector,
+            body.reader-active .app:not(.inspector-collapsed) .sp-inspector {
+                display: flex !important;
+                position: fixed;
+                right: 12px;
+                bottom: calc(82px + env(safe-area-inset-bottom));
+                top: auto;
+                width: min(340px, calc(100vw - 24px));
+                max-height: 70dvh;
+                z-index: 90;
+                border-radius: 18px;
+                padding: 16px;
+                box-shadow: var(--m3-shadow-pop);
+            }
+            html[dir="rtl"] .app:not(.inspector-collapsed) .sp-inspector,
+            html[dir="rtl"] body.reader-active .app:not(.inspector-collapsed) .sp-inspector {
+                right: auto;
+                left: 12px;
+            }
             .sp-vol-wrap input[type="range"] { min-width: 56px; width: 56px; }
         }
         @media (max-width: 900px) {
@@ -4305,11 +4344,11 @@ let _authUser = null;
 try { _authUser = JSON.parse(localStorage.getItem('mnfz_user') || 'null'); } catch(_){}
 
 // Privacy: the local library is scoped per owner. Desktop uses 'desktop',
-// signed-in web users use 'u' + id, and signed-out web visitors use 'guest'
-// so their books persist in this browser without leaking into a signed-in account.
+// signed-in web users use 'u' + id, and signed-out web visitors have no saved
+// library on the homepage (owner = null) so books stay session-only until sign-in.
 function currentLibraryOwner() {
     if (isDesktop) return 'desktop';
-    return (_authUser && _authUser.id != null) ? 'u' + _authUser.id : 'guest';
+    return (_authUser && _authUser.id != null) ? 'u' + _authUser.id : null;
 }
 
 async function listLibraryMeta() {
@@ -4337,9 +4376,10 @@ async function getLibraryBlob(id) {
 }
 
 async function putLibraryEntry(meta, blob) {
-    // Tag new entries with the current owner so they stay private to this
-    // account (and don't surface for other users or when logged out).
-    if (meta && meta.owner == null) meta.owner = currentLibraryOwner();
+    // Only persist to the library when signed in (or running the offline desktop app).
+    const owner = currentLibraryOwner();
+    if (!owner) return;
+    if (meta && meta.owner == null) meta.owner = owner;
     const db = await openLibraryDb();
     await new Promise((resolve, reject) => {
         const tx = db.transaction([LIBRARY_META_STORE, LIBRARY_BLOB_STORE], 'readwrite');
@@ -4677,6 +4717,7 @@ function renderRecentGrid(items) {
                 <div>
                     <h3>${isAr ? 'افتح كتاب PDF للبدء بالقراءة الصوتية' : 'Open a PDF book to read aloud'}</h3>
                     <p>${isAr ? 'اسحب أي ملف PDF إلى هنا أو اختره من جهازك للاستماع مع تظليل متزامن للكلمات.' : 'Drop any PDF here or choose one from your device for synchronized word highlighting.'}</p>
+                    ${(!isDesktop && !isSignedIn()) ? `<p style="font-size:12.5px;color:var(--m3-sub);margin-top:4px">${isAr ? 'سجّل الدخول بحساب Google لحفظ كتبك في المكتبة.' : 'Sign in with Google to save uploaded books to your library.'}</p>` : ''}
                     <div class="m3-sample-row">
                         <button class="m3-btn tonal sm" type="button" onclick="loadSamplePdf('en')">${isAr ? 'جرّب ملفاً إنجليزياً' : 'Try English sample'}</button>
                         <button class="m3-btn tonal sm" type="button" onclick="loadSamplePdf('ar')">${isAr ? 'جرّب ملفاً عربياً' : 'Try Arabic sample'}</button>
