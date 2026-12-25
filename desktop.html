@@ -41,6 +41,12 @@ small { color:var(--sub); font-size:14px; display:block; margin-bottom:24px }
 .action:hover, button:hover { filter:brightness(.94) }
 .cloud { color:var(--primary); background:transparent; border:1px solid var(--line) }
 .cloud:hover { background:var(--paper) }
+.cmd-box { width:100%; margin-top:auto; margin-bottom:10px; padding:10px 12px; border-radius:14px; background:var(--paper); border:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:8px }
+.cmd-box code { font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--text); overflow-x:auto; white-space:nowrap; direction:ltr; text-align:left; flex:1 }
+.cmd-copy { border-radius:20px; background:var(--primary); color:var(--on-primary); border:none; padding:7px 14px; font-size:13px; font-weight:600; white-space:nowrap; flex-shrink:0 }
+.cmd-copy:hover { filter:brightness(.94) }
+.alt-link { font-size:13.5px; font-weight:600; text-decoration:none; margin-top:4px; display:inline-block }
+.alt-link:hover { text-decoration:underline }
 .pending { margin-top:auto; font-weight:600; color:var(--sub) }
 aside { padding:24px 6px 40px; font-size:15px; color:var(--sub) }
 @media(max-width:900px) { .choices {grid-template-columns:minmax(0,1fr)} h1 {margin:24px 0} header {padding:16px 0} }
@@ -70,12 +76,16 @@ section p { font-size:15px }
     <section class="mac">
       <div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M1 20h22M12 6v8m-3-3 3 3 3-3"/></svg></div>
       <h2><span lang="en">Offline on your Mac</span><span lang="ar">على الماك دون إنترنت</span></h2>
-      <p lang="en">Open the ZIP and double-click Mnfz. It installs in your Applications folder and opens your library.</p>
-      <p lang="ar">افتح ملف ZIP ثم انقر مرتين على منفذ. يُثبّت التطبيق نفسه في مجلد التطبيقات ويفتح مكتبتك.</p>
-      <small lang="en">Apple Silicon (M1 or newer) · macOS 15+<br>1.9 GB ZIP · Allow 8 GB for installation</small>
+      <p lang="en">Open Terminal, paste the command below, and press Return. It installs Mnfz directly in Applications and opens without a macOS warning.</p>
+      <p lang="ar">افتح تطبيق Terminal ثم الصق الأمر أدناه واضغط Return. يُثبّت منفذ مباشرة في مجلد التطبيقات ويفتحه دون تحذير النظام.</p>
+      <small lang="en">Apple Silicon (M1 or newer) · macOS 15+<br>1.9 GB download · Allow 8 GB for installation</small>
       <small lang="ar">معالج Apple Silicon ‏(M1 أو أحدث) ونظام macOS 15 أو أحدث. حجم التنزيل ١٫٩ غيغابايت. وفّر ٨ غيغابايت للتثبيت.</small>
-      <small class="preview"><span lang="en">Unsigned preview, so macOS will block the first launch. Open System Settings, then Privacy &amp; Security, and choose Open Anyway. <a href="https://support.apple.com/en-us/102445">Apple’s guide</a></span><span lang="ar">نسخة تجريبية غير موقّعة، لذا سيمنع النظام فتحها أول مرة. افتح إعدادات النظام ثم «الخصوصية والأمن» واختر «الفتح على أي حال». <a href="https://support.apple.com/ar-sa/102445">دليل Apple</a></span></small>
-      <a class="action available" href="/desktop/download" download><span lang="en">Download for Mac</span><span lang="ar">تنزيل التطبيق للماك</span></a>
+      <div class="cmd-box available">
+        <code id="macInstallCmd">curl -fsSL https://mnfz.tech/install.sh | sh</code>
+        <button type="button" class="cmd-copy" id="copyMacCmdBtn" onclick="copyMacCmd()"><span lang="en">Copy</span><span lang="ar">نسخ</span></button>
+      </div>
+      <a class="alt-link available" href="/desktop/download" download><span lang="en">Or download ZIP manually</span><span lang="ar">أو تنزيل ملف ZIP يدوياً</span></a>
+      <small class="preview"><span lang="en">If you use the manual ZIP: click <strong>Done</strong> (not Move to Bin), then open System Settings → Privacy &amp; Security → <strong>Open Anyway</strong>. <a href="https://support.apple.com/en-us/102445">Apple’s guide</a></span><span lang="ar">إذا استخدمت ملف ZIP اليدوي: اختر <strong>تم (Done)</strong> وليس النقل إلى السلة، ثم افتح إعدادات النظام ← «الخصوصية والأمن» ← <strong>الفتح على أي حال</strong>. <a href="https://support.apple.com/ar-sa/102445">دليل Apple</a></span></small>
       <div class="pending"><span lang="en">Mac download pending</span><span lang="ar">نسخة الماك قيد التجهيز</span></div>
     </section>
     <section class="windows">
@@ -114,6 +124,16 @@ function changeLanguage() {
   root.lang = root.lang === 'ar' ? 'en' : 'ar';
   root.dir = root.lang === 'ar' ? 'rtl' : 'ltr';
   localStorage.setItem('mnfz-ui-lang', root.lang);
+}
+function copyMacCmd() {
+  const cmd = document.getElementById('macInstallCmd').textContent;
+  const btn = document.getElementById('copyMacCmdBtn');
+  const isAr = document.documentElement.lang === 'ar';
+  navigator.clipboard.writeText(cmd).then(() => {
+    const prev = btn.innerHTML;
+    btn.textContent = isAr ? 'تم النسخ!' : 'Copied!';
+    setTimeout(() => { btn.innerHTML = prev; }, 2000);
+  }).catch(() => {});
 }
 </script>
 </body>

@@ -510,6 +510,70 @@ def download_desktop():
     return desktop_asset("mac") or RedirectResponse("/desktop", status_code=302)
 
 
+@app.get("/install.sh")
+def mac_install_script():
+    url = os.environ.get("MNFZ_MAC_DOWNLOAD_URL", "").strip()
+    if not re.fullmatch(r"https://[^/\s]+/[^\s]+", url):
+        return Response("echo 'Mnfz Mac release is not configured yet.' >&2; exit 1\n",
+                        status_code=404, media_type="text/plain; charset=utf-8")
+    sha_url = url + ".sha256"
+    script = f"""#!/bin/sh
+set -eu
+
+echo "Installing Mnfz for Mac (Apple Silicon)..."
+
+if [ "$(uname -s)" != "Darwin" ]; then
+  echo "Error: This installer is for macOS only." >&2
+  exit 1
+fi
+
+if [ "$(uname -m)" != "arm64" ]; then
+  echo "Error: Mnfz for Mac requires Apple Silicon (M1 or newer)." >&2
+  exit 1
+fi
+
+TMP_DIR="$(mktemp -d /tmp/mnfz-install.XXXXXX)"
+cleanup() {{ rm -rf "$TMP_DIR"; }}
+trap cleanup EXIT
+
+ZIP_PATH="$TMP_DIR/Mnfz-Apple-Silicon.zip"
+SHA_PATH="$TMP_DIR/Mnfz-Apple-Silicon.zip.sha256"
+APP_DIR="$HOME/Applications"
+TARGET="$APP_DIR/Mnfz.app"
+
+echo "Downloading Mnfz (~1.9 GB)..."
+curl -fL --progress-bar "{url}" -o "$ZIP_PATH"
+
+if curl -fsSL "{sha_url}" -o "$SHA_PATH" 2>/dev/null; then
+  echo "Verifying download integrity (SHA-256)..."
+  EXPECTED="$(awk '{{print $1}}' "$SHA_PATH" | head -n 1)"
+  ACTUAL="$(shasum -a 256 "$ZIP_PATH" | awk '{{print $1}}')"
+  if [ -n "$EXPECTED" ] && [ "$EXPECTED" != "$ACTUAL" ]; then
+    echo "Error: Checksum mismatch. Download may be corrupted." >&2
+    exit 1
+  fi
+fi
+
+echo "Extracting Mnfz.app..."
+ditto -x -k "$ZIP_PATH" "$TMP_DIR"
+if [ ! -d "$TMP_DIR/Mnfz.app" ]; then
+  echo "Error: Mnfz.app was not found inside the archive." >&2
+  exit 1
+fi
+
+mkdir -p "$APP_DIR"
+if [ -d "$TARGET" ]; then
+  echo "Replacing previous copy in $TARGET (your library and voices are kept)..."
+  rm -rf "$TARGET"
+fi
+mv "$TMP_DIR/Mnfz.app" "$TARGET"
+
+echo "Done! Opening Mnfz..."
+open "$TARGET"
+"""
+    return Response(script, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store"})
+
+
 @app.api_route("/desktop/download/windows", methods=["GET", "HEAD"])
 def download_windows():
     return desktop_asset("windows") or RedirectResponse("/desktop", status_code=302)
