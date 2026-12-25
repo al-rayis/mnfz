@@ -2122,31 +2122,55 @@
             display: block;
             flex-shrink: 0;
             overflow: visible;
+            animation: beeHoverBob 2.6s ease-in-out infinite;
         }
         html[dir="rtl"] .mnfz-bee-svg {
-            transform: scaleX(-1);
-        }
-        .mnfz-bee-svg .bee-wing-front {
-            transform-origin: 21px 16px;
+            animation: beeHoverBobRtl 2.6s ease-in-out infinite;
         }
         .mnfz-bee-svg .bee-wing-back {
-            transform-origin: 24px 15px;
+            transform-box: fill-box;
+            transform-origin: 35% 88%;
+            animation: beeWingBack 0.55s ease-in-out infinite alternate;
+        }
+        .mnfz-bee-svg .bee-wing-front {
+            transform-box: fill-box;
+            transform-origin: 65% 88%;
+            animation: beeWingFront 0.55s ease-in-out infinite alternate;
+        }
+        .mnfz-bee-svg .bee-eye-group {
+            transform-box: fill-box;
+            transform-origin: 50% 50%;
+            animation: beeBlink 4.6s ease-in-out infinite;
+        }
+        .sb-pane.thinking .mnfz-bee-svg,
+        #studyBuddyBtn:hover .mnfz-bee-svg {
+            animation-duration: 0.9s;
         }
         .sb-pane.thinking .mnfz-bee-svg .bee-wing-front,
-        #studyBuddyBtn:hover .mnfz-bee-svg .bee-wing-front {
-            animation: beeWingFront 0.24s ease-in-out infinite alternate;
-        }
         .sb-pane.thinking .mnfz-bee-svg .bee-wing-back,
+        #studyBuddyBtn:hover .mnfz-bee-svg .bee-wing-front,
         #studyBuddyBtn:hover .mnfz-bee-svg .bee-wing-back {
-            animation: beeWingBack 0.24s ease-in-out 0.06s infinite alternate;
+            animation-duration: 0.14s;
+        }
+        @keyframes beeHoverBob {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-2.2px) rotate(-2deg); }
+        }
+        @keyframes beeHoverBobRtl {
+            0%, 100% { transform: scaleX(-1) translateY(0px) rotate(0deg); }
+            50% { transform: scaleX(-1) translateY(-2.2px) rotate(-2deg); }
         }
         @keyframes beeWingFront {
-            0% { transform: rotate(-6deg); }
-            100% { transform: rotate(10deg); }
+            0% { transform: rotate(-28deg); }
+            100% { transform: rotate(-12deg); }
         }
         @keyframes beeWingBack {
-            0% { transform: rotate(6deg); }
-            100% { transform: rotate(-10deg); }
+            0% { transform: rotate(26deg); }
+            100% { transform: rotate(10deg); }
+        }
+        @keyframes beeBlink {
+            0%, 92%, 100% { transform: scaleY(1); }
+            96% { transform: scaleY(0.12); }
         }
         .sb-model-pill {
             border: 1px solid var(--m3-outline-variant);
@@ -4396,16 +4420,22 @@
             <span class="m3-pen-badge" id="penNoteCount"></span>
         </button>
         <button class="sp-t-btn" id="studyBuddyBtn" type="button" onclick="toggleStudyBuddy()" title="Study Buddy — Critical Thinking Coach (B)" aria-label="Study Buddy" aria-pressed="false">
-            <svg class="mnfz-bee-svg" width="22" height="22" viewBox="0 0 48 44" aria-hidden="true">
-                <ellipse class="bee-wing-back" cx="27" cy="14" rx="7" ry="10" transform="rotate(24 27 14)" fill="#D3E3FD"/>
-                <ellipse class="bee-wing-front" cx="19" cy="13" rx="7.5" ry="10.5" transform="rotate(-22 19 13)" fill="#A8C5FA"/>
-                <polygon points="9,26 2,29 9,33" fill="#192038"/>
-                <rect x="8" y="18" width="32" height="20" rx="10" fill="#FFB31A"/>
-                <rect x="14" y="18" width="4.8" height="20" fill="#192038"/>
-                <rect x="22" y="18" width="4.8" height="20" fill="#192038"/>
-                <circle cx="33.5" cy="26.5" r="5" fill="#FFFFFF"/>
-                <circle cx="34.8" cy="27.2" r="2.7" fill="#192038"/>
-                <circle cx="35.8" cy="26.1" r="0.95" fill="#FFFFFF"/>
+            <svg class="mnfz-bee-svg" width="24" height="22" viewBox="0 0 48 44" aria-hidden="true">
+                <!-- Back wing behind body -->
+                <ellipse class="bee-wing-back" cx="27.5" cy="13.5" rx="6.2" ry="9.8" fill="#D3E3FD"/>
+                <!-- Stinger & rounded pill body with clipped stripes -->
+                <polygon points="10,25.5 3.5,29 10,32.5" fill="#192038"/>
+                <rect x="9" y="18.5" width="32" height="20.5" rx="10.25" fill="#FFB31A"/>
+                <rect x="15.2" y="18.5" width="4.6" height="20.5" fill="#192038"/>
+                <rect x="23" y="18.5" width="4.6" height="20.5" fill="#192038"/>
+                <!-- Front wing overlapping top of body, hinged at back -->
+                <ellipse class="bee-wing-front" cx="20.5" cy="14" rx="6.8" ry="10.2" fill="#A8C5FA"/>
+                <!-- Expressive eye with blink -->
+                <g class="bee-eye-group">
+                    <circle cx="34.2" cy="27.2" r="5.1" fill="#FFFFFF"/>
+                    <circle cx="35.6" cy="27.9" r="2.7" fill="#192038"/>
+                    <circle cx="36.6" cy="26.8" r="0.95" fill="#FFFFFF"/>
+                </g>
             </svg>
         </button>
         <button class="sp-t-btn" id="transcriptToggleBtn" type="button" onclick="toggleAccessPref('readable')" title="Readable Transcript" aria-label="Readable Transcript">
@@ -10756,16 +10786,18 @@ syncUserStatusUI();
 <aside class="sb-pane" id="studyBuddyPane" aria-label="Study Buddy">
     <div class="sb-hdr">
         <div class="sb-hdr-title">
-            <svg class="mnfz-bee-svg" width="26" height="24" viewBox="0 0 48 44" aria-hidden="true">
-                <ellipse class="bee-wing-back" cx="27" cy="14" rx="7" ry="10" transform="rotate(24 27 14)" fill="#D3E3FD"/>
-                <ellipse class="bee-wing-front" cx="19" cy="13" rx="7.5" ry="10.5" transform="rotate(-22 19 13)" fill="#A8C5FA"/>
-                <polygon points="9,26 2,29 9,33" fill="#192038"/>
-                <rect x="8" y="18" width="32" height="20" rx="10" fill="#FFB31A"/>
-                <rect x="14" y="18" width="4.8" height="20" fill="#192038"/>
-                <rect x="22" y="18" width="4.8" height="20" fill="#192038"/>
-                <circle cx="33.5" cy="26.5" r="5" fill="#FFFFFF"/>
-                <circle cx="34.8" cy="27.2" r="2.7" fill="#192038"/>
-                <circle cx="35.8" cy="26.1" r="0.95" fill="#FFFFFF"/>
+            <svg class="mnfz-bee-svg" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true">
+                <ellipse class="bee-wing-back" cx="27.5" cy="13.5" rx="6.2" ry="9.8" fill="#D3E3FD"/>
+                <polygon points="10,25.5 3.5,29 10,32.5" fill="#192038"/>
+                <rect x="9" y="18.5" width="32" height="20.5" rx="10.25" fill="#FFB31A"/>
+                <rect x="15.2" y="18.5" width="4.6" height="20.5" fill="#192038"/>
+                <rect x="23" y="18.5" width="4.6" height="20.5" fill="#192038"/>
+                <ellipse class="bee-wing-front" cx="20.5" cy="14" rx="6.8" ry="10.2" fill="#A8C5FA"/>
+                <g class="bee-eye-group">
+                    <circle cx="34.2" cy="27.2" r="5.1" fill="#FFFFFF"/>
+                    <circle cx="35.6" cy="27.9" r="2.7" fill="#192038"/>
+                    <circle cx="36.6" cy="26.8" r="0.95" fill="#FFFFFF"/>
+                </g>
             </svg>
             <span id="sbTitleTxt">Study Buddy</span>
         </div>
