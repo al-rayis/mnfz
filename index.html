@@ -1781,14 +1781,82 @@
         .m3-sticky-hdr {
             pointer-events: auto;
             display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 8px 12px;
+            flex-direction: column;
+            gap: 6px;
+            padding: 8px 10px;
             border-radius: 12px;
             background: var(--m3-surface);
             border: 1px solid var(--m3-outline-variant);
             box-shadow: var(--m3-shadow-soft);
+        }
+        .m3-sticky-hdr-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .m3-sticky-hdr-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+        /* Notes Mind Map Modal */
+        .mm-modal {
+            width: min(1040px, calc(100vw - 28px));
+            height: min(82dvh, 720px);
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 20px;
+            box-shadow: var(--m3-shadow-pop);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .mm-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 16px;
+            background: var(--m3-surface-low);
+            border-bottom: 1px solid var(--m3-outline-variant);
+            flex-wrap: wrap;
+        }
+        .mm-hdr h2 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--m3-text);
+        }
+        .mm-tools {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .mm-canvas-wrap {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            background: radial-gradient(circle, var(--m3-outline-variant) 1px, transparent 1px);
+            background-size: 20px 20px;
+            background-color: var(--m3-bg);
+            padding: 20px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+        }
+        .mm-svg {
+            display: block;
+            transform-origin: top center;
+            transition: transform 0.16s ease;
+        }
+        .mm-node-clickable {
+            cursor: pointer;
+        }
+        .mm-node-clickable:hover rect {
+            filter: brightness(0.96);
         }
         .m3-sticky-hdr-title {
             display: inline-flex;
@@ -4228,12 +4296,15 @@
     <!-- Margin Sticky Notes Rail (Red Highlighting Pen) -->
     <aside class="m3-sticky-rail" id="stickyMarginRail" aria-label="Margin Sticky Notes">
         <div class="m3-sticky-hdr">
-            <span class="m3-sticky-hdr-title"><span class="m3-sticky-dot"></span><span id="stickyHdrTitle">Sticky Notes</span></span>
-            <div style="display:flex;align-items:center;gap:4px">
+            <div class="m3-sticky-hdr-top">
+                <span class="m3-sticky-hdr-title"><span class="m3-sticky-dot"></span><span id="stickyHdrTitle">Sticky Notes</span></span>
+                <button class="sp-search-step" type="button" onclick="closeStickyRail()" title="Hide sticky notes" aria-label="Hide sticky notes">✕</button>
+            </div>
+            <div class="m3-sticky-hdr-actions">
                 <button class="m3-btn text sm" id="stickyAddBtn" type="button" onclick="addQuickStickyNote()" style="height:26px;padding:0 7px;font-size:11.5px">+ Note</button>
                 <button class="m3-btn text sm" id="stickyCopyBtn" type="button" onclick="copyStickyNotes()" title="Copy all notes" style="height:26px;padding:0 7px;font-size:11.5px">Copy</button>
                 <button class="m3-btn text sm" id="stickyExportBtn" type="button" onclick="exportStickyNotes()" title="Export notes as Markdown" style="height:26px;padding:0 7px;font-size:11.5px">Export</button>
-                <button class="sp-search-step" type="button" onclick="closeStickyRail()" title="Hide sticky notes" aria-label="Hide sticky notes">✕</button>
+                <button class="m3-btn tonal sm" id="stickyMindMapBtn" type="button" onclick="openMindMapModal()" title="View notes as a Mind Map" style="height:26px;padding:0 8px;font-size:11.5px">Mind Map</button>
             </div>
         </div>
         <div class="m3-sticky-list" id="stickyNotesList"></div>
@@ -8650,6 +8721,9 @@ function applyAppLang(lang) {
     setTxt('stickyAddBtn', isAr ? '+ ملاحظة' : '+ Note');
     setTxt('stickyCopyBtn', isAr ? 'نسخ' : 'Copy');
     setTxt('stickyExportBtn', isAr ? 'تصدير' : 'Export');
+    setTxt('stickyMindMapBtn', isAr ? 'خريطة ذهنية' : 'Mind Map');
+    setTxt('mmModalTitle', isAr ? 'الخريطة الذهنية للملاحظات' : 'Notes Mind Map');
+    setTxt('mmExportSvgBtn', isAr ? 'تصدير SVG' : 'Export SVG');
     setTxt('stickyUndoBtn', isAr ? 'تراجع' : 'Undo');
     setTxt('vcConsentLbl', isAr
         ? 'أؤكد أن هذا صوتي الشخصي أو لدي إذن صريح من صاحبه. تُحفظ التسجيلات بخصوصية لجلستك فقط (أو على جهازك في تطبيق سطح المكتب) ويمكن حذفها في أي وقت.'
@@ -9359,6 +9433,208 @@ function exportStickyNotes() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setStatus(isAr ? 'تم تصدير الملاحظات بصيغة Markdown.' : 'Exported sticky notes as Markdown.', 'ok');
+}
+
+/* ═══════════════════════════════════════════════════════
+   Interactive Notes Mind Map (Book → Pages → Yellow Sticky Notes)
+═══════════════════════════════════════════════════════ */
+var _mmZoom = 1.0;
+
+function _mmWrapLines(text, maxChars, maxLines) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+        if ((cur + ' ' + w).trim().length <= maxChars) {
+            cur = (cur + ' ' + w).trim();
+        } else {
+            if (cur) lines.push(cur);
+            cur = w.slice(0, maxChars);
+            if (lines.length >= maxLines - 1) break;
+        }
+    }
+    if (cur && lines.length < maxLines) lines.push(cur);
+    if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
+        lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*\S*$/, '') + '…';
+    }
+    return lines;
+}
+
+function _mmSvgEsc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderMindMapSvg() {
+    const wrap = document.getElementById('mmCanvasWrap');
+    if (!wrap) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const notes = Array.isArray(stickyNotes) ? stickyNotes : [];
+    if (!notes.length) {
+        wrap.innerHTML = `<div style="margin:auto;text-align:center;max-width:340px;color:var(--m3-sub);font-size:14px;line-height:1.6">
+            ${isAr
+                ? 'لا توجد ملاحظات بعد. استخدم قلم التظليل الأحمر أو اضغط «+ ملاحظة» لإضافة ملاحظات ثم عرضها كخريطة ذهنية.'
+                : 'No sticky notes yet. Highlight passages with the Red Pen or click "+ Note" to build your visual mind map.'}
+        </div>`;
+        return;
+    }
+
+    // Group notes by page number (ascending)
+    const byPage = new Map();
+    for (const n of notes) {
+        const pg = Number(n.page) || 1;
+        if (!byPage.has(pg)) byPage.set(pg, []);
+        byPage.get(pg).push(n);
+    }
+    const pages = Array.from(byPage.keys()).sort((a, b) => a - b);
+
+    const colRootX = 40;
+    const rootW = 200;
+    const colPageX = 300;
+    const pageW = 116;
+    const colNoteX = 476;
+    const noteW = 300;
+    const noteH = 74;
+    const noteGap = 16;
+    const pageGap = 24;
+
+    const palette = isDark
+        ? { rootBg: '#1B3A6B', rootFg: '#E8F0FE', rootStroke: '#8AB4F8', pageBg: '#282A2C', pageFg: '#E3E3E3', pageStroke: '#5F6368', noteBg: '#3D3516', noteFg: '#FAF0CA', noteSub: '#DFC878', noteStroke: '#B89B35', line: '#5F6368', lineAccent: '#D9A026' }
+        : { rootBg: '#0B57D0', rootFg: '#FFFFFF', rootStroke: '#0842A0', pageBg: '#FFFEFA', pageFg: '#1F1F1F', pageStroke: '#D0CEC7', noteBg: '#FFF48F', noteFg: '#2B2206', noteSub: '#6B520E', noteStroke: '#D6B22B', line: '#9AA0A6', lineAccent: '#D9A026' };
+
+    let curY = 32;
+    const pageLayouts = [];
+    for (const pg of pages) {
+        const list = byPage.get(pg);
+        const startY = curY;
+        const noteNodes = [];
+        for (const n of list) {
+            noteNodes.push({ note: n, x: colNoteX, y: curY, w: noteW, h: noteH });
+            curY += noteH + noteGap;
+        }
+        const blockH = Math.max(noteH, curY - startY - noteGap);
+        const pageY = startY + (blockH - 40) / 2;
+        pageLayouts.push({ pg, x: colPageX, y: pageY, w: pageW, h: 40, notes: noteNodes });
+        curY += pageGap;
+    }
+
+    const svgH = Math.max(320, curY + 24);
+    const svgW = colNoteX + noteW + 48;
+    const rootH = 66;
+    const rootY = Math.max(32, (svgH - rootH) / 2);
+
+    const bookTitle = (currentFileName || (isAr ? 'مستند منفذ' : 'Mnfz Document')).replace(/\.pdf$/i, '');
+    const titleLines = _mmWrapLines(bookTitle, 20, 2);
+
+    const parts = [];
+    parts.push(`<svg id="mmSvgCanvas" class="mm-svg" xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" style="transform:scale(${_mmZoom})">`);
+
+    // Connectors: Root → Pages → Notes
+    for (const pl of pageLayouts) {
+        const x1 = colRootX + rootW;
+        const y1 = rootY + rootH / 2;
+        const x2 = pl.x;
+        const y2 = pl.y + pl.h / 2;
+        const mx = (x1 + x2) / 2;
+        parts.push(`<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${palette.line}" stroke-width="2" />`);
+
+        for (const nn of pl.notes) {
+            const nx1 = pl.x + pl.w;
+            const ny1 = pl.y + pl.h / 2;
+            const nx2 = nn.x;
+            const ny2 = nn.y + nn.h / 2;
+            const nmx = (nx1 + nx2) / 2;
+            parts.push(`<path d="M ${nx1} ${ny1} C ${nmx} ${ny1}, ${nmx} ${ny2}, ${nx2} ${ny2}" fill="none" stroke="${palette.lineAccent}" stroke-width="1.8" stroke-dasharray="none" />`);
+        }
+    }
+
+    // Root Node (Book)
+    parts.push(`<g>
+        <rect x="${colRootX}" y="${rootY}" width="${rootW}" height="${rootH}" rx="18" fill="${palette.rootBg}" stroke="${palette.rootStroke}" stroke-width="1.5" />
+        ${titleLines.map((ln, idx) => `<text x="${colRootX + rootW / 2}" y="${rootY + (titleLines.length === 1 ? 38 : 29 + idx * 18)}" text-anchor="middle" fill="${palette.rootFg}" font-family="system-ui,-apple-system,sans-serif" font-size="13.5" font-weight="700">${_mmSvgEsc(ln)}</text>`).join('')}
+    </g>`);
+
+    // Page Nodes + Yellow Sticky Note Leaf Nodes
+    for (const pl of pageLayouts) {
+        const pgLbl = isAr ? `صفحة ${pl.pg}` : `Page ${pl.pg}`;
+        parts.push(`<g class="mm-node-clickable" onclick="mindMapJumpToPage(${pl.pg})">
+            <rect x="${pl.x}" y="${pl.y}" width="${pl.w}" height="${pl.h}" rx="20" fill="${palette.pageBg}" stroke="${palette.pageStroke}" stroke-width="1.5" />
+            <text x="${pl.x + pl.w / 2}" y="${pl.y + 24}" text-anchor="middle" fill="${palette.pageFg}" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="700">${_mmSvgEsc(pgLbl)}</text>
+        </g>`);
+
+        for (const nn of pl.notes) {
+            const n = nn.note;
+            const primaryTxt = (n.text || '').trim() || (n.quote || '').trim() || (isAr ? 'ملاحظة بدون نص' : 'Empty note');
+            const quoteTxt = (n.text && n.quote) ? `“${n.quote}”` : '';
+            const bodyLines = _mmWrapLines(primaryTxt, 38, quoteTxt ? 2 : 3);
+            const qLine = quoteTxt ? _mmWrapLines(quoteTxt, 42, 1)[0] : '';
+            parts.push(`<g class="mm-node-clickable" onclick="mindMapJumpToNote('${_mmSvgEsc(n.id)}')">
+                <rect x="${nn.x}" y="${nn.y}" width="${nn.w}" height="${nn.h}" rx="8" fill="${palette.noteBg}" stroke="${palette.noteStroke}" stroke-width="1.2" />
+                <rect x="${nn.x}" y="${nn.y}" width="${nn.w}" height="10" rx="4" fill="rgba(180,140,16,0.18)" />
+                ${qLine ? `<text x="${nn.x + 12}" y="${nn.y + 26}" fill="${palette.noteSub}" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-style="italic">${_mmSvgEsc(qLine)}</text>` : ''}
+                ${bodyLines.map((ln, idx) => `<text x="${nn.x + 12}" y="${nn.y + (qLine ? 44 : 29) + idx * 16}" fill="${palette.noteFg}" font-family="system-ui,-apple-system,sans-serif" font-size="12.5" font-weight="600">${_mmSvgEsc(ln)}</text>`).join('')}
+            </g>`);
+        }
+    }
+
+    parts.push('</svg>');
+    wrap.innerHTML = parts.join('');
+    const zLbl = document.getElementById('mmZoomLbl');
+    if (zLbl) zLbl.textContent = Math.round(_mmZoom * 100) + '%';
+}
+
+function openMindMapModal() {
+    _mmZoom = 1.0;
+    const overlay = document.getElementById('mindMapModalOverlay');
+    if (!overlay) return;
+    renderMindMapSvg();
+    overlay.classList.add('open');
+}
+
+function closeMindMapModal() {
+    const overlay = document.getElementById('mindMapModalOverlay');
+    if (overlay) overlay.classList.remove('open');
+}
+
+function adjustMindMapZoom(delta) {
+    _mmZoom = delta === 0 ? 1.0 : Math.max(0.55, Math.min(1.8, Math.round((_mmZoom + delta) * 10) / 10));
+    const svg = document.getElementById('mmSvgCanvas');
+    if (svg) svg.style.transform = `scale(${_mmZoom})`;
+    const zLbl = document.getElementById('mmZoomLbl');
+    if (zLbl) zLbl.textContent = Math.round(_mmZoom * 100) + '%';
+}
+
+function mindMapJumpToPage(pg) {
+    closeMindMapModal();
+    goToPage(pg);
+}
+
+function mindMapJumpToNote(noteId) {
+    closeMindMapModal();
+    jumpToStickyNote(noteId);
+}
+
+function exportMindMapSvg() {
+    const svg = document.getElementById('mmSvgCanvas');
+    const isAr = document.documentElement.lang === 'ar';
+    if (!svg) {
+        setStatus(isAr ? 'لا توجد خريطة ذهنية لتصديرها.' : 'No mind map to export.', '');
+        return;
+    }
+    const clone = svg.cloneNode(true);
+    clone.style.transform = '';
+    const blob = new Blob([clone.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const base = (currentFileName || 'mnfz-mindmap').replace(/\.pdf$/i, '');
+    a.href = url;
+    a.download = `${base}-mindmap.svg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(isAr ? 'تم تصدير الخريطة الذهنية بصيغة SVG.' : 'Exported Mind Map as SVG.', 'ok');
 }
 
 function undoDeleteStickyNote() {
@@ -10543,6 +10819,24 @@ syncUserStatusUI();
         <button type="button" class="m3-btn filled sm" id="sbSendBtn" onclick="submitStudyBuddyMessage()">Send</button>
     </div>
 </aside>
+
+<!-- Notes Mind Map Modal -->
+<div class="vc-modal-overlay" id="mindMapModalOverlay" onclick="if(event.target===this)closeMindMapModal()">
+    <div class="mm-modal" role="dialog" aria-modal="true" aria-labelledby="mmModalTitle">
+        <div class="mm-hdr">
+            <h2 id="mmModalTitle">Notes Mind Map</h2>
+            <div class="mm-tools">
+                <button type="button" class="m3-btn text sm" onclick="adjustMindMapZoom(-0.15)" aria-label="Zoom out">−</button>
+                <span id="mmZoomLbl" style="font-size:12px;font-weight:600;color:var(--m3-sub);min-width:40px;text-align:center">100%</span>
+                <button type="button" class="m3-btn text sm" onclick="adjustMindMapZoom(0.15)" aria-label="Zoom in">+</button>
+                <button type="button" class="m3-btn text sm" onclick="adjustMindMapZoom(0)">Reset</button>
+                <button type="button" class="m3-btn tonal sm" id="mmExportSvgBtn" onclick="exportMindMapSvg()">Export SVG</button>
+                <button type="button" class="m3-btn sm" onclick="closeMindMapModal()" aria-label="Close">✕</button>
+            </div>
+        </div>
+        <div class="mm-canvas-wrap" id="mmCanvasWrap"></div>
+    </div>
+</div>
 
 <!-- Reading Statistics Modal -->
 <div class="vc-modal-overlay" id="statsModalOverlay" onclick="if(event.target===this)closeStatsModal()">
