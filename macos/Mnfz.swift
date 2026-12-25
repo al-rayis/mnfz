@@ -52,24 +52,44 @@ final class Reader: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
     }
 
     // Copy to the current user's Applications folder without administrator access.
-    // Never replace an existing installation or modify the downloaded bundle.
+    // If an older installed copy exists, offer to replace it cleanly on upgrade.
     private func installOrRun() {
         let fm = FileManager.default
         let source = Bundle.main.bundleURL
         let folder = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications")
         let target = folder.appendingPathComponent("Mnfz.app")
-        if smokeTest || source.deletingLastPathComponent().lastPathComponent == "Applications"
-            || fm.fileExists(atPath: target.path) {
+        if smokeTest || source.deletingLastPathComponent().lastPathComponent == "Applications" {
             start()
             return
         }
-        status.stringValue = "Installing Mnfz in your Applications folder…"
+        var shouldReplace = false
+        if fm.fileExists(atPath: target.path) {
+            let srcVer = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0"
+            let dstVer = (Bundle(url: target)?.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0"
+            if srcVer.compare(dstVer, options: .numeric) == .orderedDescending {
+                let prompt = NSAlert()
+                prompt.messageText = "Update Mnfz in Applications?"
+                prompt.informativeText = "Replace Mnfz \(dstVer) with \(srcVer) in your Applications folder. Your library and voices will be kept."
+                prompt.addButton(withTitle: "Update")
+                prompt.addButton(withTitle: "Keep Existing")
+                shouldReplace = (prompt.runModal() == .alertFirstButtonReturn)
+            }
+            if !shouldReplace {
+                start()
+                return
+            }
+        }
+        status.stringValue = shouldReplace ? "Updating Mnfz in your Applications folder…" : "Installing Mnfz in your Applications folder…"
         DispatchQueue.global().async {
             let temp = folder.appendingPathComponent(".mnfz-\(UUID().uuidString).app")
             do {
                 try fm.createDirectory(at: folder, withIntermediateDirectories: true)
                 try fm.copyItem(at: source, to: temp)
-                try fm.moveItem(at: temp, to: target)
+                if shouldReplace {
+                    _ = try fm.replaceItemAt(target, withItemAt: temp)
+                } else {
+                    try fm.moveItem(at: temp, to: target)
+                }
                 let config = NSWorkspace.OpenConfiguration()
                 config.createsNewApplicationInstance = true
                 NSWorkspace.shared.openApplication(at: target, configuration: config) { _, error in
@@ -180,6 +200,9 @@ final class Reader: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if action.shouldPerformDownload && url.scheme == "blob" { decisionHandler(.download); return }
         guard url.scheme == origin?.scheme, url.host == origin?.host, url.port == origin?.port else {
+            if url.scheme == "https" || url.scheme == "http" {
+                NSWorkspace.shared.open(url)
+            }
             decisionHandler(.cancel)
             return
         }
@@ -197,6 +220,16 @@ final class Reader: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationD
         let panel = NSSavePanel()
         panel.nameFieldStringValue = suggestedFilename
         panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.url : nil) }
+    }
+
+    @available(macOS 12.0, *)
+    func webView(_ webView: WKWebView,
+                 requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        let allowed = (origin.host == self.origin?.host && origin.port == (self.origin?.port ?? 0))
+        decisionHandler(allowed ? .grant : .deny)
     }
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,

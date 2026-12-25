@@ -20,15 +20,12 @@ JWT_EXPIRY_HOURS = 72
 
 _APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# SQLite stays on the local (ephemeral) container disk: SQLite's file locking is
-# not supported on Azure Files / SMB shares (every connection fails with
-# "database is locked"), so it cannot live on the persistent volume. User
-# accounts therefore reset on deploy, as before.
-DB_PATH = os.path.join(_APP_DIR, "mnfz_users.db")
+# SQLite database path: honor MNFZ_DB_PATH (e.g., /data/mnfz_users.db on Modal
+# persistent volume) so user accounts, reading progress, and preferences survive
+# container restarts and deploys.
+DB_PATH = os.environ.get("MNFZ_DB_PATH") or os.path.join(_APP_DIR, "mnfz_users.db")
 
-# The waitlist, which MUST survive deploys, is stored as an append-only JSONL
-# file on the persistent volume (MNFZ_DATA_DIR → Azure Files). Plain file I/O
-# works fine on SMB; only SQLite's locking does not.
+# Waitlist entries are stored as an append-only JSONL file in MNFZ_DATA_DIR.
 _DATA_DIR = os.environ.get("MNFZ_DATA_DIR", _APP_DIR)
 WAITLIST_PATH = os.path.join(_DATA_DIR, "waitlist.jsonl")
 _WAITLIST_LOCK = threading.Lock()
@@ -36,6 +33,9 @@ _WAITLIST_LOCK = threading.Lock()
 # ── SQLite ────────────────────────────────────────────────────────────────────
 
 def get_db() -> sqlite3.Connection:
+    parent = os.path.dirname(os.path.abspath(DB_PATH))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
@@ -83,7 +83,7 @@ def init_db():
             voice      TEXT DEFAULT '',
             engine     TEXT DEFAULT 'piper',
             theme      TEXT DEFAULT 'light',
-            lang       TEXT DEFAULT 'ar',
+            lang       TEXT DEFAULT 'en',
             updated_at REAL NOT NULL DEFAULT (unixepoch())
         );
     """)
@@ -226,7 +226,7 @@ def get_reading_progress(user_id: int, doc_id: str) -> dict | None:
 # ── User Preferences ────────────────────────────────────────────────────────
 
 def save_preferences(user_id: int, voice: str = "", engine: str = "piper",
-                     theme: str = "light", lang: str = "ar"):
+                     theme: str = "light", lang: str = "en"):
     conn = get_db()
     try:
         conn.execute(
@@ -245,7 +245,7 @@ def get_preferences(user_id: int) -> dict:
         row = conn.execute(
             "SELECT * FROM user_preferences WHERE user_id = ?", (user_id,)
         ).fetchone()
-        return dict(row) if row else {"voice": "", "engine": "piper", "theme": "light", "lang": "ar"}
+        return dict(row) if row else {"voice": "", "engine": "piper", "theme": "light", "lang": "en"}
     finally:
         conn.close()
 

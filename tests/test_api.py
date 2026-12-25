@@ -116,6 +116,47 @@ class ExtractApi(unittest.TestCase):
         self.assertEqual(owner.get(f"/page-image/{doc_id}/2").status_code, 404)
         self.assertEqual(TestClient(server.app).get(f"/page-image/{doc_id}/1").status_code, 404)
 
+    def test_password_protected_pdf_requires_password_and_unlocks(self):
+        client = TestClient(server.app)
+        doc = fitz.open()
+        doc.new_page().insert_text((40, 40), "secret text")
+        raw = doc.tobytes(encryption=fitz.PDF_ENCRYPT_AES_256, user_pw="pass123", owner_pw="owner123")
+        doc.close()
+        locked = client.post("/extract", files={"file": ("locked.pdf", raw, "application/pdf")})
+        self.assertEqual(locked.status_code, 422)
+        self.assertEqual(locked.json()["code"], "password_required")
+        unlocked = client.post(
+            "/extract",
+            files={"file": ("locked.pdf", raw, "application/pdf")},
+            data={"password": "pass123"},
+        )
+        self.assertEqual(unlocked.status_code, 200)
+        self.assertEqual(unlocked.json()["word_count"], 2)
+
+    def test_oversized_pdf_returns_413(self):
+        client = TestClient(server.app)
+        with mock.patch.object(server, "MAX_PDF_BYTES", 32):
+            resp = client.post("/extract", files={"file": ("big.pdf", b"%PDF-1.4 " + b"0" * 64, "application/pdf")})
+        self.assertEqual(resp.status_code, 413)
+        self.assertEqual(resp.json()["code"], "file_too_large")
+
+    def test_sample_pdfs_served(self):
+        client = TestClient(server.app)
+        for lang in ("en", "ar"):
+            resp = client.get(f"/samples/{lang}")
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.headers["content-type"], "application/pdf")
+            self.assertTrue(resp.content.startswith(b"%PDF-"))
+
+    def test_cloud_voice_clone_isolated_from_anonymous_visitors(self):
+        client = TestClient(server.app)
+        state = client.get("/voice-clone/state").json()
+        self.assertEqual(state["profiles"], [])
+        self.assertIsNone(state["active_profile_id"])
+        voices = client.get("/voices").json()["voices"]
+        self.assertFalse(any(v.get("placeholder") for v in voices))
+        self.assertFalse(any(v["engine"] == "voice_clone" and v.get("cloned") for v in voices))
+
 
 def _char(c, x0, x1, y0=105.7, y1=131.56):
     return {"c": c, "bbox": (x0, y0, x1, y1)}

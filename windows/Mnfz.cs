@@ -81,11 +81,21 @@ class Reader : Form {
             core.Settings.AreHostObjectsAllowed = false;
             core.Settings.AreDevToolsEnabled = false;
             core.NavigationStarting += (s,args) => {
-                args.Cancel = !args.Uri.StartsWith(Origin + "/", StringComparison.Ordinal);
+                if (!args.Uri.StartsWith(Origin + "/", StringComparison.Ordinal)) {
+                    args.Cancel = true;
+                    if (args.Uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        || args.Uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) {
+                        try { Process.Start(new ProcessStartInfo(args.Uri) { UseShellExecute = true }); } catch {}
+                    }
+                }
             };
             core.NewWindowRequested += (s,args) => {
                 args.Handled = true;
                 if (args.Uri.StartsWith(Origin + "/", StringComparison.Ordinal)) core.Navigate(args.Uri);
+                else if (args.Uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                         || args.Uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) {
+                    try { Process.Start(new ProcessStartInfo(args.Uri) { UseShellExecute = true }); } catch {}
+                }
             };
             core.NavigationCompleted += async (s,args) => {
                 if (!args.IsSuccess) { Fail("The library did not open. Please restart Mnfz."); return; }

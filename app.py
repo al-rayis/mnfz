@@ -91,13 +91,15 @@ _NO_SPACE_AFTER = set("([{«")
 # that uploaded that exact PDF, so /page-image only serves bytes back to the
 # session that supplied them — another user can never fetch your pages even if
 # they learn the (content-hash) doc_id.
-_PDF_RENDER_CACHE: OrderedDict[str, dict] = OrderedDict()  # doc_id -> {"bytes":bytes,"owners":set[str]}
+_PDF_RENDER_CACHE: OrderedDict[str, dict] = OrderedDict()  # doc_id -> {"bytes":bytes,"owners":set[str],"password":str}
 _PDF_RENDER_CACHE_LOCK = threading.Lock()
 _MAX_RENDER_CACHE_DOCS = 8
+MAX_PDF_BYTES = _env_int("MAX_PDF_BYTES", 50 * 1024 * 1024)
 _MIN_RENDER_SCALE = 0.5
 _MAX_RENDER_SCALE = 4.5
 _SID_COOKIE = "mnfz_sid"
 _SID_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
+_ANON_EMPTY_OWNER = "__anon_empty__"
 
 
 ENGINES = ("piper", "kokoro", "azure", "tinyvoca", "voice_clone")
@@ -139,8 +141,8 @@ def normalize_wav(path: str) -> None:
     audio = pipeline.compress_dynamic_range(audio)
     audio.export(path, format="wav")
 
-def cache_key(text: str, voice: str, engine: str) -> str:
-    sig = f"::{voice_clone.voice_signature(voice)}" if engine == "voice_clone" else ""
+def cache_key(text: str, voice: str, engine: str, owner: str | None = None) -> str:
+    sig = f"::{owner or ''}::{voice_clone.voice_signature(voice, owner=owner)}" if engine == "voice_clone" else ""
     payload = f"{engine}::{voice}{sig}::{text}"
     return hashlib.sha256(payload.encode()).hexdigest()
 
@@ -153,19 +155,21 @@ def cleanup_file(path: str) -> None:
     except Exception:
         pass
 
-def remember_pdf_for_render(doc_id: str, pdf_bytes: bytes, owner: str) -> None:
+def remember_pdf_for_render(doc_id: str, pdf_bytes: bytes, owner: str, password: str = "") -> None:
     with _PDF_RENDER_CACHE_LOCK:
         entry = _PDF_RENDER_CACHE.get(doc_id)
         if entry is None:
-            entry = {"bytes": pdf_bytes, "owners": set()}
+            entry = {"bytes": pdf_bytes, "owners": set(), "password": password}
             _PDF_RENDER_CACHE[doc_id] = entry
+        elif password:
+            entry["password"] = password
         if owner:
             entry["owners"].add(owner)
         _PDF_RENDER_CACHE.move_to_end(doc_id)
         while len(_PDF_RENDER_CACHE) > _MAX_RENDER_CACHE_DOCS:
             _PDF_RENDER_CACHE.popitem(last=False)
 
-def cached_pdf_for_render(doc_id: str, owner: str) -> bytes | None:
+def cached_pdf_for_render(doc_id: str, owner: str) -> tuple[bytes, str] | None:
     with _PDF_RENDER_CACHE_LOCK:
         entry = _PDF_RENDER_CACHE.get(doc_id)
         if entry is None:
@@ -174,11 +178,37 @@ def cached_pdf_for_render(doc_id: str, owner: str) -> bytes | None:
         if not owner or owner not in entry["owners"]:
             return None
         _PDF_RENDER_CACHE.move_to_end(doc_id)
-        return entry["bytes"]
+        return entry["bytes"], entry.get("password", "")
 
 def _client_sid(request: Request) -> str:
     """Return the caller's existing mnfz_sid cookie, or '' if not set."""
     return request.cookies.get(_SID_COOKIE, "") or ""
+
+def _set_sid_cookie(response: Response, request: Request, sid: str) -> None:
+    response.set_cookie(
+        _SID_COOKIE, sid,
+        max_age=_SID_MAX_AGE, httponly=True, samesite="lax",
+        secure=(request.url.scheme == "https"),
+    )
+
+def _voice_owner(request: Request, authorization: str | None = None, *, mint: bool = False) -> tuple[str | None, str | None]:
+    """Resolve the private voice-clone namespace for this caller.
+    Desktop mode is single-user local (owner=None). Cloud mode isolates profiles
+    per signed-in user or per HttpOnly mnfz_sid session cookie so visitors never
+    see, play, edit, or delete another person's voice recordings."""
+    if DESKTOP:
+        return None, None
+    if authorization and authorization.startswith("Bearer "):
+        payload = auth.verify_app_token(authorization[7:])
+        if payload and payload.get("sub"):
+            return f"u_{payload['sub']}", None
+    sid = _client_sid(request)
+    if sid:
+        return f"s_{sid}", None
+    if mint:
+        new_sid = uuid.uuid4().hex
+        return f"s_{new_sid}", new_sid
+    return _ANON_EMPTY_OWNER, None
 
 def clean_extracted_text(text: str) -> str:
     return _BIDI_CONTROL_RE.sub("", unicodedata.normalize("NFC", text or "")).strip()
@@ -286,7 +316,11 @@ def _tinyvoca_synth(text: str, voice: str, output_path: str, cancel: threading.E
 
 def _render_job(job: pipeline.Job) -> None:
     """Thread-pool body of one synthesis: engine, normalize, window, publish."""
-    text, voice, engine = job.payload
+    if len(job.payload) == 4:
+        text, voice, engine, owner = job.payload
+    else:
+        text, voice, engine = job.payload
+        owner = None
     dest = cached_path(job.key)
     tmp = os.path.join(CACHE_DIR, f"tmp_{uuid.uuid4().hex}.wav")
     started = time.perf_counter()
@@ -298,7 +332,7 @@ def _render_job(job: pipeline.Job) -> None:
         elif engine == "tinyvoca":
             _tinyvoca_synth(text, voice, tmp, job.cancel)
         elif engine == "voice_clone":
-            voice_clone.synthesize(text, voice, tmp, should_cancel=job.cancel.is_set)
+            voice_clone.synthesize(text, voice, tmp, should_cancel=job.cancel.is_set, owner=owner)
         else:
             piper_synth(text, voice, tmp, job.cancel)
         if job.cancel.is_set():
@@ -475,9 +509,9 @@ async def join_waitlist(req: WaitlistRequest):
     name = (req.name or "").strip()
     email = (req.email or "").strip().lower()
     if len(name) < 2:
-        return JSONResponse({"error": "الرجاء إدخال اسمك."}, status_code=400)
+        return JSONResponse({"error": "Please enter your name.", "code": "invalid_name"}, status_code=400)
     if not _EMAIL_RE.match(email):
-        return JSONResponse({"error": "الرجاء إدخال بريد إلكتروني صحيح."}, status_code=400)
+        return JSONResponse({"error": "Please enter a valid email address.", "code": "invalid_email"}, status_code=400)
     status = auth.add_waitlist_entry(name, email, "mnfz-desktop")
     return {"ok": True, "status": status}
 
@@ -552,8 +586,70 @@ def serve_static_asset(filename: str):
         return JSONResponse({"error": "Not found"}, status_code=404)
     return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
 
+_SAMPLE_PDF_CACHE: dict[str, bytes] = {}
+
+def _build_sample_pdf(lang: str) -> bytes:
+    if lang in _SAMPLE_PDF_CACHE:
+        return _SAMPLE_PDF_CACHE[lang]
+    doc = fitz.open()
+    page = doc.new_page(width=595, height=842)
+    if lang == "ar":
+        html = (
+            '<html lang="ar" dir="rtl"><body style="font-size:14pt;line-height:1.7;'
+            'direction:rtl;text-align:right;color:#1f1f1f;">'
+            '<h2>مرحباً بك في منفذ</h2>'
+            '<p>منفذ قارئ صوتي مجاني ومفتوح المصدر لملفات PDF باللغتين العربية والإنجليزية. '
+            'اضغط على زر التشغيل أو انقر على أي كلمة للاستماع مع تظليل متزامن.</p>'
+            '<p>يمكنك أيضاً تفعيل قلم التظليل الأحمر لإضافة ملاحظاتك الدراسية على الهامش '
+            'وتصديرها لاحقاً بسهولة.</p>'
+            '</body></html>'
+        )
+        import io
+        buf = io.BytesIO()
+        writer = fitz.DocumentWriter(buf)
+        story = fitz.Story(html)
+        rect = fitz.paper_rect("a4")
+        where = rect + (60, 60, -60, -60)
+        more = 1
+        while more:
+            dev = writer.begin_page(rect)
+            more, _ = story.place(where)
+            story.draw(dev)
+            writer.end_page()
+        writer.close()
+        data = buf.getvalue()
+    else:
+        page.insert_text((72, 84), "Welcome to Mnfz", fontsize=22)
+        page.insert_textbox(
+            fitz.Rect(72, 118, 523, 420),
+            "Mnfz is a free, open PDF-to-speech reader for English and Arabic documents. "
+            "Press Play or click any word on this page to listen with synchronized word highlighting.\n\n"
+            "Try the Red Pen tool to highlight a passage and attach a margin sticky note. "
+            "You can copy or export your study notes at any time, adjust reading speed, "
+            "and search directly inside long documents.\n\n"
+            "When you are ready, open any PDF from your device to begin reading.",
+            fontsize=13,
+        )
+        data = doc.tobytes(deflate=True)
+    doc.close()
+    _SAMPLE_PDF_CACHE[lang] = data
+    return data
+
+
+@app.get("/samples/{lang}")
+def get_sample_pdf(lang: str):
+    if lang not in ("en", "ar"):
+        raise HTTPException(status_code=404, detail="Unknown sample")
+    filename = "Mnfz-Sample-Arabic.pdf" if lang == "ar" else "Mnfz-Sample-English.pdf"
+    return Response(
+        content=_build_sample_pdf(lang),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"', "Cache-Control": "public, max-age=3600"},
+    )
+
+
 @app.get("/voices")
-def list_voices():
+def list_voices(request: Request, debug: int = 0, authorization: str | None = Header(None)):
     voices = []
     # Piper: each .onnx in models/
     try:
@@ -571,7 +667,7 @@ def list_voices():
     kokoro_status = kokoro_voice.availability()
     if kokoro_status["available"]:
         voices.extend(kokoro_voice.list_voices())
-    elif not DESKTOP:
+    elif debug and not DESKTOP:
         voices.append({
             "name": "",
             "engine": "kokoro",
@@ -580,13 +676,14 @@ def list_voices():
             "placeholder": True,
             "diagnostics": kokoro_status,
         })
-    # Azure Arabic neural voices, if credentials are configured.
-    if not DESKTOP:
+    # Azure Arabic neural voices, only when actually enabled (never leak dev placeholders).
+    if not DESKTOP and azure_voice.is_available():
         voices.extend(azure_voice.list_voices())
     # tiny-voca Arabic voice, if its model files are in models/.
     voices.extend(tinyvoca_voice.list_voices())
-    # Local user voice clone (Qwen3-TTS MLX on-device).
-    voices.extend(voice_clone.list_voices())
+    # Voice clone profiles scoped to this caller on cloud (or local on desktop).
+    owner, _ = _voice_owner(request, authorization, mint=False)
+    voices.extend(voice_clone.list_voices(owner=owner))
     return {"voices": voices, "kokoro": kokoro_status}
 
 _ALEFS = frozenset("اأإآ")
@@ -638,9 +735,23 @@ def _page_words(doc, index: int) -> tuple[list, float, float]:
     words = page.get_text("words", textpage=textpage)
     return _fix_reversed_lam_alef(page, textpage, words), page.rect.width, page.rect.height
 
-def _read_pdf(pdf_bytes: bytes) -> list[tuple[list, float, float]]:
+class _PdfError(Exception):
+    def __init__(self, status: int, message: str, code: str):
+        self.status = status
+        self.message = message
+        self.code = code
+
+
+def _read_pdf(pdf_bytes: bytes, password: str = "") -> list[tuple[list, float, float]]:
     with _fitz_lock:
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        try:
+            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        except Exception as exc:
+            raise _PdfError(400, "Could not open this PDF file. It may be corrupted.", "invalid_pdf") from exc
+        if doc.needs_pass:
+            if not password or not doc.authenticate(password):
+                doc.close()
+                raise _PdfError(422, "This PDF is password-protected.", "password_required")
         total = len(doc)
     try:
         pages = []
@@ -653,8 +764,8 @@ def _read_pdf(pdf_bytes: bytes) -> list[tuple[list, float, float]]:
         with _fitz_lock:
             doc.close()
 
-def _parse_pdf(pdf_bytes: bytes) -> tuple[int, list[dict]]:
-    raw_pages = _read_pdf(pdf_bytes)
+def _parse_pdf(pdf_bytes: bytes, password: str = "") -> tuple[int, list[dict]]:
+    raw_pages = _read_pdf(pdf_bytes, password=password)
     total_pages = len(raw_pages)
 
     pages_raw = []
@@ -719,15 +830,18 @@ def _parse_pdf(pdf_bytes: bytes) -> tuple[int, list[dict]]:
                       "width": pd["width"], "height": pd["height"]})
     return total_pages, pages
 
-def _parse_and_encode(pdf_bytes: bytes, doc_id: str) -> tuple[list[dict], bytes]:
+def _parse_and_encode(pdf_bytes: bytes, doc_id: str, password: str = "") -> tuple[list[dict], bytes]:
     """Encodes here, page by page: FastAPI would encode a large result on the event loop."""
-    total_pages, pages = _parse_pdf(pdf_bytes)
+    total_pages, pages = _parse_pdf(pdf_bytes, password=password)
+    word_count = sum(len(p["words"]) for p in pages)
     encoded = ",".join(json.dumps(page, ensure_ascii=False, separators=(",", ":")) for page in pages)
-    return pages, f'{{"doc_id":"{doc_id}","total_pages":{total_pages},"pages":[{encoded}]}}'.encode("utf-8")
+    return pages, f'{{"doc_id":"{doc_id}","total_pages":{total_pages},"word_count":{word_count},"pages":[{encoded}]}}'.encode("utf-8")
 
-def _render_page_png(pdf_bytes: bytes, page_num: int, scale: float) -> bytes | None:
+def _render_page_png(pdf_bytes: bytes, page_num: int, scale: float, password: str = "") -> bytes | None:
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     try:
+        if doc.needs_pass and password:
+            doc.authenticate(password)
         if page_num < 1 or page_num > len(doc):
             return None
         pix = doc[page_num - 1].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
@@ -737,25 +851,30 @@ def _render_page_png(pdf_bytes: bytes, page_num: int, scale: float) -> bytes | N
 
 @app.post("/extract")
 async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
-                      file: UploadFile = File(...), authorization: str | None = Header(None)):
+                      file: UploadFile = File(...), password: str = Form(""),
+                      authorization: str | None = Header(None)):
     pdf_bytes = await file.read()
+    if len(pdf_bytes) > MAX_PDF_BYTES:
+        mb = MAX_PDF_BYTES // (1024 * 1024)
+        return JSONResponse({"error": f"PDF file is too large (max {mb} MB).", "code": "file_too_large"}, status_code=413)
+    if not pdf_bytes:
+        return JSONResponse({"error": "The uploaded file is empty.", "code": "empty_file"}, status_code=400)
     doc_id = hashlib.sha256(pdf_bytes).hexdigest()
     # Bind this upload to the caller's private session. Mint a session id on
     # first upload; only this session may later render the PDF's page images.
     existing_sid = _client_sid(request)
     sid = existing_sid or uuid.uuid4().hex
-    remember_pdf_for_render(doc_id, pdf_bytes, sid)
-    pages, body = await anyio.to_thread.run_sync(_parse_and_encode, pdf_bytes, doc_id)
+    try:
+        pages, body = await anyio.to_thread.run_sync(_parse_and_encode, pdf_bytes, doc_id, password)
+    except _PdfError as err:
+        return JSONResponse({"error": err.message, "code": err.code}, status_code=err.status)
+    remember_pdf_for_render(doc_id, pdf_bytes, sid, password=password)
 
     if PREWARM_PARAGRAPHS > 0:
         background_tasks.add_task(_prewarm_document, pages, _saved_voice(authorization))
     response = Response(content=body, media_type="application/json")
     if not existing_sid:
-        response.set_cookie(
-            _SID_COOKIE, sid,
-            max_age=_SID_MAX_AGE, httponly=True, samesite="lax",
-            secure=(request.url.scheme == "https"),
-        )
+        _set_sid_cookie(response, request, sid)
     return response
 
 @app.get("/page-image/{doc_id}/{page_num}")
@@ -767,9 +886,10 @@ def page_image(doc_id: str, page_num: int, request: Request, scale: float = 1.6)
     # this PDF (cookie set by /extract). Other users get 404 even with a valid
     # doc_id. <img> requests can't carry the JWT header, so ownership is by cookie.
     sid = _client_sid(request)
-    pdf_bytes = cached_pdf_for_render(doc_id, sid)
-    if pdf_bytes is None:
+    cached_entry = cached_pdf_for_render(doc_id, sid)
+    if cached_entry is None:
         raise HTTPException(status_code=404, detail="PDF render cache expired; reload the PDF")
+    pdf_bytes, pdf_password = cached_entry
 
     try:
         scale = float(scale or 1.6)
@@ -777,7 +897,7 @@ def page_image(doc_id: str, page_num: int, request: Request, scale: float = 1.6)
         raise HTTPException(status_code=400, detail="Invalid scale")
     scale = max(_MIN_RENDER_SCALE, min(scale, _MAX_RENDER_SCALE))
     with _fitz_lock:
-        png = _render_page_png(pdf_bytes, page_num, scale)
+        png = _render_page_png(pdf_bytes, page_num, scale, password=pdf_password)
     if png is None:
         raise HTTPException(status_code=404, detail="Page not found")
     return Response(
@@ -803,7 +923,7 @@ async def _validation_error(request: Request, exc: RequestValidationError):
     return await request_validation_exception_handler(request, exc)
 
 
-def _voice_is_known(voice: str, engine: str) -> bool:
+def _voice_is_known(voice: str, engine: str, owner: str | None = None) -> bool:
     if not voice:
         return True
     if engine == "kokoro":
@@ -813,7 +933,7 @@ def _voice_is_known(voice: str, engine: str) -> bool:
     if engine == "tinyvoca":
         return voice in tinyvoca_voice.voice_names()
     if engine == "voice_clone":
-        return voice in voice_clone.voice_names()
+        return voice in voice_clone.voice_names(owner=owner)
     return voice in _piper_voice_names()
 
 
@@ -824,7 +944,7 @@ def _piper_voice_names() -> list[str]:
         return []
 
 
-def _check_request(raw_text: str, voice: str, raw_engine: str) -> tuple[str, str, str, str]:
+def _check_request(raw_text: str, voice: str, raw_engine: str, owner: str | None = None) -> tuple[str, str, str, str]:
     """Validate one synthesis request; returns (text, voice, engine, cache key)."""
     engine = (raw_engine or "piper").lower()
     if engine not in ENGINES:
@@ -834,20 +954,23 @@ def _check_request(raw_text: str, voice: str, raw_engine: str) -> tuple[str, str
         raise _Rejected(400, "No text")
     if len(text) > SYNTH_MAX_CHARS:
         raise _Rejected(422, f"Text too long (max {SYNTH_MAX_CHARS} characters)")
-    key = cache_key(text, voice, engine)
+    key = cache_key(text, voice, engine, owner=owner)
     # Azure neural TTS bills per character — refuse unless explicitly
     # enabled (AZURE_TTS_ENABLED=1), so it can never be hit by accident.
     if engine == "azure" and not azure_voice.is_available() and not os.path.exists(cached_path(key)):
         raise _Rejected(403, "Azure TTS is disabled. Set AZURE_TTS_ENABLED=1 to enable paid Azure voices.")
-    if not _voice_is_known(voice, engine):
+    if engine == "voice_clone":
+        if voice and voice not in voice_clone.voice_names(owner=owner):
+            raise _Rejected(422, f"Unknown voice: {voice}")
+    elif not _voice_is_known(voice, engine):
         raise _Rejected(422, f"Unknown voice: {voice}")
     if engine == "tinyvoca" and not tinyvoca_voice.is_available() and not os.path.exists(cached_path(key)):
         raise _Rejected(503, "The tiny-voca voice is not installed on this server.")
     if engine == "voice_clone" and not os.path.exists(cached_path(key)):
         if not voice_clone.is_available():
-            raise _Rejected(503, "محرك استنساخ الصوت المحلي غير متاح على هذا الجهاز.")
-        if voice_clone.resolve_profile_for_voice(voice) is None:
-            raise _Rejected(404, "لم يتم إنشاء بصمة صوتية بعد. أنشئ بصمتك الصوتية أولاً.")
+            raise _Rejected(503, "Voice cloning engine is not available on this server.")
+        if voice_clone.resolve_profile_for_voice(voice, owner=owner) is None:
+            raise _Rejected(404, "No voice profile found. Create a voice profile first.")
     return text, voice, engine, key
 
 
@@ -868,27 +991,29 @@ def _charge(client: str, text: str, engine: str, key: str) -> None:
         raise _Rejected(429, "Too many synthesis requests", retry_after=math.ceil(wait))
 
 
-async def _ensure_cached(text: str, voice: str, engine: str, key: str, priority: int) -> bool:
+async def _ensure_cached(text: str, voice: str, engine: str, key: str, priority: int, owner: str | None = None) -> bool:
     """Make sure `key` is in the cache. Returns True if it was already there."""
     dest = cached_path(key)
     if os.path.exists(dest):
         pipeline.touch(dest)
         return True
-    await _scheduler.run(key, (text, voice, engine), priority)
+    payload = (text, voice, engine, owner) if engine == "voice_clone" else (text, voice, engine)
+    await _scheduler.run(key, payload, priority)
     return False
 
 
 @app.post("/synthesize")
-async def synthesize(req: SynthRequest, request: Request):
+async def synthesize(req: SynthRequest, request: Request, authorization: str | None = Header(None)):
+    owner, _ = _voice_owner(request, authorization, mint=False)
     try:
-        text, voice, engine, key = _check_request(req.text, req.voice, req.engine)
+        text, voice, engine, key = _check_request(req.text, req.voice, req.engine, owner=owner)
         _charge(_client_ip(request), text, engine, key)
     except _Rejected as r:
         headers = {"Retry-After": str(r.retry_after)} if r.retry_after else None
         return JSONResponse({"error": r.message}, status_code=r.status, headers=headers)
 
     try:
-        await _ensure_cached(text, voice, engine, key, pipeline.PRIORITY_PLAYBACK)
+        await _ensure_cached(text, voice, engine, key, pipeline.PRIORITY_PLAYBACK, owner=owner)
     except pipeline.SynthTimeout:
         return JSONResponse({"error": f"{engine} synthesis timed out"}, status_code=503)
     except Exception as e:
@@ -896,11 +1021,11 @@ async def synthesize(req: SynthRequest, request: Request):
     return FileResponse(cached_path(key), media_type="audio/wav")
 
 
-async def _chunk_result(chunk: SynthChunk, priority: int, client: str) -> dict:
+async def _chunk_result(chunk: SynthChunk, priority: int, client: str, owner: str | None = None) -> dict:
     try:
-        text, voice, engine, key = _check_request(chunk.text, chunk.voice, chunk.engine)
+        text, voice, engine, key = _check_request(chunk.text, chunk.voice, chunk.engine, owner=owner)
         _charge(client, text, engine, key)
-        cached = await _ensure_cached(text, voice, engine, key, priority)
+        cached = await _ensure_cached(text, voice, engine, key, priority, owner=owner)
     except _Rejected as r:
         line = {"id": chunk.id, "status": "error", "error": r.message, "code": r.status}
         return {**line, "retry_after": r.retry_after} if r.retry_after else line
@@ -918,17 +1043,18 @@ async def _chunk_result(chunk: SynthChunk, priority: int, client: str) -> dict:
 
 
 @app.post("/synthesize/chunks")
-async def synthesize_chunks(req: SynthChunksRequest, request: Request):
+async def synthesize_chunks(req: SynthChunksRequest, request: Request, authorization: str | None = Header(None)):
     if not 1 <= len(req.chunks) <= SYNTH_MAX_CHUNKS:
         return JSONResponse({"error": f"Send between 1 and {SYNTH_MAX_CHUNKS} chunks"}, status_code=422)
 
     priority = pipeline.PRIORITY_PLAYBACK if req.foreground else pipeline.PRIORITY_PREFETCH
     client = _client_ip(request)
+    owner, _ = _voice_owner(request, authorization, mint=False)
 
     async def lines():
         # Cancelling these on disconnect releases their scheduler jobs, which
         # is what stops work nobody is waiting for any more.
-        tasks = [asyncio.create_task(_chunk_result(c, priority, client)) for c in req.chunks]
+        tasks = [asyncio.create_task(_chunk_result(c, priority, client, owner=owner)) for c in req.chunks]
         try:
             for finished in asyncio.as_completed(tasks):
                 yield json.dumps(await finished, ensure_ascii=False) + "\n"
@@ -1024,17 +1150,17 @@ def voice_studio_page():
     return HTMLResponse(html, headers={"Cache-Control": "no-store, max-age=0"})
 
 
-def _voice_clone_state_payload() -> dict:
+def _voice_clone_state_payload(owner: str | None = None) -> dict:
     avail = voice_clone.availability()
-    profiles = [voice_clone.public_profile_view(p) for p in voice_clone.list_profiles()]
-    active = voice_clone.get_active_profile()
+    profiles = [voice_clone.public_profile_view(p, owner=owner) for p in voice_clone.list_profiles(owner=owner)]
+    active = voice_clone.get_active_profile(owner=owner)
     return {
         "available": avail["available"],
         "missing": avail["missing"],
-        "has_local_rayis_preset": avail["has_local_rayis_preset"],
+        "has_local_rayis_preset": avail["has_local_rayis_preset"] if DESKTOP else False,
         "profiles": profiles,
         "active_profile_id": active["id"] if active else None,
-        "active_profile": voice_clone.public_profile_view(active) if active else None,
+        "active_profile": voice_clone.public_profile_view(active, owner=owner) if active else None,
         "defaults": voice_clone.DEFAULT_SETTINGS,
         "tone_presets": voice_clone.TONE_PRESETS,
         "calibration_scripts": voice_clone.CALIBRATION_SCRIPTS,
@@ -1042,13 +1168,17 @@ def _voice_clone_state_payload() -> dict:
 
 
 @app.get("/voice-clone/state")
-def get_voice_clone_state():
-    return _voice_clone_state_payload()
+def get_voice_clone_state(request: Request, authorization: str | None = Header(None)):
+    owner, _ = _voice_owner(request, authorization, mint=False)
+    return _voice_clone_state_payload(owner=owner)
 
 
 @app.post("/voice-clone/warm")
-def warm_voice_clone_endpoint():
-    """Fire-and-forget: wake the cloud GPU worker (no-op on local MLX)."""
+def warm_voice_clone_endpoint(request: Request, authorization: str | None = Header(None)):
+    """Fire-and-forget: wake the cloud GPU worker only if the caller owns a profile."""
+    owner, _ = _voice_owner(request, authorization, mint=False)
+    if not DESKTOP and not voice_clone.list_profiles(owner=owner):
+        return {"ok": True}
     try:
         voice_clone.warm_remote()
     except Exception as e:  # never fail the UI over a warm-up
@@ -1058,12 +1188,25 @@ def warm_voice_clone_endpoint():
 
 @app.post("/voice-clone/enroll")
 async def enroll_voice_clone(
+    request: Request,
     audio: UploadFile = File(...),
-    name: str = Form("صوتي الشخصي"),
+    name: str = Form("My Voice"),
     ref_text: str = Form(...),
     script_id: str = Form("storyteller_en"),
     replace_profile_id: str = Form(""),
+    consent: str = Form("true"),
+    authorization: str | None = Header(None),
 ):
+    if str(consent).strip().lower() in ("false", "0", "no", ""):
+        return JSONResponse({"error": "You must confirm you have permission to clone this voice."}, status_code=400)
+    wait = _synth_limit.take(_client_ip(request), 1500)
+    if wait > 0:
+        return JSONResponse(
+            {"error": "Too many voice requests. Please wait a moment."},
+            status_code=429,
+            headers={"Retry-After": str(math.ceil(wait))},
+        )
+    owner, new_sid = _voice_owner(request, authorization, mint=True)
     raw_bytes = await audio.read()
     try:
         prof = await anyio.to_thread.run_sync(
@@ -1074,18 +1217,24 @@ async def enroll_voice_clone(
             ref_text,
             script_id,
             replace_profile_id.strip() or None,
+            owner,
         )
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
-    return {
+    resp = JSONResponse({
         "ok": True,
-        "profile": voice_clone.public_profile_view(prof),
-        "state": _voice_clone_state_payload(),
-    }
+        "profile": voice_clone.public_profile_view(prof, owner=owner),
+        "state": _voice_clone_state_payload(owner=owner),
+    })
+    if new_sid:
+        _set_sid_cookie(resp, request, new_sid)
+    return resp
 
 
 @app.post("/voice-clone/import-rayis")
 async def import_rayis_local_voice():
+    if os.environ.get("MNFZ_MODAL_GPU_VOICE") == "1" or not DESKTOP:
+        raise HTTPException(status_code=404, detail="Not available")
     try:
         prof = await anyio.to_thread.run_sync(voice_clone.import_local_rayis_voice)
     except Exception as exc:
@@ -1098,53 +1247,67 @@ async def import_rayis_local_voice():
 
 
 @app.post("/voice-clone/activate/{profile_id}")
-def activate_voice_clone_profile(profile_id: str):
+def activate_voice_clone_profile(profile_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, _ = _voice_owner(request, authorization, mint=False)
     try:
-        prof = voice_clone.set_active_profile(profile_id)
+        prof = voice_clone.set_active_profile(profile_id, owner=owner)
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=404)
     return {
         "ok": True,
-        "profile": voice_clone.public_profile_view(prof),
-        "state": _voice_clone_state_payload(),
+        "profile": voice_clone.public_profile_view(prof, owner=owner),
+        "state": _voice_clone_state_payload(owner=owner),
     }
 
 
 @app.put("/voice-clone/profiles/{profile_id}/settings")
-def update_voice_clone_settings(profile_id: str, req: VoiceCloneSettingsRequest):
+def update_voice_clone_settings(profile_id: str, req: VoiceCloneSettingsRequest,
+                                request: Request, authorization: str | None = Header(None)):
+    owner, _ = _voice_owner(request, authorization, mint=False)
     try:
         patch = {"settings": req.settings}
         if req.name is not None:
             patch["name"] = req.name
-        prof = voice_clone.update_profile_settings(profile_id, patch)
+        prof = voice_clone.update_profile_settings(profile_id, patch, owner=owner)
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     return {
         "ok": True,
-        "profile": voice_clone.public_profile_view(prof),
-        "state": _voice_clone_state_payload(),
+        "profile": voice_clone.public_profile_view(prof, owner=owner),
+        "state": _voice_clone_state_payload(owner=owner),
     }
 
 
 @app.delete("/voice-clone/profiles/{profile_id}")
-def remove_voice_clone_profile(profile_id: str):
-    voice_clone.delete_profile(profile_id)
-    return {"ok": True, "state": _voice_clone_state_payload()}
+def remove_voice_clone_profile(profile_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, _ = _voice_owner(request, authorization, mint=False)
+    voice_clone.delete_profile(profile_id, owner=owner)
+    return {"ok": True, "state": _voice_clone_state_payload(owner=owner)}
 
 
 @app.get("/voice-clone/profiles/{profile_id}/ref-audio")
-def serve_voice_clone_ref_audio(profile_id: str):
-    prof = voice_clone.load_profile(profile_id)
+def serve_voice_clone_ref_audio(profile_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, _ = _voice_owner(request, authorization, mint=False)
+    prof = voice_clone.load_profile(profile_id, owner=owner)
     if not prof or not os.path.isfile(prof["ref_wav"]):
         raise HTTPException(status_code=404, detail="Reference audio not found")
     return FileResponse(prof["ref_wav"], media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 @app.post("/voice-clone/preview-line")
-async def preview_voice_clone_line(req: VoiceClonePreviewRequest):
+async def preview_voice_clone_line(req: VoiceClonePreviewRequest, request: Request,
+                                   authorization: str | None = Header(None)):
+    owner, _ = _voice_owner(request, authorization, mint=False)
+    wait = _synth_limit.take(_client_ip(request), max(100, len(req.text or "") * 4))
+    if wait > 0:
+        return JSONResponse(
+            {"error": "Too many preview requests. Please wait a moment."},
+            status_code=429,
+            headers={"Retry-After": str(math.ceil(wait))},
+        )
     try:
         meta = await anyio.to_thread.run_sync(
-            voice_clone.preview_sentence, req.text, req.voice, req.overrides
+            voice_clone.preview_sentence, req.text, req.voice, req.overrides, owner
         )
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
@@ -1152,23 +1315,35 @@ async def preview_voice_clone_line(req: VoiceClonePreviewRequest):
 
 
 @app.post("/voice-clone/profiles/{profile_id}/duplicate")
-def duplicate_voice_clone_profile(profile_id: str, req: VoiceCloneDuplicateRequest):
+def duplicate_voice_clone_profile(profile_id: str, req: VoiceCloneDuplicateRequest,
+                                  request: Request, authorization: str | None = Header(None)):
+    owner, _ = _voice_owner(request, authorization, mint=False)
     try:
-        prof = voice_clone.duplicate_profile(profile_id, req.name or None)
+        prof = voice_clone.duplicate_profile(profile_id, req.name or None, owner=owner)
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     return {
         "ok": True,
-        "profile": voice_clone.public_profile_view(prof),
-        "state": _voice_clone_state_payload(),
+        "profile": voice_clone.public_profile_view(prof, owner=owner),
+        "state": _voice_clone_state_payload(owner=owner),
     }
 
 
 @app.post("/voice-clone/export")
-async def export_voice_clone_script(req: VoiceCloneExportRequest):
+async def export_voice_clone_script(req: VoiceCloneExportRequest, request: Request,
+                                    authorization: str | None = Header(None)):
+    owner, _ = _voice_owner(request, authorization, mint=False)
+    total_chars = sum(len(str(line.get("text", ""))) for line in (req.lines or []))
+    wait = _synth_limit.take(_client_ip(request), max(200, total_chars * 4))
+    if wait > 0:
+        return JSONResponse(
+            {"error": "Too many export requests. Please wait a moment."},
+            status_code=429,
+            headers={"Retry-After": str(math.ceil(wait))},
+        )
     try:
         out_path = await anyio.to_thread.run_sync(
-            voice_clone.export_studio_script, req.voice, req.lines, req.format
+            voice_clone.export_studio_script, req.voice, req.lines, req.format, owner
         )
     except Exception as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
@@ -1180,10 +1355,11 @@ async def export_voice_clone_script(req: VoiceCloneExportRequest):
 
 
 @app.get("/voice-clone/exports/{filename}")
-def serve_voice_clone_export(filename: str):
+def serve_voice_clone_export(filename: str, request: Request, authorization: str | None = Header(None)):
     if not re.fullmatch(r"mnfz_voice_[0-9]+_[0-9a-f]{6}\.(?:mp3|wav)", filename or ""):
         raise HTTPException(status_code=404, detail="Export not found")
-    target = voice_clone.CLONES_DIR / "exports" / filename
+    owner, _ = _voice_owner(request, authorization, mint=False)
+    target = voice_clone._exports_dir(owner) / filename
     if not target.is_file():
         raise HTTPException(status_code=404, detail="Export not found")
     media = "audio/mpeg" if filename.endswith(".mp3") else "audio/wav"
@@ -1196,10 +1372,11 @@ def serve_voice_clone_export(filename: str):
 
 
 @app.get("/voice-clone/previews/{filename}")
-def serve_voice_clone_preview(filename: str):
+def serve_voice_clone_preview(filename: str, request: Request, authorization: str | None = Header(None)):
     if not re.fullmatch(r"preview_[0-9a-f]{20}\.wav", filename or ""):
         raise HTTPException(status_code=404, detail="Preview not found")
-    target = voice_clone.PREVIEWS_DIR / filename
+    owner, _ = _voice_owner(request, authorization, mint=False)
+    target = voice_clone._previews_dir(owner) / filename
     if not target.is_file():
         raise HTTPException(status_code=404, detail="Preview not found")
     return FileResponse(str(target), media_type="audio/wav", headers={"Cache-Control": "no-cache"})

@@ -40,9 +40,39 @@ CLONES_DIR = Path(os.environ.get("MNFZ_VOICE_CLONES_DIR", str(HERE / "voice_clon
 PROFILES_DIR = CLONES_DIR / "profiles"
 PREVIEWS_DIR = CLONES_DIR / "previews"
 STATE_FILE = CLONES_DIR / "state.json"
+MAX_ENROLL_BYTES = 25 * 1024 * 1024  # 25 MB max audio upload
 
 for _d in (PROFILES_DIR, PREVIEWS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
+
+
+def _owner_root(owner: str | None = None) -> Path:
+    """Return the storage root for a voice-clone owner namespace.
+    Desktop / local mode passes owner=None (uses CLONES_DIR directly).
+    Cloud mode passes a per-user or per-session owner id so users never see
+    each other's voice recordings or profiles."""
+    if not owner:
+        return CLONES_DIR
+    safe = re.sub(r"[^a-zA-Z0-9_-]", "", owner)
+    if not safe:
+        raise ValueError("Invalid owner id")
+    return CLONES_DIR / "owners" / safe
+
+
+def _profiles_dir(owner: str | None = None) -> Path:
+    return PROFILES_DIR if not owner else _owner_root(owner) / "profiles"
+
+
+def _previews_dir(owner: str | None = None) -> Path:
+    return PREVIEWS_DIR if not owner else _owner_root(owner) / "previews"
+
+
+def _exports_dir(owner: str | None = None) -> Path:
+    return _owner_root(owner) / "exports"
+
+
+def _state_file(owner: str | None = None) -> Path:
+    return STATE_FILE if not owner else _owner_root(owner) / "state.json"
 
 SETUP_VOICE_ID = "__setup_clone__"
 
@@ -196,30 +226,32 @@ def is_available() -> bool:
     return availability()["available"]
 
 
-def _read_state() -> dict:
-    if not STATE_FILE.exists():
+def _read_state(owner: str | None = None) -> dict:
+    sf = _state_file(owner)
+    if not sf.exists():
         return {"active_profile_id": None}
     try:
-        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        return json.loads(sf.read_text(encoding="utf-8"))
     except Exception:
         return {"active_profile_id": None}
 
 
-def _write_state(data: dict) -> None:
-    CLONES_DIR.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+def _write_state(data: dict, owner: str | None = None) -> None:
+    sf = _state_file(owner)
+    sf.parent.mkdir(parents=True, exist_ok=True)
+    sf.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def _profile_dir(pid: str) -> Path:
+def _profile_dir(pid: str, owner: str | None = None) -> Path:
     safe = re.sub(r"[^a-zA-Z0-9_-]", "", pid or "")
     if not safe:
         raise ValueError("Invalid profile id")
-    return PROFILES_DIR / safe
+    return _profiles_dir(owner) / safe
 
 
-def load_profile(pid: str) -> dict | None:
+def load_profile(pid: str, owner: str | None = None) -> dict | None:
     try:
-        pdir = _profile_dir(pid)
+        pdir = _profile_dir(pid, owner=owner)
     except ValueError:
         return None
     meta_path = pdir / "profile.json"
@@ -235,9 +267,9 @@ def load_profile(pid: str) -> dict | None:
         return None
 
 
-def save_profile(profile: dict) -> dict:
+def save_profile(profile: dict, owner: str | None = None) -> dict:
     pid = profile["id"]
-    pdir = _profile_dir(pid)
+    pdir = _profile_dir(pid, owner=owner)
     pdir.mkdir(parents=True, exist_ok=True)
     profile["settings"] = {**DEFAULT_SETTINGS, **(profile.get("settings") or {})}
     profile["updated_at"] = time.time()
@@ -249,24 +281,25 @@ def save_profile(profile: dict) -> dict:
     return profile
 
 
-def list_profiles() -> list[dict]:
+def list_profiles(owner: str | None = None) -> list[dict]:
     items = []
-    if not PROFILES_DIR.exists():
+    pdir = _profiles_dir(owner)
+    if not pdir.exists():
         return items
-    for sub in PROFILES_DIR.iterdir():
+    for sub in pdir.iterdir():
         if not sub.is_dir():
             continue
-        p = load_profile(sub.name)
+        p = load_profile(sub.name, owner=owner)
         if p:
             items.append(p)
     items.sort(key=lambda x: x.get("updated_at", 0), reverse=True)
     return items
 
 
-def public_profile_view(p: dict) -> dict:
+def public_profile_view(p: dict, owner: str | None = None) -> dict:
     return {
         "id": p["id"],
-        "name": p.get("name", "صوتي الشخصي"),
+        "name": p.get("name", "My Voice"),
         "ref_text": p.get("ref_text", ""),
         "script_id": p.get("script_id", "custom"),
         "duration_sec": p.get("duration_sec", 0),
@@ -274,16 +307,16 @@ def public_profile_view(p: dict) -> dict:
         "created_at": p.get("created_at", 0),
         "updated_at": p.get("updated_at", 0),
         "settings": p.get("settings", dict(DEFAULT_SETTINGS)),
-        "signature": voice_signature(p["id"]),
+        "signature": voice_signature(p["id"], owner=owner),
         "ref_audio_url": f"/voice-clone/profiles/{p['id']}/ref-audio",
     }
 
 
-def get_active_profile() -> dict | None:
-    profiles = list_profiles()
+def get_active_profile(owner: str | None = None) -> dict | None:
+    profiles = list_profiles(owner=owner)
     if not profiles:
         return None
-    st = _read_state()
+    st = _read_state(owner=owner)
     active_id = st.get("active_profile_id")
     if active_id:
         found = next((p for p in profiles if p["id"] == active_id), None)
@@ -292,57 +325,49 @@ def get_active_profile() -> dict | None:
     return profiles[0]
 
 
-def set_active_profile(pid: str) -> dict:
-    prof = load_profile(pid)
+def set_active_profile(pid: str, owner: str | None = None) -> dict:
+    prof = load_profile(pid, owner=owner)
     if not prof:
         raise ValueError("Voice profile not found")
     with _state_lock:
-        st = _read_state()
+        st = _read_state(owner=owner)
         st["active_profile_id"] = pid
-        _write_state(st)
+        _write_state(st, owner=owner)
     return prof
 
 
-def voice_names() -> set[str]:
-    names = {p["id"] for p in list_profiles()}
+def voice_names(owner: str | None = None) -> set[str]:
+    names = {p["id"] for p in list_profiles(owner=owner)}
     names.add("my_voice")
     return names
 
 
-def resolve_profile_for_voice(voice: str) -> dict | None:
+def resolve_profile_for_voice(voice: str, owner: str | None = None) -> dict | None:
     if not voice or voice == "my_voice":
-        return get_active_profile()
-    return load_profile(voice) or get_active_profile()
+        return get_active_profile(owner=owner)
+    return load_profile(voice, owner=owner) or get_active_profile(owner=owner)
 
 
-def voice_signature(voice: str) -> str:
-    prof = resolve_profile_for_voice(voice)
+def voice_signature(voice: str, owner: str | None = None) -> str:
+    prof = resolve_profile_for_voice(voice, owner=owner)
     if not prof:
         return "uncloned"
     ref_path = Path(prof["ref_wav"])
     mtime = round(ref_path.stat().st_mtime, 3) if ref_path.exists() else 0
     payload = json.dumps(
-        {"id": prof["id"], "mtime": mtime, "settings": prof.get("settings", {})},
+        {"owner": owner or "", "id": prof["id"], "mtime": mtime, "settings": prof.get("settings", {})},
         sort_keys=True,
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:12]
 
 
-def list_voices() -> list[dict]:
+def list_voices(owner: str | None = None) -> list[dict]:
     """Catalog entries returned to Mnfz's `/voices` dropdown."""
     status = availability()
     if not status["available"]:
-        return [
-            {
-                "name": "",
-                "engine": "voice_clone",
-                "label": "استنساخ الصوت غير متاح على هذا الجهاز",
-                "disabled": True,
-                "placeholder": True,
-            }
-        ]
+        return []
 
-    profiles = list_profiles()
+    profiles = list_profiles(owner=owner)
     entries: list[dict] = []
     if not profiles:
         entries.append(
@@ -355,7 +380,7 @@ def list_voices() -> list[dict]:
             }
         )
     else:
-        active = get_active_profile()
+        active = get_active_profile(owner=owner)
         for p in profiles:
             is_act = active and p["id"] == active["id"]
             star = " (Active)" if is_act and len(profiles) > 1 else ""
@@ -365,7 +390,7 @@ def list_voices() -> list[dict]:
                     "engine": "voice_clone",
                     "label": f"Use My Voice — {p.get('name', 'My Voice')}{star}",
                     "cloned": True,
-                    "signature": voice_signature(p["id"]),
+                    "signature": voice_signature(p["id"], owner=owner),
                 }
             )
         entries.append(
@@ -403,17 +428,20 @@ def enroll_voice(
     ref_text: str,
     script_id: str = "storyteller_en",
     replace_profile_id: str | None = None,
+    owner: str | None = None,
 ) -> dict:
     if not shutil.which("ffmpeg"):
-        raise RuntimeError("FFmpeg is required to process voice recordings locally.")
+        raise RuntimeError("FFmpeg is required to process voice recordings.")
     clean_text = " ".join((ref_text or "").strip().split())
     if len(clean_text) < 8:
-        raise ValueError("يرجى إدخال النص المقروء في التسجيل لمطابقة مخارج الحروف بدقة.")
+        raise ValueError("Please enter the transcript spoken in the recording (at least 8 characters).")
     if not audio_bytes or len(audio_bytes) < 1000:
-        raise ValueError("الملف الصوتي فارغ أو قصير جداً.")
+        raise ValueError("The audio recording is empty or too short.")
+    if len(audio_bytes) > MAX_ENROLL_BYTES:
+        raise ValueError("The audio file is too large (max 25 MB).")
 
-    pid = replace_profile_id if (replace_profile_id and load_profile(replace_profile_id)) else f"vc_{uuid.uuid4().hex[:8]}"
-    pdir = _profile_dir(pid)
+    pid = replace_profile_id if (replace_profile_id and load_profile(replace_profile_id, owner=owner)) else f"vc_{uuid.uuid4().hex[:8]}"
+    pdir = _profile_dir(pid, owner=owner)
     pdir.mkdir(parents=True, exist_ok=True)
 
     ext = Path(filename or "recording.webm").suffix or ".webm"
@@ -451,7 +479,7 @@ def enroll_voice(
             text=True,
         )
         if proc.returncode != 0 or not out_wav.exists():
-            raise ValueError(f"تعذّر معالجة التسجيل الصوتي: {(proc.stderr or '').strip()[:200]}")
+            raise ValueError(f"Could not process the audio recording: {(proc.stderr or '').strip()[:200]}")
     finally:
         try:
             raw_in.unlink(missing_ok=True)
@@ -462,7 +490,7 @@ def enroll_voice(
     if dur < 2.2:
         out_wav.unlink(missing_ok=True)
         raise ValueError(
-            f"التسجيل قصير جداً ({dur:.1f} ثانية). يرجى قراءة النص لمدة ٦ إلى ١٥ ثانية على الأقل."
+            f"Recording is too short ({dur:.1f}s). Please record at least 6 to 15 seconds."
         )
     if dur > 32.0:
         # Keep the cleanest first 22 seconds so Qwen3-TTS ICL context stays snappy
@@ -486,11 +514,11 @@ def enroll_voice(
         trimmed_wav.replace(out_wav)
         dur, peaks = _wav_peaks_and_duration(out_wav)
 
-    existing = load_profile(pid)
+    existing = load_profile(pid, owner=owner)
     now = time.time()
     profile = {
         "id": pid,
-        "name": (name or "").strip() or "صوتي الشخصي",
+        "name": (name or "").strip() or "My Voice",
         "ref_text": clean_text,
         "script_id": script_id or "custom",
         "duration_sec": dur,
@@ -499,8 +527,8 @@ def enroll_voice(
         "updated_at": now,
         "settings": existing["settings"] if existing else dict(DEFAULT_SETTINGS),
     }
-    save_profile(profile)
-    set_active_profile(pid)
+    save_profile(profile, owner=owner)
+    set_active_profile(pid, owner=owner)
     return profile
 
 
@@ -550,18 +578,18 @@ def import_local_rayis_voice(custom_name: str | None = None) -> dict:
     return profile
 
 
-def duplicate_profile(pid: str, new_name: str | None = None) -> dict:
-    src = load_profile(pid)
+def duplicate_profile(pid: str, new_name: str | None = None, owner: str | None = None) -> dict:
+    src = load_profile(pid, owner=owner)
     if not src:
-        raise ValueError("البصمة الأصلية غير موجودة.")
+        raise ValueError("Source voice profile not found.")
     new_id = f"vc_{uuid.uuid4().hex[:8]}"
-    dst_dir = _profile_dir(new_id)
+    dst_dir = _profile_dir(new_id, owner=owner)
     dst_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src["ref_wav"], dst_dir / "ref.wav")
     now = time.time()
     cloned = {
         "id": new_id,
-        "name": (new_name or "").strip() or f"{src.get('name', 'بصمتي')} (نسخة)",
+        "name": (new_name or "").strip() or f"{src.get('name', 'My Voice')} (Copy)",
         "ref_text": src.get("ref_text", ""),
         "script_id": src.get("script_id", "custom"),
         "duration_sec": src.get("duration_sec", 0),
@@ -570,23 +598,25 @@ def duplicate_profile(pid: str, new_name: str | None = None) -> dict:
         "updated_at": now,
         "settings": dict(src.get("settings") or DEFAULT_SETTINGS),
     }
-    save_profile(cloned)
-    set_active_profile(new_id)
+    save_profile(cloned, owner=owner)
+    set_active_profile(new_id, owner=owner)
     return cloned
 
 
-def export_studio_script(voice: str, lines: list[dict], fmt: str = "mp3") -> Path:
+def export_studio_script(voice: str, lines: list[dict], fmt: str = "mp3", owner: str | None = None) -> Path:
     """Render and concatenate multiple studio lines into a mastered 48 kHz MP3 or WAV."""
     fmt = fmt.lower()
     if fmt not in ("mp3", "wav"):
         raise ValueError("Unsupported export format")
-    prof = resolve_profile_for_voice(voice)
+    prof = resolve_profile_for_voice(voice, owner=owner)
     if not prof:
-        raise ValueError("اختر بصمة صوتية محفوظة أولاً.")
+        raise ValueError("Select a saved voice profile first.")
 
     base_cfg = {**DEFAULT_SETTINGS, **(prof.get("settings") or {})}
     sr = 24000
     parts: list[np.ndarray] = []
+    prev_dir = _previews_dir(owner)
+    prev_dir.mkdir(parents=True, exist_ok=True)
 
     for idx, item in enumerate(lines):
         txt = " ".join(str(item.get("text", "")).strip().split())
@@ -599,9 +629,9 @@ def export_studio_script(voice: str, lines: list[dict], fmt: str = "mp3") -> Pat
         if "seed" in item and item["seed"] is not None:
             ov["seed"] = int(item["seed"])
 
-        tmp_wav = PREVIEWS_DIR / f"exp_seg_{uuid.uuid4().hex[:10]}.wav"
+        tmp_wav = prev_dir / f"exp_seg_{uuid.uuid4().hex[:10]}.wav"
         try:
-            synthesize(txt, prof["id"], str(tmp_wav), overrides=ov)
+            synthesize(txt, prof["id"], str(tmp_wav), overrides=ov, owner=owner)
             with wave.open(str(tmp_wav), "rb") as w:
                 pcm = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(np.float32) / 32768.0
             parts.append(pcm)
@@ -612,11 +642,11 @@ def export_studio_script(voice: str, lines: list[dict], fmt: str = "mp3") -> Pat
             tmp_wav.unlink(missing_ok=True)
 
     if not parts:
-        raise ValueError("لا توجد جمل لتصديرها.")
+        raise ValueError("No lines to export.")
     parts.append(np.zeros(round(0.40 * sr), dtype=np.float32))
     full = np.concatenate(parts).astype("<f4")
 
-    exports_dir = CLONES_DIR / "exports"
+    exports_dir = _exports_dir(owner)
     exports_dir.mkdir(parents=True, exist_ok=True)
     out_file = exports_dir / f"mnfz_voice_{int(time.time())}_{uuid.uuid4().hex[:6]}.{fmt}"
     codec = ["-b:a", "192k"] if fmt == "mp3" else ["-c:a", "pcm_s16le"]
@@ -647,10 +677,10 @@ def export_studio_script(voice: str, lines: list[dict], fmt: str = "mp3") -> Pat
     return out_file
 
 
-def update_profile_settings(pid: str, patch: dict) -> dict:
-    prof = load_profile(pid)
+def update_profile_settings(pid: str, patch: dict, owner: str | None = None) -> dict:
+    prof = load_profile(pid, owner=owner)
     if not prof:
-        raise ValueError("الملف الصوتي غير موجود.")
+        raise ValueError("Voice profile not found.")
     if "name" in patch and str(patch["name"]).strip():
         prof["name"] = str(patch["name"]).strip()
     inc_settings = patch.get("settings") if isinstance(patch.get("settings"), dict) else patch
@@ -659,18 +689,18 @@ def update_profile_settings(pid: str, patch: dict) -> dict:
         if k in inc_settings and inc_settings[k] is not None:
             merged[k] = inc_settings[k]
     prof["settings"] = merged
-    save_profile(prof)
-    set_active_profile(pid)
+    save_profile(prof, owner=owner)
+    set_active_profile(pid, owner=owner)
     return prof
 
 
-def delete_profile(pid: str) -> None:
-    pdir = _profile_dir(pid)
+def delete_profile(pid: str, owner: str | None = None) -> None:
+    pdir = _profile_dir(pid, owner=owner)
     if pdir.exists():
         shutil.rmtree(pdir, ignore_errors=True)
-    remaining = list_profiles()
+    remaining = list_profiles(owner=owner)
     with _state_lock:
-        _write_state({"active_profile_id": remaining[0]["id"] if remaining else None})
+        _write_state({"active_profile_id": remaining[0]["id"] if remaining else None}, owner=owner)
 
 
 # ── Persistent MLX Worker Subprocess Management ───────────────────────────────
@@ -749,12 +779,13 @@ def synthesize(
     output_path: str,
     should_cancel=None,
     overrides: dict | None = None,
+    owner: str | None = None,
 ) -> dict:
     if should_cancel is not None and should_cancel():
         raise RuntimeError("Voice clone synthesis cancelled")
-    prof = resolve_profile_for_voice(voice)
+    prof = resolve_profile_for_voice(voice, owner=owner)
     if not prof:
-        raise RuntimeError("لم يتم إنشاء بصمة صوتية بعد. أنشئ بصمتك الصوتية أولاً.")
+        raise RuntimeError("No voice profile found. Create a voice profile first.")
 
     cfg = {**DEFAULT_SETTINGS, **(prof.get("settings") or {})}
     if overrides:
@@ -811,14 +842,14 @@ def synthesize(
         return resp
 
 
-def preview_sentence(text: str, voice: str = "", overrides: dict | None = None) -> dict:
-    """Synthesize a custom studio test sentence and cache it under voice_clones/previews/."""
+def preview_sentence(text: str, voice: str = "", overrides: dict | None = None, owner: str | None = None) -> dict:
+    """Synthesize a custom studio test sentence and cache it under the owner's previews dir."""
     clean = " ".join((text or "").strip().split())
     if not clean:
-        raise ValueError("أدخل جملة لاختبار النطق.")
-    prof = resolve_profile_for_voice(voice)
+        raise ValueError("Enter a sentence to preview.")
+    prof = resolve_profile_for_voice(voice, owner=owner)
     if not prof:
-        raise ValueError("أنشئ أو استورد بصمتك الصوتية أولاً.")
+        raise ValueError("Create a voice profile first.")
 
     cfg = {**DEFAULT_SETTINGS, **(prof.get("settings") or {})}
     if overrides:
@@ -828,7 +859,8 @@ def preview_sentence(text: str, voice: str = "", overrides: dict | None = None) 
 
     key_payload = json.dumps(
         {
-            "sig": voice_signature(prof["id"]),
+            "owner": owner or "",
+            "sig": voice_signature(prof["id"], owner=owner),
             "text": clean,
             "cfg": cfg,
         },
@@ -836,15 +868,17 @@ def preview_sentence(text: str, voice: str = "", overrides: dict | None = None) 
     )
     digest = hashlib.sha256(key_payload.encode("utf-8")).hexdigest()[:20]
     fname = f"preview_{digest}.wav"
-    fpath = PREVIEWS_DIR / fname
-    meta_path = PREVIEWS_DIR / f"preview_{digest}.json"
+    prev_dir = _previews_dir(owner)
+    prev_dir.mkdir(parents=True, exist_ok=True)
+    fpath = prev_dir / fname
+    meta_path = prev_dir / f"preview_{digest}.json"
 
     if fpath.exists() and meta_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         meta["cached"] = True
         return meta
 
-    res = synthesize(clean, prof["id"], str(fpath), overrides=overrides)
+    res = synthesize(clean, prof["id"], str(fpath), overrides=overrides, owner=owner)
     meta = {
         "audio_url": f"/voice-clone/previews/{fname}",
         "duration_sec": res["duration_sec"],
