@@ -1605,6 +1605,12 @@
         }
         @media (prefers-reduced-motion: reduce) {
             .m3-logo-anim .wv { animation: none !important; opacity: 1; }
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
         }
         :root[data-theme="dark"] .m3-logo-light { display: none; }
         :root[data-theme="dark"] .m3-logo-dark { display: block; }
@@ -2815,21 +2821,83 @@
         .sp-rate-pop {
             display: none;
             position: absolute;
-            bottom: 32px;
+            bottom: 40px;
             left: 50%;
             transform: translateX(-50%);
             background: var(--m3-surface);
             border: 1px solid var(--m3-outline-variant);
-            border-radius: 12px;
-            padding: 8px 12px;
+            border-radius: 14px;
+            padding: 10px 12px;
             box-shadow: var(--m3-shadow-pop);
             z-index: 90;
             white-space: nowrap;
+            flex-direction: column;
+            gap: 8px;
         }
-        .sp-rate-popover-wrap:hover .sp-rate-pop {
+        .sp-rate-popover-wrap:hover .sp-rate-pop,
+        .sp-rate-popover-wrap.open .sp-rate-pop {
+            display: flex;
+        }
+        .sp-rate-presets {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .sp-rate-chip {
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+            color: var(--m3-text);
+            border-radius: 999px;
+            padding: 3px 8px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            min-height: 28px;
+        }
+        .sp-rate-chip.active, .sp-rate-chip:hover {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            border-color: var(--m3-primary);
+        }
+        .sp-signin-pill {
+            width: auto !important;
+            padding: 0 14px !important;
+            border-radius: 999px !important;
+            font-size: 13px !important;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .m3-sample-row {
             display: flex;
             align-items: center;
             gap: 8px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .m3-undo-toast {
+            position: fixed;
+            bottom: 96px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #202124;
+            color: #fff;
+            padding: 10px 16px;
+            border-radius: 12px;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+            display: none;
+            align-items: center;
+            gap: 12px;
+            z-index: 140;
+            font-size: 13px;
+        }
+        .m3-undo-toast button {
+            background: #8AB4F8;
+            color: #041E49;
+            border: none;
+            border-radius: 8px;
+            padding: 5px 12px;
+            font-weight: 700;
+            cursor: pointer;
         }
 
         /* Modals — Material 3 Dialog Styling (Light & Dark Adaptive + RTL Safe) */
@@ -2931,6 +2999,20 @@
         @media (max-width: 1024px) {
             .app { grid-template-columns: 72px minmax(0, 1fr); }
             .sp-inspector { display: none; }
+            .sp-vol-wrap input[type="range"] { min-width: 56px; width: 56px; }
+        }
+        @media (max-width: 900px) {
+            .sp-top-center { flex: 1 1 200px; min-width: 0; }
+            .sp-omnibox { width: 100%; min-width: 0; }
+            .sp-vol-wrap { display: none !important; }
+            body.reader-active .m3-sticky-rail.open {
+                top: auto;
+                left: 10px !important;
+                right: 10px !important;
+                bottom: 122px;
+                width: auto;
+                max-height: 44dvh;
+            }
         }
         @media (max-width: 720px) {
             .app { grid-template-columns: 1fr; padding: 0 8px 8px; }
@@ -2947,25 +3029,25 @@
             html, body { max-width: 100vw; overflow-x: hidden; }
             body { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 
-            /* Top bar: logo · search · 2 actions */
+            /* Top bar: two clean rows on narrow phones so search never truncates */
             .sp-topbar, body.reader-active .sp-topbar {
-                height: 56px; padding: 0 10px; gap: 8px;
-                display: flex; align-items: center; justify-content: space-between;
+                height: auto; padding: 8px 10px; gap: 8px;
+                display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
             }
-            .sp-top-left { flex: 0 0 auto; gap: 4px; }
+            .sp-top-left { order: 1; flex: 0 0 auto; gap: 4px; }
             .sp-top-left .sp-nav-circle { display: none; }
-            .sp-top-left .m3-logo-img { height: 30px; width: auto; max-width: 92px; }
-            .sp-top-center { flex: 1 1 auto; min-width: 0; }
-            .sp-omnibox { width: 100%; min-width: 0; height: 40px; padding: 0 12px; }
+            .sp-top-left .m3-logo-img { height: 28px; width: auto; max-width: 90px; }
+            .sp-top-right { order: 2; flex: 0 0 auto; gap: 4px; }
+            .sp-top-center { order: 3; flex: 1 0 100%; min-width: 0; }
+            .sp-omnibox { width: 100%; min-width: 0; height: 44px; padding: 0 12px; }
             .sp-omnibox input { font-size: 16px; min-width: 0; }
             .sp-omni-browse { display: none; }
-            .sp-top-right { flex: 0 0 auto; gap: 2px; }
             .sp-top-right #topStudioLink,
             .sp-top-right #themeToggleBtn { display: none; }
-            .sp-icon-btn { height: 40px; min-width: 40px; padding: 0 8px; }
-            .sp-avatar-pill { width: 36px; height: 36px; }
+            .sp-icon-btn { height: 44px; min-width: 44px; padding: 0 10px; }
+            .sp-avatar-pill { min-width: 44px; height: 40px; }
 
-            /* Workspace: single column, nav rail becomes a horizontal chip strip */
+            /* Workspace: single column, nav rail becomes a clean horizontal tab strip */
             .app, .app.inspector-collapsed, body.reader-active .app,
             body.reader-active .app.inspector-collapsed {
                 grid-template-columns: minmax(0, 1fr) !important;
@@ -2976,20 +3058,45 @@
             body.reader-active .app { grid-template-rows: minmax(0, 1fr); }
             .sp-rail, body:not(.reader-active) .sp-rail {
                 display: flex !important; flex-direction: row; align-items: center;
-                width: auto; height: 52px; padding: 6px 8px; gap: 8px;
+                width: auto; height: auto; min-height: 52px; padding: 6px 8px; gap: 6px;
                 overflow-x: auto; overflow-y: hidden; border-radius: 14px;
                 position: static; transform: none; opacity: 1; pointer-events: auto;
             }
+            .m3-rail-nav {
+                display: flex !important;
+                flex-direction: row !important;
+                align-items: center;
+                gap: 4px;
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+            .m3-rail-dest {
+                flex-direction: row !important;
+                gap: 4px;
+                padding: 6px 8px !important;
+                min-height: 44px;
+                width: auto !important;
+                border-radius: 999px;
+                white-space: nowrap;
+                font-size: 12.5px;
+            }
+            .m3-rail-dest .m3-rail-pill {
+                display: none !important;
+            }
+            .m3-rail-dest.active {
+                background: var(--m3-primary-container);
+                color: var(--m3-on-primary-container);
+            }
+            .m3-rail-mobile-studio { display: inline-flex !important; }
             body.reader-active .sp-rail,
             body.reader-active .m3-rail-hover-zone,
             body.reader-active .m3-topbar-hover-zone { display: none !important; }
             .sp-rail { justify-content: flex-start !important; }
-            .sp-rail > * { flex: 0 0 auto; width: auto; min-width: 56px; }
-            .sp-rail > .m3-rail-fab { min-width: 40px; }
-            .m3-rail-fab { width: 40px; height: 40px; }
+            .sp-rail > * { flex: 0 0 auto; width: auto; }
+            .sp-rail > .m3-rail-fab { min-width: 44px; width: 44px; height: 44px; }
 
-            .viewer { border-radius: 14px; padding: 14px 10px 28px !important; min-height: 0; }
-            .library-home { padding: 14px 14px 36px !important; }
+            .viewer { border-radius: 14px; padding: 12px 8px 28px !important; min-height: 0; }
+            .library-home { padding: 14px 12px 36px !important; }
             .m3-home-header { gap: 10px; padding-bottom: 12px; margin-bottom: 14px; }
             .m3-home-title-wrap h1 { font-size: 22px; }
             .doc-grid, .mix-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px; }
@@ -3004,9 +3111,9 @@
                 border-radius: 22px 22px 0 0; padding: 16px 16px 28px;
                 box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.22);
             }
-            .sp-inspector select, .sp-inspector input, .sp-select { font-size: 16px; min-height: 42px; }
+            .sp-inspector select, .sp-inspector input, .sp-select { font-size: 16px; min-height: 44px; }
 
-            /* Player: two compact rows */
+            /* Player: two compact rows with >=44px tap targets */
             .sp-player.sidebar {
                 display: grid !important;
                 grid-template-columns: minmax(0, 1fr) auto !important;
@@ -3026,12 +3133,11 @@
             .sp-np-right #helpOpenBtn,
             .sp-np-right #transcriptToggleBtn { display: none !important; }
             .sp-np-center { grid-area: ctrl; max-width: none; gap: 4px; }
-            .sp-transport-btns { gap: 18px; }
-            .sp-t-btn { min-width: 40px; min-height: 40px; }
-            .sp-play-circle { width: 46px; height: 46px; }
+            .sp-transport-btns { gap: 12px; }
+            .sp-t-btn { min-width: 44px; min-height: 44px; }
+            .sp-play-circle { width: 48px; height: 48px; }
 
             /* Reader overlays */
-            .m3-sticky-rail { width: min(86vw, 320px); }
             .access-panel, #accessPanel { left: 8px !important; right: 8px !important; width: auto !important; max-height: 70dvh; overflow-y: auto; }
             .modal { width: calc(100vw - 24px); max-width: 420px; }
             .user-menu { right: 8px; left: auto; }
@@ -3094,7 +3200,7 @@
             <span class="moon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span>
             <span class="sun" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg></span>
         </button>
-        <button class="sp-avatar-pill" id="signinBtn" type="button" onclick="openAuthModal()" title="Sign in with Google">R</button>
+        <button class="sp-avatar-pill sp-signin-pill" id="signinBtn" type="button" onclick="openAuthModal()" title="Sign in with Google" aria-label="Sign in with Google">Sign in</button>
         <div class="user-bar" id="userBar" style="display:none">
             <span class="user-bar-name" id="userBarName" style="display:none"></span>
             <button class="user-avatar sp-avatar-pill" type="button" id="userAvatar" title="Account" aria-label="Account" onclick="toggleUserMenu()">
@@ -3139,6 +3245,10 @@
                 </span>
                 <span class="m3-rail-lbl" id="railLblVoices">Voices</span>
             </button>
+
+            <a class="m3-rail-dest m3-rail-mobile-studio" id="railStudioLink" href="/voice-studio" style="display:none;text-decoration:none;color:inherit">
+                <span class="m3-rail-lbl" id="railLblStudio">Studio</span>
+            </a>
         </nav>
 
         <div class="m3-rail-divider" id="railBooksDivider" style="display:none"></div>
@@ -3335,12 +3445,18 @@
         <div class="m3-sticky-hdr">
             <span class="m3-sticky-hdr-title"><span class="m3-sticky-dot"></span><span id="stickyHdrTitle">Sticky Notes</span></span>
             <div style="display:flex;align-items:center;gap:4px">
-                <button class="m3-btn text sm" id="stickyAddBtn" type="button" onclick="addQuickStickyNote()" style="height:24px;padding:0 8px;font-size:11.5px">+ Note</button>
+                <button class="m3-btn text sm" id="stickyAddBtn" type="button" onclick="addQuickStickyNote()" style="height:26px;padding:0 7px;font-size:11.5px">+ Note</button>
+                <button class="m3-btn text sm" id="stickyCopyBtn" type="button" onclick="copyStickyNotes()" title="Copy all notes" style="height:26px;padding:0 7px;font-size:11.5px">Copy</button>
+                <button class="m3-btn text sm" id="stickyExportBtn" type="button" onclick="exportStickyNotes()" title="Export notes as Markdown" style="height:26px;padding:0 7px;font-size:11.5px">Export</button>
                 <button class="sp-search-step" type="button" onclick="closeStickyRail()" title="Hide sticky notes" aria-label="Hide sticky notes">✕</button>
             </div>
         </div>
         <div class="m3-sticky-list" id="stickyNotesList"></div>
     </aside>
+</div>
+<div class="m3-undo-toast" id="stickyUndoToast" role="status" aria-live="polite">
+    <span id="stickyUndoMsg">Note deleted</span>
+    <button type="button" id="stickyUndoBtn" onclick="undoDeleteStickyNote()">Undo</button>
 </div>
 
 <!-- 3. Bottom Material 3 Audio Player Bar -->
@@ -3367,13 +3483,22 @@
 
     <div class="sp-np-center">
         <div class="sp-transport-btns">
-            <div class="sp-rate-popover-wrap">
-                <button class="sp-t-btn" type="button" title="Playback Speed">
+            <div class="sp-rate-popover-wrap" id="ratePopoverWrap">
+                <button class="sp-t-btn" id="rateToggleBtn" type="button" onclick="toggleRatePopover(event)" title="Playback Speed" aria-label="Playback Speed" aria-expanded="false">
                     <span id="rateDisplay">1×</span>
                 </button>
-                <div class="sp-rate-pop">
-                    <span id="speedPopLbl" style="font-size:11.5px;color:var(--m3-sub)">Speed</span>
-                    <input type="range" id="rateSlider" min="0.75" max="1.5" step="0.05" value="1" style="width:90px;accent-color:var(--m3-primary)">
+                <div class="sp-rate-pop" id="ratePopover">
+                    <div class="sp-rate-presets">
+                        <button type="button" class="sp-rate-chip" onclick="setPlaybackRateValue(0.8)">0.8×</button>
+                        <button type="button" class="sp-rate-chip" onclick="setPlaybackRateValue(1.0)">1×</button>
+                        <button type="button" class="sp-rate-chip" onclick="setPlaybackRateValue(1.25)">1.25×</button>
+                        <button type="button" class="sp-rate-chip" onclick="setPlaybackRateValue(1.5)">1.5×</button>
+                        <button type="button" class="sp-rate-chip" onclick="setPlaybackRateValue(2.0)">2×</button>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px">
+                        <span id="speedPopLbl" style="font-size:11.5px;color:var(--m3-sub)">Speed</span>
+                        <input type="range" id="rateSlider" min="0.75" max="2.0" step="0.05" value="1" aria-label="Playback speed" style="width:120px;accent-color:var(--m3-primary)">
+                    </div>
                 </div>
             </div>
             <button class="sp-t-btn" id="prevBtn" onclick="prevParagraph()" disabled title="Previous Paragraph" aria-label="Previous Paragraph">
@@ -3392,7 +3517,7 @@
 
         <div class="sp-scrubber-row">
             <span id="npCurTime">0:00</span>
-            <div class="sp-scrub-track" id="npScrubTrack" onclick="seekAudioFromBar(event)">
+            <div class="sp-scrub-track" id="npScrubTrack" role="slider" tabindex="0" aria-label="Audio progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" onclick="seekAudioFromBar(event)" onkeydown="onScrubKeydown(event)">
                 <div class="sp-scrub-fill" id="npScrubFill"></div>
             </div>
             <span id="npDurTime">0:00</span>
@@ -3403,25 +3528,28 @@
     <div class="sp-np-right">
         <div class="sp-page-mini" title="Current Page">
             <span id="npPageLbl">Page</span>
-            <input type="number" id="pageInput" min="1" value="1" onchange="jumpToPage()" disabled>
+            <input type="number" id="pageInput" min="1" value="1" aria-label="Current page number" onchange="jumpToPage()" disabled>
             <span>/</span>
             <span id="totalPages">—</span>
         </div>
+        <button class="sp-t-btn" id="footerSearchBtn" type="button" onclick="focusReaderSearch()" title="Search inside PDF (/)" aria-label="Search inside PDF">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        </button>
         <button class="sp-t-btn m3-pen-btn" id="penModeBtn" type="button" onclick="togglePenMode()" title="Red Highlighting Pen &amp; Sticky Notes (H)" aria-label="Red Highlighting Pen" aria-pressed="false">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
             <span class="m3-pen-badge" id="penNoteCount"></span>
         </button>
-        <button class="sp-t-btn" id="transcriptToggleBtn" type="button" onclick="toggleAccessPref('readable')" title="Readable Transcript">
+        <button class="sp-t-btn" id="transcriptToggleBtn" type="button" onclick="toggleAccessPref('readable')" title="Readable Transcript" aria-label="Readable Transcript">
             <svg class="rtl-flip" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
         </button>
         <div class="sp-vol-wrap" title="Volume">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--m3-sub);flex-shrink:0"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-            <input type="range" id="spVolSlider" min="0" max="1" step="0.02" value="1" oninput="setMasterVolume(this.value)">
+            <input type="range" id="spVolSlider" min="0" max="1" step="0.02" value="1" aria-label="Volume" oninput="setMasterVolume(this.value)">
         </div>
         <button class="sp-t-btn" id="inspToggleBtn" type="button" onclick="toggleRightInspector()" title="Change Voice &amp; Reading Setup" aria-label="Change Voice">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
         </button>
-        <button class="sp-t-btn" id="helpOpenBtn" type="button" onclick="showHelp()" title="Keyboard Shortcuts (?)">?</button>
+        <button class="sp-t-btn" id="helpOpenBtn" type="button" onclick="showHelp()" title="Keyboard Shortcuts (?)" aria-label="Keyboard Shortcuts">?</button>
     </div>
 </footer>
 
@@ -3769,16 +3897,19 @@ function uploadFormData(url, formData, onProgress) {
             if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
         };
         xhr.onload = () => {
+            const data = xhr.response != null ? xhr.response
+                : (() => { try { return JSON.parse(xhr.responseText); } catch (_) { return null; } })();
             if (xhr.status >= 200 && xhr.status < 300) {
-                const data = xhr.response != null ? xhr.response
-                    : (() => { try { return JSON.parse(xhr.responseText); } catch (_) { return null; } })();
                 if (data) resolve(data);
-                else reject(new Error('استجابة غير صالحة من الخادم'));
+                else reject(new Error('Invalid server response'));
             } else {
-                reject(new Error('HTTP ' + xhr.status));
+                const err = new Error((data && data.error) || ('HTTP ' + xhr.status));
+                err.status = xhr.status;
+                err.code = data && data.code;
+                reject(err);
             }
         };
-        xhr.onerror = () => reject(new Error('تعذّر الاتصال بالخادم'));
+        xhr.onerror = () => reject(new Error('Network error — could not reach the server.'));
         xhr.send(formData);
     });
 }
@@ -4173,42 +4304,20 @@ let _authToken = localStorage.getItem('mnfz_token') || null;
 let _authUser = null;
 try { _authUser = JSON.parse(localStorage.getItem('mnfz_user') || 'null'); } catch(_){}
 
-// Privacy: the local library is scoped to the signed-in account. A stable
-// owner key is derived from the user id; logged-out sessions have no owner.
+// Privacy: the local library is scoped per owner. Desktop uses 'desktop',
+// signed-in web users use 'u' + id, and signed-out web visitors use 'guest'
+// so their books persist in this browser without leaking into a signed-in account.
 function currentLibraryOwner() {
     if (isDesktop) return 'desktop';
-    return (_authUser && _authUser.id != null) ? 'u' + _authUser.id : null;
+    return (_authUser && _authUser.id != null) ? 'u' + _authUser.id : 'guest';
 }
 
 async function listLibraryMeta() {
-    // Signed out → show nothing on the (public) home page. A user's documents
-    // must never be visible to whoever uses the browser after they log out.
     const owner = currentLibraryOwner();
     if (!owner) return [];
     const db = await openLibraryDb();
     const tx = db.transaction(LIBRARY_META_STORE, 'readonly');
     const items = await idbReq(tx.objectStore(LIBRARY_META_STORE).getAll()) || [];
-
-    // One-time migration: untagged entries (created before per-user scoping or
-    // while signed out) are claimed by the FIRST account that signs in on this
-    // browser. After that, they belong to that account only — so a second
-    // Google account never sees the first account's documents.
-    const legacy = items.filter(it => it.owner == null);
-    if (legacy.length) {
-        let claimedBy = null;
-        try { claimedBy = localStorage.getItem('mnfz_legacy_claimed_by'); } catch (_) {}
-        if (!claimedBy) {
-            try { localStorage.setItem('mnfz_legacy_claimed_by', owner); } catch (_) {}
-            claimedBy = owner;
-        }
-        if (claimedBy === owner) {
-            await new Promise(resolve => {
-                const wtx = db.transaction(LIBRARY_META_STORE, 'readwrite');
-                legacy.forEach(it => { it.owner = owner; wtx.objectStore(LIBRARY_META_STORE).put(it); });
-                wtx.oncomplete = resolve; wtx.onerror = resolve; wtx.onabort = resolve;
-            });
-        }
-    }
     return items
         .filter(it => it.owner === owner)
         .sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
@@ -4560,7 +4669,7 @@ function renderRecentGrid(items) {
     }
 
     recentGrid.innerHTML = `
-        <div class="m3-empty-paper" role="button" tabindex="0" onclick="openFileChooser()">
+        <div class="m3-empty-paper" style="cursor:default">
             <div class="m3-empty-info">
                 <div class="m3-empty-icon">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6M9 15h6"/></svg>
@@ -4568,9 +4677,13 @@ function renderRecentGrid(items) {
                 <div>
                     <h3>${isAr ? 'افتح كتاب PDF للبدء بالقراءة الصوتية' : 'Open a PDF book to read aloud'}</h3>
                     <p>${isAr ? 'اسحب أي ملف PDF إلى هنا أو اختره من جهازك للاستماع مع تظليل متزامن للكلمات.' : 'Drop any PDF here or choose one from your device for synchronized word highlighting.'}</p>
+                    <div class="m3-sample-row">
+                        <button class="m3-btn tonal sm" type="button" onclick="loadSamplePdf('en')">${isAr ? 'جرّب ملفاً إنجليزياً' : 'Try English sample'}</button>
+                        <button class="m3-btn tonal sm" type="button" onclick="loadSamplePdf('ar')">${isAr ? 'جرّب ملفاً عربياً' : 'Try Arabic sample'}</button>
+                    </div>
                 </div>
             </div>
-            <button class="m3-btn filled" type="button" onclick="event.stopPropagation();openFileChooser()">
+            <button class="m3-btn filled" type="button" onclick="openFileChooser()">
                 ${isAr ? 'اختيار ملف PDF' : 'Choose PDF'}
             </button>
         </div>
@@ -5308,7 +5421,8 @@ function finishPlayback() {
     stopLoop();
     clearHighlights();
     currentHLIdx = -1;
-    setStatus('اكتمل التشغيل.', 'ok');
+    const isAr = document.documentElement.lang === 'ar';
+    setStatus(isAr ? 'اكتمل التشغيل.' : 'Playback finished.', 'ok');
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -5458,6 +5572,12 @@ async function goToPage(n) {
 const SCALE = 1.6;
 let pageObserver = null;
 
+function effectivePageScale(pdData) {
+    const availW = Math.max(240, (viewer ? viewer.clientWidth : window.innerWidth) - 24);
+    if (!pdData || !pdData.width) return SCALE;
+    return Math.min(SCALE, availW / pdData.width);
+}
+
 function buildPageContainers() {
     // Wipe any previous PDF's containers (preserve placeholder + toast +
     // help button — they're siblings inside #viewer).
@@ -5476,8 +5596,9 @@ function buildPageContainers() {
 
     for (let i = 1; i <= pdfPages.length; i++) {
         const pdData = pdfPages[i - 1];
-        const w = Math.floor(pdData.width  * SCALE);
-        const h = Math.floor(pdData.height * SCALE);
+        const effScale = effectivePageScale(pdData);
+        const w = Math.floor(pdData.width  * effScale);
+        const h = Math.floor(pdData.height * effScale);
 
         const wrap = document.createElement('div');
         wrap.className = 'page-wrap';
@@ -5540,24 +5661,25 @@ async function renderPageInto(pageNum) {
     let xS, yS;
 
     try {
+        const effScale = effectivePageScale(pdData);
         if (USE_SERVER_PAGE_IMAGES && serverPdfDocId && pd.pageImage) {
-            const w = Math.floor(pdData.width  * SCALE);
-            const h = Math.floor(pdData.height * SCALE);
+            const w = Math.floor(pdData.width  * effScale);
+            const h = Math.floor(pdData.height * effScale);
             pd.pageImage.style.width  = w + 'px';
             pd.pageImage.style.height = h + 'px';
             pd.wrap.style.width       = w + 'px';
             pd.wrap.style.height      = h + 'px';
             // Render at device-pixel resolution so HiDPI/retina screens get a
-            // crisp image. CSS width stays at SCALE; the bitmap is dpr× larger.
+            // crisp image. CSS width stays at effScale; the bitmap is dpr× larger.
             const dpr = Math.min(window.devicePixelRatio || 1, 3);
-            const renderScale = Math.min(SCALE * dpr, 4.5);
+            const renderScale = Math.min(Math.max(effScale, 1.0) * dpr, 4.5);
             const url = `/page-image/${encodeURIComponent(serverPdfDocId)}/${pageNum}?scale=${encodeURIComponent(renderScale)}`;
             await loadPageImage(pd.pageImage, url);
             xS = w / pdData.width;
             yS = h / pdData.height;
         } else {
             const page = await pdfDoc.getPage(pageNum);
-            const vp   = page.getViewport({ scale: SCALE });
+            const vp   = page.getViewport({ scale: effScale });
             const dpr  = window.devicePixelRatio || 1;
 
             pd.canvas.width  = Math.floor(vp.width  * dpr);
@@ -5703,16 +5825,39 @@ function pinVisiblePage(n, ms = 1200) {
 /* ═══════════════════════════════════════════════════════
    Load PDF
 ═══════════════════════════════════════════════════════ */
+async function loadSamplePdf(lang = 'en') {
+    const isAr = document.documentElement.lang === 'ar';
+    setStatus(isAr ? 'جارٍ تحميل الملف التجريبي…' : 'Loading sample PDF…', 'busy');
+    try {
+        const res = await fetch(`/samples/${lang === 'ar' ? 'ar' : 'en'}`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        const fname = lang === 'ar' ? 'Mnfz-Sample-Arabic.pdf' : 'Mnfz-Sample-English.pdf';
+        const file = new File([blob], fname, { type: 'application/pdf', lastModified: Date.now() });
+        await loadPDF(file);
+    } catch (e) {
+        console.error(e);
+        setStatus(isAr ? 'تعذّر تحميل الملف التجريبي.' : 'Could not load the sample PDF.', 'err');
+    }
+}
+
 async function loadPDF(explicitFile, options = {}) {
+    const isAr = document.documentElement.lang === 'ar';
     const file = explicitFile || fileInput.files[0];
-    if (!file) return alert('اختر ملف PDF أولًا.');
+    if (!file) return alert(isAr ? 'اختر ملف PDF أولاً.' : 'Please choose a PDF file first.');
 
     if (isPlaying) stopAudio();
     cancelPipeline();
     pageChunks.clear();
+    const curT = document.getElementById('npCurTime');
+    const durT = document.getElementById('npDurTime');
+    const fill = document.getElementById('npScrubFill');
+    if (curT) curT.textContent = '0:00';
+    if (durT) durT.textContent = '0:00';
+    if (fill) fill.style.width = '0%';
 
     playMain.disabled = true;
-    setStatus('Loading PDF…', 'busy');
+    setStatus(isAr ? 'جارٍ تحميل ملف PDF…' : 'Loading PDF…', 'busy');
     placeholder.style.display = 'none';
     uploadBarShow(file.name);
 
@@ -5721,17 +5866,42 @@ async function loadPDF(explicitFile, options = {}) {
     currentDocId = options.docId || makeDocId(file);
     currentDocMeta = options.meta ? { ...options.meta } : null;
     serverPdfDocId = '';
-    dropLabel.textContent = 'Open PDF';
+    dropLabel.textContent = isAr ? 'فتح PDF' : 'Open PDF';
 
     try {
         const ab   = await file.arrayBuffer();
         const pdf = isDesktop ? await import('/pdfjs/pdf.min.mjs') : window.pdfjsLib;
         if (isDesktop) pdf.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
-        pdfDoc = await pdf.getDocument({
-            data: file instanceof File ? ab : ab.slice(0), isEvalSupported: false,
-            ...(isDesktop ? { cMapUrl: '/pdfjs/cmaps/', cMapPacked: true,
-                              standardFontDataUrl: '/pdfjs/standard_fonts/' } : {})
-        }).promise;
+        let pdfPassword = options.password || '';
+        try {
+            pdfDoc = await pdf.getDocument({
+                data: file instanceof File ? ab : ab.slice(0),
+                password: pdfPassword || undefined,
+                isEvalSupported: false,
+                ...(isDesktop ? { cMapUrl: '/pdfjs/cmaps/', cMapPacked: true,
+                                  standardFontDataUrl: '/pdfjs/standard_fonts/' } : {})
+            }).promise;
+        } catch (pdfErr) {
+            if (pdfErr && (pdfErr.name === 'PasswordException' || pdfErr.code === 1 || pdfErr.code === 2)) {
+                const entered = prompt(isAr
+                    ? 'هذا الملف محمي بكلمة مرور. أدخل كلمة المرور لفتحه:'
+                    : 'This PDF is password-protected. Enter the password to open it:');
+                if (!entered) {
+                    setStatus(isAr ? 'هذا الملف محمي بكلمة مرور.' : 'This PDF is password-protected.', 'err');
+                    return;
+                }
+                pdfPassword = entered;
+                pdfDoc = await pdf.getDocument({
+                    data: file instanceof File ? ab.slice(0) : ab.slice(0),
+                    password: pdfPassword,
+                    isEvalSupported: false,
+                    ...(isDesktop ? { cMapUrl: '/pdfjs/cmaps/', cMapPacked: true,
+                                      standardFontDataUrl: '/pdfjs/standard_fonts/' } : {})
+                }).promise;
+            } else {
+                throw pdfErr;
+            }
+        }
         uploadBarSet(0.05);
 
         const form = new FormData();
@@ -5742,6 +5912,7 @@ async function loadPDF(explicitFile, options = {}) {
                 lastModified: file.lastModified || Date.now(),
             });
         form.append('file', uploadFile);
+        if (pdfPassword) form.append('password', pdfPassword);
         // Upload occupies 5%→90% of the bar; server extraction is indeterminate.
         const data = await uploadFormData('/extract', form, frac => {
             uploadBarSet(0.05 + frac * 0.85);
@@ -5751,6 +5922,9 @@ async function loadPDF(explicitFile, options = {}) {
 
         serverPdfDocId = data.doc_id || '';
         pdfPages = data.pages;
+        const totalWords = typeof data.word_count === 'number'
+            ? data.word_count
+            : (data.pages || []).reduce((acc, p) => acc + ((p.words && p.words.length) || 0), 0);
         document.getElementById('totalPages').textContent = data.total_pages;
         if (typeof updateDiagnosticBadge === 'function') updateDiagnosticBadge();
 
@@ -5758,8 +5932,8 @@ async function loadPDF(explicitFile, options = {}) {
         currentPage = initialPage;
         visiblePage = initialPage;
         pageInput.disabled = false;
-        playMain.disabled  = false;
-        stopBtn.disabled   = false;
+        playMain.disabled  = totalWords === 0;
+        stopBtn.disabled   = totalWords === 0;
 
         buildPageContainers();
         await renderPageInto(initialPage);
@@ -5797,7 +5971,13 @@ async function loadPDF(explicitFile, options = {}) {
             console.warn('Could not save PDF to local library:', err);
         }
 
-        setStatus('Ready — click any word or press Play.', 'ok');
+        if (totalWords === 0) {
+            setStatus(isAr
+                ? 'هذا الملف يبدو ممسوحاً ضوئياً (صور فقط) ولا يحتوي على نص مقروء.'
+                : 'This PDF looks scanned (image-only) and has no readable text to read aloud.', 'err');
+        } else {
+            setStatus(isAr ? 'جاهز — انقر على أي كلمة أو اضغط تشغيل.' : 'Ready — click any word or press Play.', 'ok');
+        }
         syncSpotifyInspectorAndPlayer();
 
         // Resume prompt
@@ -5818,9 +5998,17 @@ async function loadPDF(explicitFile, options = {}) {
         }
     } catch(e) {
         console.error(e);
-        setStatus('حدث خطأ أثناء تحميل الملف.', 'err');
+        const msg = (e && e.code === 'file_too_large')
+            ? (isAr ? 'حجم ملف PDF كبير جداً (الحد الأقصى 50 ميغابايت).' : 'This PDF is too large (max 50 MB).')
+            : (e && (e.code === 'password_required' || e.name === 'PasswordException'))
+            ? (isAr ? 'كلمة مرور ملف PDF غير صحيحة.' : 'Incorrect PDF password.')
+            : (isAr ? 'تعذّر فتح ملف PDF. تأكد من سلامة الملف وحاول مجدداً.' : 'Could not open this PDF. Check the file and try again.');
+        setStatus(msg, 'err');
     } finally {
-        playMain.disabled = false;
+        if (pdfPages.length > 0) {
+            const hasWords = pdfPages.some(p => p.words && p.words.length > 0);
+            playMain.disabled = !hasWords;
+        }
         uploadBarHide();
     }
 }
@@ -6333,7 +6521,10 @@ function loadSavedProgress() {
 
 function showToast(saved) {
     savedProgress = saved;
-    document.getElementById('toastMsg').textContent = `المتابعة من الصفحة ${saved.page}؟`;
+    const isAr = document.documentElement.lang === 'ar';
+    document.getElementById('toastMsg').textContent = isAr
+        ? `المتابعة من الصفحة ${saved.page}؟`
+        : `Resume from page ${saved.page}?`;
     document.getElementById('toast').style.display = 'flex';
     clearTimeout(toastTimer);
     toastTimer = setTimeout(dismissToast, 8000);
@@ -6382,6 +6573,10 @@ window.addEventListener('keydown', e => {
             break;
         case 'h': case 'H':
             if (pdfPages.length && typeof togglePenMode === 'function') togglePenMode();
+            break;
+        case '/':
+            e.preventDefault();
+            focusReaderSearch();
             break;
         case '?':           showHelp(); break;
         case 'n': case 'N': toggleNote(); break;
@@ -6463,8 +6658,9 @@ function toggleAccessPref(key, forced) {
     accessPrefs[key] = (typeof forced === 'boolean') ? forced : !accessPrefs[key];
     saveAccessPrefs();
     applyAccessPrefs();
-    if (key === 'guide' && accessPrefs.guide) setStatus('تم تفعيل دليل القراءة.', 'ok');
-    if (key === 'focus' && accessPrefs.focus) setStatus('تم تفعيل وضع تركيز ADHD.', 'ok');
+    const isAr = document.documentElement.lang === 'ar';
+    if (key === 'guide' && accessPrefs.guide) setStatus(isAr ? 'تم تفعيل دليل القراءة.' : 'Reading guide enabled.', 'ok');
+    if (key === 'focus' && accessPrefs.focus) setStatus(isAr ? 'تم تفعيل وضع تركيز ADHD.' : 'Focus mode enabled.', 'ok');
 }
 
 function changeReadableScale(delta) {
@@ -7246,6 +7442,13 @@ function startGoogleLogin() {
             </div>
         </div>
 
+        <div class="vc-field" style="margin-top:8px">
+            <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;line-height:1.45;cursor:pointer;color:var(--m3-text)">
+                <input type="checkbox" id="vcConsentCheck" style="margin-top:3px;width:16px;height:16px;flex-shrink:0">
+                <span id="vcConsentLbl">I confirm this is my own voice or I have explicit permission from the speaker. Recordings are stored privately for your session (or on this device in the desktop app) and can be deleted anytime.</span>
+            </label>
+        </div>
+
         <div id="vcEnrollMsg" style="margin-bottom:10px;font-size:12.5px;font-weight:600"></div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:14px;border-top:1px solid var(--m3-outline-variant);flex-wrap:wrap">
@@ -7340,25 +7543,37 @@ function applyAppLang(lang) {
     // Top bar
     setTxt('brandTitleTxt', isAr ? 'منفذ' : 'Mnfz');
     setAttr('homeBtn', 'title', isAr ? 'مكتبة منفذ' : 'Mnfz Library');
+    setAttr('homeBtn', 'aria-label', isAr ? 'مكتبة منفذ' : 'Mnfz Library');
     setAttr('navBackBtn', 'title', isAr ? 'العودة إلى المكتبة' : 'Back to Library');
+    setAttr('navBackBtn', 'aria-label', isAr ? 'العودة إلى المكتبة' : 'Back to Library');
     setAttr('navFwdBtn', 'title', isAr ? 'الذهاب إلى الكتاب الحالي' : 'Return to Active Book');
+    setAttr('navFwdBtn', 'aria-label', isAr ? 'الذهاب إلى الكتاب الحالي' : 'Return to Active Book');
     setAttr('librarySearchInput', 'placeholder', isAr ? 'ابحث في الكتب أو الأصوات…' : 'Search books or voices…');
+    setAttr('librarySearchInput', 'aria-label', isAr ? 'البحث في المكتبة أو الكتاب' : 'Search library or PDF');
     setAttr('omniBrowseBtn', 'title', isAr ? 'فتح ملف PDF من جهازك' : 'Open a PDF book');
+    setAttr('omniBrowseBtn', 'aria-label', isAr ? 'فتح ملف PDF' : 'Open PDF');
     setTxt('topStudioLink', isAr ? 'استوديو الصوت' : 'Voice Studio');
     setAttr('topInspToggleBtn', 'title', isAr ? 'تغيير الصوت وإعدادات القراءة' : 'Change Voice & Reading Setup');
+    setAttr('topInspToggleBtn', 'aria-label', isAr ? 'تغيير الصوت' : 'Change Voice');
     setAttr('accessBtn', 'title', isAr ? 'الإعدادات (A)' : 'Settings (A)');
+    setAttr('accessBtn', 'aria-label', isAr ? 'الإعدادات' : 'Settings');
     setTxt('settingsLangLbl', isAr ? 'اللغة' : 'Language');
     document.getElementById('langOptEn')?.classList.toggle('active', !isAr);
     document.getElementById('langOptAr')?.classList.toggle('active', isAr);
     setAttr('themeToggleBtn', 'title', isAr ? 'تبديل المظهر الفاتح / الداكن' : 'Switch Light / Dark Theme');
+    setAttr('themeToggleBtn', 'aria-label', isAr ? 'تبديل المظهر' : 'Toggle Theme');
+    setTxt('signinBtn', isAr ? 'تسجيل الدخول' : 'Sign in');
     setAttr('signinBtn', 'title', isAr ? 'تسجيل الدخول عبر Google' : 'Sign in with Google');
+    setAttr('signinBtn', 'aria-label', isAr ? 'تسجيل الدخول عبر Google' : 'Sign in with Google');
     setTxt('signOutBtn', isAr ? 'تسجيل الخروج' : 'Sign out');
 
     // Left Navigation Rail
     setAttr('railUploadBtn', 'title', isAr ? 'فتح كتاب PDF' : 'Open PDF Book');
+    setAttr('railUploadBtn', 'aria-label', isAr ? 'فتح كتاب PDF' : 'Open PDF Book');
     setTxt('railLblAll', isAr ? 'المكتبة' : 'Library');
     setTxt('railLblBooks', isAr ? 'الكتب' : 'Books');
     setTxt('railLblVoices', isAr ? 'الأصوات' : 'Voices');
+    setTxt('railLblStudio', isAr ? 'الاستوديو' : 'Studio');
 
     // Center Library Canvas
     setTxt('desktopLinkText', isAr ? 'تنزيل التطبيق دون اتصال' : 'Get the offline app');
@@ -7413,18 +7628,37 @@ function applyAppLang(lang) {
 
     // Bottom Player Bar
     setTxt('speedPopLbl', isAr ? 'السرعة' : 'Speed');
+    setAttr('rateToggleBtn', 'title', isAr ? 'سرعة القراءة' : 'Playback Speed');
+    setAttr('rateToggleBtn', 'aria-label', isAr ? 'سرعة القراءة' : 'Playback Speed');
+    setAttr('playMain', 'aria-label', isAr ? 'تشغيل أو إيقاف مؤقت' : 'Play or Pause');
+    setAttr('stopBtn', 'title', isAr ? 'إيقاف التشغيل' : 'Stop Playback');
+    setAttr('stopBtn', 'aria-label', isAr ? 'إيقاف التشغيل' : 'Stop Playback');
     setAttr('prevBtn', 'title', isAr ? 'الفقرة السابقة' : 'Previous Paragraph');
     setAttr('prevBtn', 'aria-label', isAr ? 'الفقرة السابقة' : 'Previous Paragraph');
     setAttr('nextBtn', 'title', isAr ? 'الفقرة التالية' : 'Next Paragraph');
     setAttr('nextBtn', 'aria-label', isAr ? 'الفقرة التالية' : 'Next Paragraph');
     setTxt('npPageLbl', isAr ? 'صفحة' : 'Page');
+    setAttr('pageInput', 'aria-label', isAr ? 'رقم الصفحة الحالية' : 'Current page number');
+    setAttr('footerSearchBtn', 'title', isAr ? 'البحث داخل الملف (/)' : 'Search inside PDF (/)');
+    setAttr('footerSearchBtn', 'aria-label', isAr ? 'البحث داخل الملف' : 'Search inside PDF');
     setAttr('penModeBtn', 'title', isAr ? 'قلم التظليل الأحمر والملاحظات اللاصقة (H)' : 'Red Highlighting Pen & Sticky Notes (H)');
+    setAttr('penModeBtn', 'aria-label', isAr ? 'قلم التظليل الأحمر' : 'Red Highlighting Pen');
     setTxt('stickyHdrTitle', isAr ? 'ملاحظات لاصقة' : 'Sticky Notes');
     setTxt('stickyAddBtn', isAr ? '+ ملاحظة' : '+ Note');
+    setTxt('stickyCopyBtn', isAr ? 'نسخ' : 'Copy');
+    setTxt('stickyExportBtn', isAr ? 'تصدير' : 'Export');
+    setTxt('stickyUndoBtn', isAr ? 'تراجع' : 'Undo');
+    setTxt('vcConsentLbl', isAr
+        ? 'أؤكد أن هذا صوتي الشخصي أو لدي إذن صريح من صاحبه. تُحفظ التسجيلات بخصوصية لجلستك فقط (أو على جهازك في تطبيق سطح المكتب) ويمكن حذفها في أي وقت.'
+        : 'I confirm this is my own voice or I have explicit permission from the speaker. Recordings are stored privately for your session (or on this device in the desktop app) and can be deleted anytime.');
     if (typeof renderStickyNotesRail === 'function') renderStickyNotesRail();
     setAttr('transcriptToggleBtn', 'title', isAr ? 'النص المستخرج' : 'Readable Transcript');
+    setAttr('transcriptToggleBtn', 'aria-label', isAr ? 'النص المستخرج' : 'Readable Transcript');
+    setAttr('spVolSlider', 'aria-label', isAr ? 'مستوى الصوت' : 'Volume');
     setAttr('inspToggleBtn', 'title', isAr ? 'تغيير الصوت وإعدادات القراءة' : 'Change Voice & Reading Setup');
+    setAttr('inspToggleBtn', 'aria-label', isAr ? 'تغيير الصوت' : 'Change Voice');
     setAttr('helpOpenBtn', 'title', isAr ? 'اختصارات لوحة المفاتيح (?)' : 'Keyboard Shortcuts (?)');
+    setAttr('helpOpenBtn', 'aria-label', isAr ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts');
 
     // Help Shortcuts Modal
     setTxt('helpModalTitle', isAr ? 'اختصارات لوحة المفاتيح' : 'Keyboard Shortcuts');
@@ -7928,11 +8162,23 @@ async function submitVoiceCloneEnrollment() {
     const refText = (customTa && customTa.value.trim()) || (curScript ? curScript.text : '');
     const profName = document.getElementById('vcProfileNameInput')?.value.trim() || (isAr ? 'صوتي الشخصي' : 'My Voice');
 
+    const consentBox = document.getElementById('vcConsentCheck');
+    if (consentBox && !consentBox.checked) {
+        if (msgEl) {
+            msgEl.style.color = 'var(--m3-error)';
+            msgEl.textContent = isAr
+                ? 'يرجى تأكيد أن لديك الإذن لاستنساخ هذا الصوت قبل الحفظ.'
+                : 'Please confirm you have permission to clone this voice before saving.';
+        }
+        return;
+    }
+
     const fd = new FormData();
     fd.append('audio', vcStore.capturedBlob, vcStore.capturedFilename);
     fd.append('name', profName);
     fd.append('ref_text', refText);
     fd.append('script_id', vcStore.selectedScriptId || 'custom');
+    fd.append('consent', 'true');
 
     btn.disabled = true;
     btn.textContent = isAr ? 'جارٍ الحفظ…' : 'Saving…';
@@ -7989,9 +8235,138 @@ var penModeActive = false;
 var stickyNotes = [];
 var _penDrag = null; // { page, startIdx, endIdx }
 
+var _lastDeletedSticky = null;
+var _stickyUndoTimer = null;
+
 function stickyStorageKey() {
+    const owner = (typeof currentLibraryOwner === 'function' ? currentLibraryOwner() : 'guest') || 'guest';
     const id = currentDocId || currentFileName || 'default_doc';
-    return 'mnfz-sticky-notes:' + id;
+    return 'mnfz-sticky-notes:' + owner + ':' + id;
+}
+
+function toggleRatePopover(ev) {
+    if (ev) ev.stopPropagation();
+    const wrap = document.getElementById('ratePopoverWrap');
+    const btn = document.getElementById('rateToggleBtn');
+    if (!wrap) return;
+    const isOpen = wrap.classList.toggle('open');
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+}
+
+function setPlaybackRateValue(val) {
+    const clamped = Math.max(0.75, Math.min(2.0, Number(val) || 1.0));
+    playbackRate = clamped;
+    if (typeof rateSlider !== 'undefined' && rateSlider) rateSlider.value = String(clamped);
+    const disp = document.getElementById('rateDisplay');
+    if (disp) disp.textContent = (clamped % 1 === 0 ? clamped.toFixed(0) : clamped.toFixed(2).replace(/0$/, '')) + '×';
+    if (typeof setPlayerRate === 'function') setPlayerRate(clamped);
+    document.querySelectorAll('.sp-rate-chip').forEach(ch => {
+        ch.classList.toggle('active', Math.abs(parseFloat(ch.textContent) - clamped) < 0.01);
+    });
+    const wrap = document.getElementById('ratePopoverWrap');
+    if (wrap) wrap.classList.remove('open');
+}
+
+function onScrubKeydown(e) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const activeAudio = typeof currentAudioEl === 'function' ? currentAudioEl() : document.getElementById('player');
+        if (activeAudio && Number.isFinite(activeAudio.duration) && activeAudio.duration > 0) {
+            const delta = e.key === 'ArrowRight' ? 5 : -5;
+            activeAudio.currentTime = Math.max(0, Math.min(activeAudio.duration, activeAudio.currentTime + delta));
+        }
+    }
+}
+
+function focusReaderSearch() {
+    const topbar = document.getElementById('spTopbar');
+    if (topbar) topbar.classList.add('reveal');
+    if (librarySearchInput) {
+        librarySearchInput.focus();
+        librarySearchInput.select();
+    }
+}
+
+document.addEventListener('click', e => {
+    const wrap = document.getElementById('ratePopoverWrap');
+    if (wrap && wrap.classList.contains('open') && !wrap.contains(e.target)) {
+        wrap.classList.remove('open');
+        const btn = document.getElementById('rateToggleBtn');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+});
+
+let _resizeLayoutTimer = null;
+window.addEventListener('resize', () => {
+    if (!pdfPages.length) return;
+    clearTimeout(_resizeLayoutTimer);
+    _resizeLayoutTimer = setTimeout(() => {
+        const cur = currentPage || 1;
+        buildPageContainers();
+        renderPageInto(cur).then(() => {
+            paintStickyHighlightsOnPage(cur);
+            scrollToPage(cur);
+        }).catch(() => {});
+    }, 200);
+});
+
+function formatStickyNotesMarkdown() {
+    const title = currentFileName || 'Mnfz Document';
+    const sorted = [...stickyNotes].sort((a, b) => (a.page || 0) - (b.page || 0));
+    const lines = [`# Notes — ${title}`, ''];
+    for (const n of sorted) {
+        lines.push(`## Page ${n.page}`);
+        if (n.quote) lines.push(`> ${n.quote}`);
+        if (n.text) lines.push(n.text);
+        lines.push('');
+    }
+    return lines.join('\n').trim() + '\n';
+}
+
+function copyStickyNotes() {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!stickyNotes.length) {
+        setStatus(isAr ? 'لا توجد ملاحظات لنسخها.' : 'No sticky notes to copy.', '');
+        return;
+    }
+    navigator.clipboard.writeText(formatStickyNotesMarkdown()).then(() => {
+        setStatus(isAr ? 'تم نسخ جميع الملاحظات.' : 'Copied all sticky notes to clipboard.', 'ok');
+    }).catch(() => {
+        setStatus(isAr ? 'تعذّر النسخ إلى الحافظة.' : 'Could not copy to clipboard.', 'err');
+    });
+}
+
+function exportStickyNotes() {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!stickyNotes.length) {
+        setStatus(isAr ? 'لا توجد ملاحظات لتصديرها.' : 'No sticky notes to export.', '');
+        return;
+    }
+    const md = formatStickyNotesMarkdown();
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const base = (currentFileName || 'mnfz-notes').replace(/\.pdf$/i, '');
+    a.href = url;
+    a.download = `${base}-notes.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(isAr ? 'تم تصدير الملاحظات بصيغة Markdown.' : 'Exported sticky notes as Markdown.', 'ok');
+}
+
+function undoDeleteStickyNote() {
+    if (!_lastDeletedSticky) return;
+    const { note, index } = _lastDeletedSticky;
+    _lastDeletedSticky = null;
+    clearTimeout(_stickyUndoTimer);
+    const toast = document.getElementById('stickyUndoToast');
+    if (toast) toast.style.display = 'none';
+    stickyNotes.splice(Math.min(index, stickyNotes.length), 0, note);
+    saveStickyNotes();
+    paintStickyHighlightsOnPage(note.page);
+    renderStickyNotesRail();
 }
 
 function saveStickyNotes() {
@@ -8153,11 +8528,23 @@ async function jumpToStickyNote(noteId) {
 function deleteStickyNote(noteId) {
     const idx = stickyNotes.findIndex(x => x.id === noteId);
     if (idx < 0) return;
-    const pageNum = stickyNotes[idx].page;
+    const removed = stickyNotes[idx];
+    const pageNum = removed.page;
+    _lastDeletedSticky = { note: removed, index: idx };
     stickyNotes.splice(idx, 1);
     saveStickyNotes();
     paintStickyHighlightsOnPage(pageNum);
     renderStickyNotesRail();
+    const toast = document.getElementById('stickyUndoToast');
+    const msg = document.getElementById('stickyUndoMsg');
+    const isAr = document.documentElement.lang === 'ar';
+    if (msg) msg.textContent = isAr ? 'تم حذف الملاحظة.' : 'Sticky note deleted.';
+    if (toast) toast.style.display = 'flex';
+    clearTimeout(_stickyUndoTimer);
+    _stickyUndoTimer = setTimeout(() => {
+        _lastDeletedSticky = null;
+        if (toast) toast.style.display = 'none';
+    }, 5500);
 }
 
 function renderStickyNotesRail(focusNoteId = null) {

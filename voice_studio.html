@@ -179,6 +179,11 @@
         }
         @media (prefers-reduced-motion: reduce) {
             .m3-logo-anim .wv { animation: none !important; opacity: 1; }
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
         }
     :root[data-theme="dark"] .logo-light { display: none; }
     :root[data-theme="dark"] .logo-dark { display: block; }
@@ -773,6 +778,13 @@
         </div>
       </div>
 
+      <div class="field" style="margin-bottom:12px">
+        <label style="display:flex;align-items:flex-start;gap:8px;font-size:12.5px;line-height:1.45;cursor:pointer;color:var(--text)">
+          <input type="checkbox" id="enrollConsentCheck" style="margin-top:3px;width:16px;height:16px;flex-shrink:0" />
+          <span id="enrollConsentLbl">I confirm this is my own voice or I have explicit permission from the speaker. Recordings stay private to your session (or on this device in the desktop app) and can be deleted anytime.</span>
+        </label>
+      </div>
+
       <div id="enrollErr" style="font-size:12.5px;color:var(--danger);margin-bottom:10px"></div>
 
       <div style="display:flex;justify-content:flex-end;gap:8px">
@@ -1072,16 +1084,19 @@
 
       const stack = document.getElementById('profSliders');
       stack.innerHTML = '';
+      const ADV_KEYS = new Set(['temperature', 'top_p', 'top_k', 'repetition_penalty', 'max_tokens']);
+      let advWrap = null;
       SLIDERS.forEach(sp => {
         const val = prof.settings[sp.key] !== undefined ? prof.settings[sp.key] : st.defaults[sp.key];
+        const lblText = ar ? sp.label_ar : sp.label_en;
         const item = document.createElement('div');
         item.className = 'slider-row';
         item.innerHTML = `
           <div class="slider-top">
-            <span>${esc(ar ? sp.label_ar : sp.label_en)}</span>
+            <span>${esc(lblText)}</span>
             <span class="val-chip">${esc(sp.fmt(val ?? 0))}</span>
           </div>
-          <input type="range" min="${sp.min}" max="${sp.max}" step="${sp.step}" value="${val ?? 0}" />
+          <input type="range" aria-label="${esc(lblText)}" min="${sp.min}" max="${sp.max}" step="${sp.step}" value="${val ?? 0}" />
         `;
         const rng = item.querySelector('input');
         const box = item.querySelector('.val-chip');
@@ -1096,7 +1111,20 @@
           st.lines.forEach(l => { l.audioUrl = null; });
           scheduleSaveProfile();
         });
-        stack.appendChild(item);
+        if (ADV_KEYS.has(sp.key)) {
+          if (!advWrap) {
+            const det = document.createElement('details');
+            det.style.marginTop = '6px';
+            det.innerHTML = `<summary style="font-size:12.5px;font-weight:600;color:var(--sub);cursor:pointer;margin-bottom:8px">${ar ? 'إعدادات متقدمة' : 'Advanced model settings'}</summary>`;
+            advWrap = document.createElement('div');
+            advWrap.className = 'sliders-stack';
+            det.appendChild(advWrap);
+            stack.appendChild(det);
+          }
+          advWrap.appendChild(item);
+        } else {
+          stack.appendChild(item);
+        }
       });
 
       const cb = document.getElementById('profAutoClean');
@@ -1185,12 +1213,12 @@
             <span class="val-chip">${wc} ${ar ? 'كلمة' : 'words'}${line.dur ? ' · ' + line.dur + 's' : ''}</span>
             <span class="seed-box">
               <span>Seed</span>
-              <input type="number" value="${line.seed}" />
+              <input type="number" aria-label="${ar ? 'قيمة البذرة الصوتية' : 'Voice seed'}" value="${line.seed}" />
               <button type="button" data-act="reroll" title="${ar ? 'تجربة تنغيم صوتي جديد' : 'Try a new vocal inflection'}">↻ ${ar ? 'تغيير' : 'Re-roll'}</button>
             </span>
             <button class="pill-btn sm" type="button" data-act="drawer">${ar ? 'خصائص السطر' : 'Line Params'} ${line.open ? '▴' : '▾'}</button>
             <button class="pill-btn sm" type="button" data-act="split">${ar ? 'تقسيم' : 'Split'}</button>
-            <button class="pill-btn sm danger-subtle" type="button" data-act="del">✕</button>
+            <button class="pill-btn sm danger-subtle" type="button" data-act="del" aria-label="${ar ? 'حذف السطر' : 'Delete line'}">✕</button>
           </div>
           <div class="line-drawer" style="display:${line.open ? 'grid' : 'none'}"></div>
         `;
@@ -1528,6 +1556,13 @@
         errEl.textContent = isAr() ? 'يرجى التسجيل أو اختيار ملف صوتي أولاً.' : 'Please record or choose an audio file first.';
         return;
       }
+      const consentBox = document.getElementById('enrollConsentCheck');
+      if (consentBox && !consentBox.checked) {
+        errEl.textContent = isAr()
+          ? 'يرجى تأكيد أن لديك الإذن لاستنساخ هذا الصوت قبل الحفظ.'
+          : 'Please confirm you have permission to clone this voice before saving.';
+        return;
+      }
       const btn = document.getElementById('saveProfBtn');
       btn.disabled = true;
       btn.textContent = isAr() ? 'جارٍ الحفظ…' : 'Saving…';
@@ -1537,6 +1572,7 @@
         fd.append('name', document.getElementById('newProfName').value.trim() || (isAr() ? 'صوتي الشخصي' : 'My Voice'));
         fd.append('ref_text', document.getElementById('customRefTa').value.trim());
         fd.append('script_id', document.getElementById('scriptSelect').value);
+        fd.append('consent', 'true');
         const res = await fetch('/voice-clone/enroll', { method: 'POST', body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to save');
