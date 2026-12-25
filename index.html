@@ -6382,9 +6382,10 @@ function effectivePageScale(pdData) {
     return Math.min(SCALE, availW / pdData.width);
 }
 
-function abortOffscreenPageFetches(keepSet) {
+function abortOffscreenPageFetches() {
+    // Only abort fetches for pages that have actually scrolled out of the visible window.
     for (const [pNum, ctrl] of _pageFetchControllers.entries()) {
-        if (!keepSet.has(pNum)) {
+        if (!_visiblePages.has(pNum)) {
             try { ctrl.abort(); } catch (_) {}
             _pageFetchControllers.delete(pNum);
         }
@@ -6393,6 +6394,7 @@ function abortOffscreenPageFetches(keepSet) {
 
 function flushVisiblePageQueue() {
     if (!pdfPages.length || !_visiblePages.size) return;
+    abortOffscreenPageFetches();
     const vr = viewer.getBoundingClientRect();
     const midY = vr.top + vr.height / 2;
     const candidates = Array.from(_visiblePages)
@@ -6402,9 +6404,9 @@ function flushVisiblePageQueue() {
             const rb = pageDOM[b].wrap.getBoundingClientRect();
             return Math.abs((ra.top + ra.height / 2) - midY) - Math.abs((rb.top + rb.height / 2) - midY);
         });
-    const prioritySet = new Set(candidates.slice(0, 3));
-    abortOffscreenPageFetches(prioritySet);
-    for (const n of prioritySet) {
+    const inFlight = _pageFetchControllers.size;
+    const slots = Math.max(0, 4 - inFlight);
+    for (const n of candidates.slice(0, slots)) {
         renderPageInto(n).catch(() => {});
     }
 }
@@ -6412,8 +6414,8 @@ function flushVisiblePageQueue() {
 function buildPageContainers() {
     // Wipe any previous PDF's containers (preserve placeholder + toast +
     // progress pill — they're siblings inside #viewer).
-    abortOffscreenPageFetches(new Set());
     _visiblePages.clear();
+    abortOffscreenPageFetches();
     clearTimeout(_scrollRenderTimer);
     Object.values(pageDOM).forEach(pd => {
         if (pd.blobUrl) { try { URL.revokeObjectURL(pd.blobUrl); } catch (_) {} }
@@ -6483,7 +6485,7 @@ async function loadPageImage(img, url, pageNum, pd) {
         const res = await fetch(url, {
             signal: ctrl.signal,
             credentials: 'same-origin',
-            headers: { Accept: 'image/webp,image/png,*/*' },
+            headers: { Accept: 'image/jpeg,image/png,*/*' },
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const blob = await res.blob();
@@ -6522,9 +6524,9 @@ async function renderPageInto(pageNum) {
             pd.pageImage.style.height = h + 'px';
             pd.wrap.style.width       = w + 'px';
             pd.wrap.style.height      = h + 'px';
-            // Render at device-pixel resolution (capped at 2x for fast large-PDF loads).
+            // Render at device-pixel resolution (capped for fast cloud rendering).
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            const renderScale = Math.min(Math.max(effScale, 1.0) * dpr, 3.2);
+            const renderScale = Math.min(Math.max(effScale, 1.0) * dpr, 2.8);
             const url = `/page-image/${encodeURIComponent(serverPdfDocId)}/${pageNum}?scale=${encodeURIComponent(renderScale)}`;
             await loadPageImage(pd.pageImage, url, pageNum, pd);
             xS = w / pdData.width;
@@ -6551,6 +6553,9 @@ async function renderPageInto(pageNum) {
         pd.rendered = false;
         if (err && err.name === 'AbortError') return;
         throw err;
+    } finally {
+        // Pump any remaining visible pages as soon as a fetch slot frees up.
+        if (_visiblePages.size) setTimeout(flushVisiblePageQueue, 10);
     }
 
     const frag = document.createDocumentFragment();
