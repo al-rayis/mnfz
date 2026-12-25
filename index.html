@@ -2074,7 +2074,7 @@
             bottom: 84px;
             left: 16px;
             width: min(360px, calc(100vw - 32px));
-            z-index: 66;
+            z-index: 80;
             flex-direction: column;
             background: var(--m3-surface);
             border: 1px solid var(--m3-outline-variant);
@@ -2649,9 +2649,13 @@
             left: 0;
         }
         .access-panel {
-            top: 12px !important;
+            position: fixed !important;
+            top: 70px !important;
             left: auto !important;
             right: 16px !important;
+            z-index: 84 !important;
+            max-height: calc(100dvh - 160px) !important;
+            overflow-y: auto !important;
             background: var(--m3-surface) !important;
             border: 1px solid var(--m3-outline-variant) !important;
             border-radius: 16px !important;
@@ -2663,9 +2667,12 @@
             left: 16px !important;
         }
         .readable-pane {
-            top: 12px !important;
+            position: fixed !important;
+            top: 70px !important;
             right: auto !important;
             left: 16px !important;
+            z-index: 82 !important;
+            max-height: calc(100dvh - 160px) !important;
             background: var(--m3-surface) !important;
             border: 1px solid var(--m3-outline-variant) !important;
             border-radius: 16px !important;
@@ -7556,12 +7563,38 @@ function closeHelp() { document.getElementById('helpModal').style.display = 'non
    Keyboard shortcuts
 ═══════════════════════════════════════════════════════ */
 window.addEventListener('keydown', e => {
-    if (['INPUT','SELECT','BUTTON','TEXTAREA'].includes(e.target.tagName)) return;
-    const modal = document.getElementById('helpModal');
-    if (modal.style.display !== 'none') {
-        if (e.key === 'Escape') { closeHelp(); e.preventDefault(); }
+    if (e.key === 'Escape') {
+        const help = document.getElementById('helpModal');
+        if (help && help.style.display !== 'none') { closeHelp(); e.preventDefault(); return; }
+        const mm = document.getElementById('mindMapModalOverlay');
+        if (mm && mm.classList.contains('open')) { closeMindMapModal(); e.preventDefault(); return; }
+        const st = document.getElementById('statsModalOverlay');
+        if (st && st.classList.contains('open')) { closeStatsModal(); e.preventDefault(); return; }
+        const vc = document.getElementById('voiceCloneModalOverlay');
+        if (vc && vc.classList.contains('open')) { closeVoiceCloneModal(); e.preventDefault(); return; }
+        const authM = document.getElementById('authModalOverlay');
+        if (authM && authM.style.visibility === 'visible') { closeAuthModal(); e.preventDefault(); return; }
+        const uMenu = document.getElementById('userMenu');
+        if (uMenu && uMenu.style.display !== 'none') { uMenu.style.display = 'none'; e.preventDefault(); return; }
+        if (accessPanel && accessPanel.classList.contains('open')) { closeAccessPanel(); e.preventDefault(); return; }
+        if (readablePane && readablePane.classList.contains('open')) { toggleAccessPref('readable', false); e.preventDefault(); return; }
+        const sb = document.getElementById('studyBuddyPane');
+        if (sb && sb.classList.contains('open')) { toggleStudyBuddy(false); e.preventDefault(); return; }
+        const shell = document.getElementById('appShell');
+        if (shell && !shell.classList.contains('inspector-collapsed') && typeof toggleRightInspector === 'function') {
+            toggleRightInspector(false); e.preventDefault(); return;
+        }
+        if (typeof penModeActive !== 'undefined' && penModeActive) { togglePenMode(false); e.preventDefault(); return; }
+        const rail = document.getElementById('stickyMarginRail');
+        if (rail && rail.classList.contains('open')) { closeStickyRail(); e.preventDefault(); return; }
+        if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
+        stopAudio();
+        e.preventDefault();
         return;
     }
+    if (['INPUT','SELECT','BUTTON','TEXTAREA'].includes(e.target.tagName)) return;
+    const modal = document.getElementById('helpModal');
+    if (modal.style.display !== 'none') return;
     switch (e.key) {
         case ' ':          e.preventDefault(); togglePlayPause();  break;
         case 'ArrowLeft':  e.preventDefault(); prevParagraph();     break;
@@ -7569,10 +7602,6 @@ window.addEventListener('keydown', e => {
         case 'ArrowUp':    e.preventDefault(); changeRate(0.1);     break;
         case 'ArrowDown':  e.preventDefault(); changeRate(-0.1);    break;
         case 's': case 'S': stopAudio(); break;
-        case 'Escape':
-            if (typeof penModeActive !== 'undefined' && penModeActive) togglePenMode(false);
-            else stopAudio();
-            break;
         case 'h': case 'H':
             if (pdfPages.length && typeof togglePenMode === 'function') togglePenMode();
             break;
