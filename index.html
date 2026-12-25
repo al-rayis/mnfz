@@ -2050,6 +2050,36 @@
             font-weight: 700;
             color: var(--m3-text);
         }
+        .mnfz-bee-svg {
+            display: block;
+            flex-shrink: 0;
+            overflow: visible;
+        }
+        html[dir="rtl"] .mnfz-bee-svg {
+            transform: scaleX(-1);
+        }
+        .mnfz-bee-svg .bee-wing-front {
+            transform-origin: 21px 16px;
+        }
+        .mnfz-bee-svg .bee-wing-back {
+            transform-origin: 24px 15px;
+        }
+        .sb-pane.thinking .mnfz-bee-svg .bee-wing-front,
+        #studyBuddyBtn:hover .mnfz-bee-svg .bee-wing-front {
+            animation: beeWingFront 0.24s ease-in-out infinite alternate;
+        }
+        .sb-pane.thinking .mnfz-bee-svg .bee-wing-back,
+        #studyBuddyBtn:hover .mnfz-bee-svg .bee-wing-back {
+            animation: beeWingBack 0.24s ease-in-out 0.06s infinite alternate;
+        }
+        @keyframes beeWingFront {
+            0% { transform: rotate(-6deg); }
+            100% { transform: rotate(10deg); }
+        }
+        @keyframes beeWingBack {
+            0% { transform: rotate(6deg); }
+            100% { transform: rotate(-10deg); }
+        }
         .sb-model-pill {
             border: 1px solid var(--m3-outline-variant);
             background: var(--m3-surface);
@@ -4295,7 +4325,17 @@
             <span class="m3-pen-badge" id="penNoteCount"></span>
         </button>
         <button class="sp-t-btn" id="studyBuddyBtn" type="button" onclick="toggleStudyBuddy()" title="Study Buddy — Critical Thinking Coach (B)" aria-label="Study Buddy" aria-pressed="false">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.5L18.5 9l-4.6 1.5L12 15l-1.9-4.5L5.5 9l4.6-1.5L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
+            <svg class="mnfz-bee-svg" width="22" height="22" viewBox="0 0 48 44" aria-hidden="true">
+                <ellipse class="bee-wing-back" cx="27" cy="14" rx="7" ry="10" transform="rotate(24 27 14)" fill="#D3E3FD"/>
+                <ellipse class="bee-wing-front" cx="19" cy="13" rx="7.5" ry="10.5" transform="rotate(-22 19 13)" fill="#A8C5FA"/>
+                <polygon points="9,26 2,29 9,33" fill="#192038"/>
+                <rect x="8" y="18" width="32" height="20" rx="10" fill="#FFB31A"/>
+                <rect x="14" y="18" width="4.8" height="20" fill="#192038"/>
+                <rect x="22" y="18" width="4.8" height="20" fill="#192038"/>
+                <circle cx="33.5" cy="26.5" r="5" fill="#FFFFFF"/>
+                <circle cx="34.8" cy="27.2" r="2.7" fill="#192038"/>
+                <circle cx="35.8" cy="26.1" r="0.95" fill="#FFFFFF"/>
+            </svg>
         </button>
         <button class="sp-t-btn" id="transcriptToggleBtn" type="button" onclick="toggleAccessPref('readable')" title="Readable Transcript" aria-label="Readable Transcript">
             <svg class="rtl-flip" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
@@ -10333,6 +10373,8 @@ async function submitStudyBuddyMessage(forcedText) {
 
     _sbState.history.push({ role: 'user', content: text });
     _sbState.busy = true;
+    const pane = document.getElementById('studyBuddyPane');
+    if (pane) pane.classList.add('thinking');
     const sendBtn = document.getElementById('sbSendBtn');
     const isAr = document.documentElement.lang === 'ar';
     if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = isAr ? '…' : '…'; }
@@ -10368,6 +10410,8 @@ async function submitStudyBuddyMessage(forcedText) {
         });
     } finally {
         _sbState.busy = false;
+        const pane = document.getElementById('studyBuddyPane');
+        if (pane) pane.classList.remove('thinking');
         if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = isAr ? 'إرسال' : 'Send'; }
         renderStudyBuddyMessages();
     }
@@ -10431,7 +10475,17 @@ syncUserStatusUI();
 <aside class="sb-pane" id="studyBuddyPane" aria-label="Study Buddy">
     <div class="sb-hdr">
         <div class="sb-hdr-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.9 4.5L18.5 9l-4.6 1.5L12 15l-1.9-4.5L5.5 9l4.6-1.5L12 3z"/></svg>
+            <svg class="mnfz-bee-svg" width="26" height="24" viewBox="0 0 48 44" aria-hidden="true">
+                <ellipse class="bee-wing-back" cx="27" cy="14" rx="7" ry="10" transform="rotate(24 27 14)" fill="#D3E3FD"/>
+                <ellipse class="bee-wing-front" cx="19" cy="13" rx="7.5" ry="10.5" transform="rotate(-22 19 13)" fill="#A8C5FA"/>
+                <polygon points="9,26 2,29 9,33" fill="#192038"/>
+                <rect x="8" y="18" width="32" height="20" rx="10" fill="#FFB31A"/>
+                <rect x="14" y="18" width="4.8" height="20" fill="#192038"/>
+                <rect x="22" y="18" width="4.8" height="20" fill="#192038"/>
+                <circle cx="33.5" cy="26.5" r="5" fill="#FFFFFF"/>
+                <circle cx="34.8" cy="27.2" r="2.7" fill="#192038"/>
+                <circle cx="35.8" cy="26.1" r="0.95" fill="#FFFFFF"/>
+            </svg>
             <span id="sbTitleTxt">Study Buddy</span>
         </div>
         <div style="display:flex;align-items:center;gap:5px">
