@@ -97,6 +97,10 @@ CORE RULES (NEVER BREAK THESE):
 7. Optional reader actions (use sparingly when genuinely helpful):
    - To suggest jumping to another page mentioned in the excerpts, include: [[JUMP_PAGE:12]]
    - To suggest saving a short sticky note on the current page, include: [[DRAFT_NOTE:short quote|concise note idea]]
+   - Optional compact OpenUI-style interactive study widget (emit at most 1 when helpful):
+     - [[UI:quiz|Title|Active recall question without spoiling the answer|Short hint]]
+     - [[UI:checklist|Title|Step or audit item 1|Step 2|Step 3]]
+     - [[UI:matrix|Title|Column A;Column B|Row1 A;Row1 B|Row2 A;Row2 B]]
 """
 
 _download_lock = threading.Lock()
@@ -296,6 +300,116 @@ def parse_buddy_actions(reply: str) -> tuple[str, list[dict[str, Any]]]:
     # Strip any Qwen3 <think>...</think> reasoning block so the student sees clean coaching
     cleaned = re.sub(r"<think>[\s\S]*?</think>\s*", "", cleaned).strip()
     return cleaned, actions
+
+
+def parse_buddy_widgets(reply: str) -> tuple[str, list[dict[str, Any]]]:
+    """Parse OpenUI-inspired compact [[UI:...]] directives into safe interactive study widgets."""
+    widgets: list[dict[str, Any]] = []
+
+    def _ui_sub(m: re.Match) -> str:
+        raw = m.group(1).strip()
+        parts = [p.strip() for p in raw.split("|")]
+        if len(parts) < 3:
+            return ""
+        kind = parts[0].lower()
+        title = parts[1][:70]
+        if kind == "quiz" and len(parts) >= 3:
+            widgets.append({
+                "type": "quiz_card",
+                "title": title,
+                "question": parts[2][:260],
+                "hint": (parts[3] if len(parts) > 3 else "")[:220],
+            })
+        elif kind == "checklist":
+            items = [p[:140] for p in parts[2:] if p][:6]
+            if items:
+                widgets.append({"type": "checklist", "title": title, "items": items})
+        elif kind == "matrix" and len(parts) >= 4:
+            headers = [h.strip()[:40] for h in parts[2].split(";") if h.strip()][:4]
+            rows = []
+            for r in parts[3:9]:
+                cells = [c.strip()[:120] for c in r.split(";")][:len(headers) or 3]
+                if any(cells):
+                    rows.append(cells)
+            if headers and rows:
+                widgets.append({"type": "matrix", "title": title, "headers": headers, "rows": rows})
+        return ""
+
+    cleaned = re.sub(r"\[\[UI:([^\]]+)\]\]", _ui_sub, reply or "").strip()
+    return cleaned, widgets
+
+
+def _default_widgets_for_context(ctx: dict[str, Any], lang: str, user_msg: str) -> list[dict[str, Any]]:
+    """Build deterministic interactive widgets for PhD modes so Generative UI works 100% offline."""
+    mode = (ctx.get("mode") or "socratic").strip().lower()
+    is_ar = lang == "ar" or bool(re.search(r"[\u0600-\u06FF]", user_msg or ""))
+    pg = ctx.get("page") or 1
+    total = ctx.get("total_pages") or 1
+    para = (ctx.get("paragraph") or "").strip()
+    snippet = (para[:110] + "…") if len(para) > 110 else para
+
+    if mode == "feynman":
+        return [{
+            "type": "quiz_card",
+            "title": "بطاقة فاينمان للفهم" if is_ar else "Feynman Active-Recall Card",
+            "question": (
+                f"اشرح الفكرة الجوهرية في صفحة {pg} بجملتين بسيطتين من أسلوبك الخاص دون النظر إلى النص."
+                if is_ar else
+                f"In two plain sentences of your own, explain the core mechanism on Page {pg} as if teaching a peer."
+            ),
+            "hint": (
+                f"ابدأ بالتركيز على: «{snippet}»" if (is_ar and snippet) else
+                (f"Anchor your explanation around: \"{snippet}\"" if snippet else
+                 ("اربط السبب بالنتيجة." if is_ar else "Connect the core cause to its main effect."))
+            ),
+        }]
+    if mode == "fallacy":
+        return [{
+            "type": "checklist",
+            "title": "قائمة فحص العين النقدية" if is_ar else "Critical Eye Audit Checklist",
+            "items": (
+                [
+                    "هل هناك افتراض غير مُثبت يبني عليه المؤلف استنتاجه؟",
+                    "هل الدليل يثبت سببية أم مجرد ارتباط؟",
+                    "ما التفسير البديل أو الحالة الاستثنائية التي قد تضعف هذه الحجة؟",
+                ]
+                if is_ar else
+                [
+                    "Spot any unstated assumption the author relies on",
+                    "Check whether evidence proves causation vs. correlation",
+                    "Test one counter-example or alternative explanation",
+                ]
+            ),
+        }]
+    if mode == "three_pass":
+        return [{
+            "type": "checklist",
+            "title": f"دليل القراءة بـ 3 مراحل ({pg}/{total})" if is_ar else f"3-Pass PhD Reading Tracker (p.{pg}/{total})",
+            "items": (
+                [
+                    "المرحلة 1 (نظرة شاملة): العنوان، الملخص، العناوين، والخاتمة",
+                    "المرحلة 2 (المنهجية والأدلة): الأشكال والجداول والادعاءات الأساسية",
+                    "المرحلة 3 (الاختبار النقدي): إعادة بناء الحجة وفحص الثغرات",
+                ]
+                if is_ar else
+                [
+                    "Pass 1 (Bird's-Eye): Title, abstract, headings & conclusion",
+                    "Pass 2 (Evidence): Figures, tables & key claims (skip proofs)",
+                    "Pass 3 (Stress-Test): Reconstruct argument & challenge assumptions",
+                ]
+            ),
+        }]
+    notes = ctx.get("sticky_notes") or []
+    tagged = [n for n in notes if n.get("tag")]
+    if tagged and any(k in (user_msg or "").lower() for k in ("compare", "table", "matrix", "notes", "مقارنة", "جدول", "ملاحظات")):
+        rows = [[str(n.get("tag") or "note").title(), (n.get("text") or n.get("quote") or "—")[:90], f"p.{n.get('page', '?')}"] for n in tagged[:5]]
+        return [{
+            "type": "matrix",
+            "title": "مصفوفة الحجج والملاحظات" if is_ar else "Argument Matrix (From Your Notes)",
+            "headers": (["العدسة", "الفكرة", "الصفحة"] if is_ar else ["Lens", "Note", "Page"]),
+            "rows": rows,
+        }]
+    return []
 
 
 def _http_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: int = 45) -> dict[str, Any]:
@@ -573,10 +687,14 @@ def chat(
         raise ValueError(f"Unknown Study Buddy provider: {prov}")
 
     reply, actions = parse_buddy_actions(raw_reply)
+    reply, widgets = parse_buddy_widgets(reply)
+    if not widgets:
+        widgets = _default_widgets_for_context(ctx, lang, hist[-1]["content"])
     return {
         "ok": True,
         "reply": reply,
         "actions": actions,
+        "widgets": widgets,
         "provider": prov,
         "model_used": used_label,
     }
@@ -662,6 +780,44 @@ def _compile_layer_offline(prompt: str, lang: str = "en") -> dict[str, Any]:
         tags = ["فكرة رئيسية", "سؤال"] if is_ar else ["Key Idea", "Question"]
         action_label = "طبّق تعليمات الطبقة" if is_ar else "Run layer AI action"
 
+    if any(k in low for k in ("exam", "quiz", "test", "امتحان", "اختبار")):
+        widget = {
+            "type": "quiz_card",
+            "title": "اختبار سريع للصفحة" if is_ar else "Quick Exam Recall",
+            "question": "بدون النظر للصفحة: ما الفكرة أو المعادلة الأهم التي قد تأتي في الامتحان؟" if is_ar else "Without looking: what is the #1 concept or formula on this page most likely to appear on an exam?",
+            "hint": "راجع الأرقام أو التعريفات المظللة تلقائياً على الصفحة." if is_ar else "Check the auto-highlighted terms/numbers on this page as a clue.",
+        }
+    elif any(k in low for k in ("method", "stat", "data", "experiment", "منهجية", "تجربة", "بيانات")):
+        widget = {
+            "type": "checklist",
+            "title": "قائمة تدقيق المنهجية" if is_ar else "Methods & Data Rubric",
+            "items": (
+                ["حجم العينة وضوابط التجربة واضحان", "المقاييس والاختبارات الإحصائية مناسبة", "القيود والمحددات مذكورة بصراحة"]
+                if is_ar else
+                ["Sample size & baselines clearly stated", "Metrics & statistical tests fit the claim", "Limitations & edge cases acknowledged"]
+            ),
+        }
+    elif any(k in low for k in ("fallac", "critiqu", "bias", "مغالط", "نقد", "تحيز")):
+        widget = {
+            "type": "checklist",
+            "title": "رادار المغالطات" if is_ar else "Fallacy Radar Checklist",
+            "items": (
+                ["كشف الافتراضات الخفية", "التفريق بين الارتباط والسببية", "البحث عن دليل مضاد"]
+                if is_ar else
+                ["Spot hidden assumptions", "Separate correlation from causation", "Check for counter-evidence"]
+            ),
+        }
+    else:
+        widget = {
+            "type": "checklist",
+            "title": name[:34],
+            "items": (
+                ["حدد الفكرة الأساسية في الصفحة", "اربطها بملاحظاتك السابقة", "اختبر فهمك بجملة واحدة"]
+                if is_ar else
+                ["Identify the page's core claim", "Link it to an earlier note", "Summarize it in one sentence"]
+            ),
+        }
+
     return {
         "name": name[:34],
         "color": color,
@@ -673,6 +829,7 @@ def _compile_layer_offline(prompt: str, lang: str = "en") -> dict[str, Any]:
             "label": action_label[:34],
             "instruction": text[:400] or f"Guide me through this page using the {name} lens without spoiling the answers.",
         },
+        "widget": widget,
     }
 
 
@@ -706,6 +863,7 @@ def _sanitize_layer_recipe(raw: dict[str, Any], fallback: dict[str, Any]) -> dic
         "tags": tags,
         "auto_patterns": auto_patterns[:5],
         "ai_action": ai_action,
+        "widget": raw.get("widget") if isinstance(raw.get("widget"), dict) and raw["widget"].get("type") in ("quiz_card", "checklist", "matrix") else fallback.get("widget"),
     }
 
 

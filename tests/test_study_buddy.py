@@ -129,6 +129,7 @@ class StudyBuddyTests(unittest.TestCase):
         self.assertIn("numbers", ly["auto_patterns"])
         self.assertIn("custom:neural", ly["auto_patterns"])
         self.assertTrue(ly["ai_action"]["label"])
+        self.assertEqual(ly["widget"]["type"], "quiz_card")
 
         r_ar = self.client.post("/study-buddy/create-layer", json={
             "provider": "builtin_guide",
@@ -139,9 +140,30 @@ class StudyBuddyTests(unittest.TestCase):
         ly_ar = r_ar.json()["layer"]
         self.assertEqual(ly_ar["color"], "#9333EA")
         self.assertIn("ink", ly_ar["tools"])
+        self.assertEqual(ly_ar["widget"]["type"], "checklist")
 
         r_empty = self.client.post("/study-buddy/create-layer", json={"prompt": "   "})
         self.assertEqual(r_empty.status_code, 400)
+
+    def test_openui_study_widgets_parsing_and_modes(self):
+        cleaned, widgets = study_buddy.parse_buddy_widgets(
+            "Great thought!\n[[UI:quiz|Quick Check|Why did accuracy drop?|Look at the training split]]\n"
+            "[[UI:matrix|Compare|Method;Result|Baseline;72%|Ours;89%]]"
+        )
+        self.assertEqual(cleaned, "Great thought!")
+        self.assertEqual(len(widgets), 2)
+        self.assertEqual(widgets[0]["type"], "quiz_card")
+        self.assertEqual(widgets[1]["type"], "matrix")
+        self.assertEqual(widgets[1]["rows"][1], ["Ours", "89%"])
+
+        r = self.client.post("/study-buddy/chat", json={
+            "provider": "builtin_guide",
+            "lang": "en",
+            "history": [{"role": "user", "content": "Check my understanding"}],
+            "context": {"mode": "feynman", "page": 2, "total_pages": 6, "paragraph": "Attention scales quadratically with sequence length."},
+        })
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["widgets"][0]["type"], "quiz_card")
 
 
 if __name__ == "__main__":
