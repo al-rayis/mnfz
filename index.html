@@ -1725,10 +1725,10 @@
         .m3-sticky-rail {
             display: none;
             position: fixed;
-            top: 16px;
+            top: 128px;
             bottom: 86px;
             right: 18px;
-            width: 248px;
+            width: 266px;
             z-index: 55;
             flex-direction: column;
             gap: 10px;
@@ -1762,10 +1762,11 @@
             color: var(--m3-text);
         }
         .m3-sticky-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #D93025;
+            width: 9px;
+            height: 9px;
+            border-radius: 2px;
+            background: #FBC02D;
+            border: 1px solid #C79100;
             flex-shrink: 0;
         }
         .m3-sticky-list {
@@ -1775,31 +1776,83 @@
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 9px;
-            padding: 2px 2px 12px;
+            padding: 10px 10px 28px;
             scrollbar-width: thin;
         }
         .m3-sticky-card {
-            background: #FFFDF7;
-            border: 1px solid #E8DFD1;
-            border-inline-start: 3px solid #D93025;
-            border-radius: 10px;
-            padding: 10px 11px;
-            box-shadow: 0 2px 8px rgba(31, 31, 31, 0.07);
+            position: relative;
+            background: linear-gradient(170deg, #FFF9B8 0%, #FFF27A 58%, #FCE354 100%);
+            border: 1px solid rgba(191, 152, 24, 0.35);
+            border-radius: 3px 3px 14px 3px;
+            padding: 20px 13px 13px;
+            color: #33290A;
+            box-shadow:
+                0 6px 15px rgba(74, 57, 10, 0.16),
+                0 2px 4px rgba(74, 57, 10, 0.10),
+                inset 0 1px 0 rgba(255, 255, 255, 0.55);
             display: flex;
             flex-direction: column;
-            gap: 6px;
-            transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
+            gap: 7px;
+            z-index: 1;
+            transform: rotate(-1.3deg);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, margin 0.22s ease, z-index 0s;
+        }
+        .m3-sticky-card:nth-child(even) {
+            transform: rotate(1.15deg);
+            background: linear-gradient(170deg, #FFF7A8 0%, #FFEE6B 60%, #FAD943 100%);
+        }
+        .m3-sticky-card:nth-child(3n) {
+            transform: rotate(-0.55deg);
+        }
+        .m3-sticky-card + .m3-sticky-card {
+            margin-top: -18px;
+        }
+        /* Translucent adhesive top strip */
+        .m3-sticky-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 15px;
+            background: linear-gradient(180deg, rgba(217, 174, 28, 0.22), rgba(217, 174, 28, 0.05));
+            border-bottom: 1px dashed rgba(176, 138, 18, 0.16);
+            border-radius: 3px 3px 0 0;
+            pointer-events: none;
+        }
+        /* Subtle curled corner lift shadow */
+        .m3-sticky-card::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            width: 18px;
+            height: 18px;
+            background: linear-gradient(135deg, rgba(168, 130, 14, 0.22) 0%, rgba(255, 249, 184, 0.65) 52%, transparent 55%);
+            border-radius: 0 0 14px 0;
+            pointer-events: none;
         }
         :root[data-theme="dark"] .m3-sticky-card {
-            background: #242224;
-            border-color: #3E3A3E;
-            border-inline-start-color: #F28B82;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+            background: linear-gradient(170deg, #433A19 0%, #372F13 60%, #2D260F 100%);
+            border-color: rgba(245, 208, 76, 0.30);
+            color: #F7ECC2;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 236, 153, 0.12);
         }
-        .m3-sticky-card:hover {
-            box-shadow: var(--m3-shadow-pop);
-            transform: translateY(-1px);
+        :root[data-theme="dark"] .m3-sticky-card:nth-child(even) {
+            background: linear-gradient(170deg, #493F1B 0%, #3A3215 60%, #302910 100%);
+        }
+        .m3-sticky-card:hover,
+        .m3-sticky-card:focus-within {
+            z-index: 25;
+            transform: rotate(0deg) translateY(-6px) scale(1.025);
+            margin-bottom: 14px;
+            box-shadow:
+                0 14px 28px rgba(74, 57, 10, 0.24),
+                0 4px 10px rgba(74, 57, 10, 0.14);
+        }
+        :root[data-theme="dark"] .m3-sticky-card:hover,
+        :root[data-theme="dark"] .m3-sticky-card:focus-within {
+            box-shadow: 0 16px 32px rgba(0, 0, 0, 0.6);
         }
         .m3-sticky-meta {
             display: flex;
@@ -1807,28 +1860,34 @@
             justify-content: space-between;
             gap: 6px;
             font-size: 11px;
-            color: var(--m3-muted);
+            color: #7A6012;
+        }
+        :root[data-theme="dark"] .m3-sticky-meta {
+            color: #DFC878;
         }
         .m3-sticky-pg {
             font-weight: 700;
-            color: #C5221F;
+            color: #B42318;
             cursor: pointer;
-            background: none;
+            background: rgba(180, 35, 24, 0.08);
             border: none;
-            padding: 0;
+            padding: 2px 7px;
+            border-radius: 999px;
             font-family: inherit;
             font-size: 11px;
         }
         :root[data-theme="dark"] .m3-sticky-pg {
-            color: #F28B82;
+            color: #FFD580;
+            background: rgba(255, 213, 128, 0.14);
         }
         .m3-sticky-quote {
             font-size: 11.5px;
             line-height: 1.4;
-            color: var(--m3-sub);
-            padding: 4px 7px;
-            border-radius: 6px;
-            background: rgba(217, 48, 37, 0.08);
+            color: #5C470D;
+            padding: 5px 8px;
+            border-radius: 5px;
+            border-inline-start: 2.5px solid #D93025;
+            background: rgba(180, 140, 16, 0.12);
             cursor: pointer;
             display: -webkit-box;
             -webkit-line-clamp: 2;
@@ -1836,37 +1895,70 @@
             overflow: hidden;
             text-align: start;
         }
+        :root[data-theme="dark"] .m3-sticky-quote {
+            color: #EADAA0;
+            background: rgba(255, 224, 102, 0.09);
+        }
         .m3-sticky-ta {
             width: 100%;
-            min-height: 46px;
+            min-height: 54px;
             resize: vertical;
             border: 1px solid transparent;
-            border-radius: 6px;
+            border-radius: 5px;
             padding: 5px 6px;
-            background: transparent;
-            color: var(--m3-text);
+            background: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 21px,
+                rgba(154, 120, 18, 0.13) 21px,
+                rgba(154, 120, 18, 0.13) 22px
+            );
+            color: #2B2206;
             font-family: inherit;
             font-size: 12.5px;
-            line-height: 1.45;
+            line-height: 22px;
             outline: none;
             text-align: start;
         }
+        :root[data-theme="dark"] .m3-sticky-ta {
+            color: #FAF0CA;
+            background: repeating-linear-gradient(
+                to bottom,
+                transparent 0px,
+                transparent 21px,
+                rgba(255, 232, 140, 0.10) 21px,
+                rgba(255, 232, 140, 0.10) 22px
+            );
+        }
+        .m3-sticky-ta::placeholder {
+            color: rgba(92, 71, 13, 0.55);
+        }
+        :root[data-theme="dark"] .m3-sticky-ta::placeholder {
+            color: rgba(234, 218, 160, 0.5);
+        }
         .m3-sticky-ta:focus {
-            background: var(--m3-surface);
-            border-color: rgba(217, 48, 37, 0.45);
+            background-color: rgba(255, 253, 231, 0.55);
+            border-color: rgba(180, 140, 16, 0.45);
+        }
+        :root[data-theme="dark"] .m3-sticky-ta:focus {
+            background-color: rgba(255, 240, 179, 0.08);
+            border-color: rgba(255, 213, 128, 0.35);
         }
         .m3-sticky-del {
             background: none;
             border: none;
-            color: var(--m3-muted);
+            color: #7A6012;
             cursor: pointer;
             font-size: 11px;
             padding: 2px 5px;
             border-radius: 4px;
         }
+        :root[data-theme="dark"] .m3-sticky-del {
+            color: #DFC878;
+        }
         .m3-sticky-del:hover {
             color: #D93025;
-            background: rgba(217, 48, 37, 0.10);
+            background: rgba(217, 48, 37, 0.12);
         }
         .m3-sticky-empty {
             background: var(--m3-surface);
