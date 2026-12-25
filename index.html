@@ -1388,6 +1388,211 @@
             background-color: rgba(217, 48, 37, 0.38) !important;
             outline: 1.5px solid #D93025;
         }
+        .word-box.hl-red-sweep {
+            animation: penInkSweep 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+            transform-origin: left center;
+        }
+        html[dir="rtl"] .word-box.hl-red-sweep {
+            transform-origin: right center;
+        }
+        @keyframes penInkSweep {
+            0% { transform: scaleX(0.15); background-color: rgba(217, 48, 37, 0.55); }
+            70% { transform: scaleX(1.03); background-color: rgba(217, 48, 37, 0.34); }
+            100% { transform: scaleX(1); background-color: rgba(217, 48, 37, 0.24); }
+        }
+        #penModeBtn.active svg {
+            animation: penTipWiggle 0.45s ease-out;
+        }
+        @keyframes penTipWiggle {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            35% { transform: rotate(-14deg) scale(1.12); }
+            70% { transform: rotate(8deg) scale(1.06); }
+        }
+
+        /* Reading-start entrance & play ripple animations */
+        .page-wrap.reader-start-anim {
+            animation: readerStartLift 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        }
+        @keyframes readerStartLift {
+            0% { opacity: 0.25; transform: translateY(14px) scale(0.99); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .sp-play-circle.play-start-ripple {
+            animation: playStartPulse 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        @keyframes playStartPulse {
+            0% { box-shadow: 0 0 0 0 rgba(11, 87, 208, 0.48); transform: scale(0.95); }
+            55% { box-shadow: 0 0 0 14px rgba(11, 87, 208, 0); transform: scale(1.05); }
+            100% { box-shadow: 0 0 0 0 rgba(11, 87, 208, 0); transform: scale(1); }
+        }
+
+        /* Scroll Progress Bar & Toggleable Eaten-Apple Animation */
+        .reader-progress-pill {
+            display: none;
+            position: sticky;
+            top: 8px;
+            z-index: 48;
+            align-self: center;
+            align-items: center;
+            gap: 10px;
+            padding: 5px 12px;
+            margin: 0 auto 10px;
+            border-radius: 999px;
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            box-shadow: var(--m3-shadow-soft);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--m3-text);
+            user-select: none;
+            width: fit-content;
+            max-width: calc(100% - 24px);
+        }
+        body.reader-active .reader-progress-pill.visible {
+            display: inline-flex;
+        }
+        .rp-bar-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .rp-track {
+            width: 112px;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--m3-surface-container);
+            overflow: hidden;
+        }
+        .rp-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: var(--m3-primary);
+            transition: width 0.16s ease-out;
+        }
+        .rp-apple-wrap {
+            display: none;
+            align-items: center;
+            gap: 7px;
+        }
+        .reader-progress-pill[data-style="apple"] .rp-bar-wrap { display: none; }
+        .reader-progress-pill[data-style="apple"] .rp-apple-wrap { display: inline-flex; }
+        .rp-apple-svg {
+            width: 24px;
+            height: 24px;
+            display: block;
+            overflow: visible;
+        }
+        .rp-apple-svg.bite-pop {
+            animation: appleBiteWiggle 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes appleBiteWiggle {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            30% { transform: scale(1.18) rotate(-8deg); }
+            65% { transform: scale(0.94) rotate(5deg); }
+        }
+        .rp-pct {
+            font-variant-numeric: tabular-nums;
+            min-width: 34px;
+            text-align: end;
+            color: var(--m3-sub);
+        }
+        .rp-mode-btn {
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+            color: var(--m3-sub);
+            border-radius: 999px;
+            padding: 2px 9px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            min-height: 24px;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }
+        .rp-mode-btn:hover {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            border-color: var(--m3-primary);
+        }
+
+        /* Page loading indicator inside unrendered .page-wrap */
+        .page-loader {
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            background: linear-gradient(110deg, var(--m3-surface-low) 25%, var(--m3-surface-container) 50%, var(--m3-surface-low) 75%);
+            background-size: 220% 100%;
+            animation: pageShimmer 1.3s ease-in-out infinite;
+            color: var(--m3-sub);
+            font-size: 13px;
+            font-weight: 600;
+            pointer-events: none;
+        }
+        .page-wrap.loading .page-loader {
+            display: flex;
+        }
+        .page-loader-spin {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2.5px solid var(--m3-outline-variant);
+            border-top-color: var(--m3-primary);
+            animation: spinSlow 0.75s linear infinite;
+        }
+        @keyframes pageShimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        @keyframes spinSlow {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Account profile status button */
+        .user-status-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 10px;
+            margin: 6px 0 8px;
+            border-radius: 10px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+            color: var(--m3-text);
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        .user-status-btn:hover {
+            background: var(--m3-surface-container);
+            border-color: var(--m3-primary);
+        }
+        .user-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #1E8E3E;
+            flex-shrink: 0;
+        }
+        .user-status-btn[data-status="focusing"] .user-status-dot { background: #0B57D0; }
+        .user-status-btn[data-status="break"] .user-status-dot { background: #E37400; }
+        .user-status-btn[data-status="offline"] .user-status-dot { background: #8E918F; }
+        .auth-modal-logo {
+            display: flex;
+            justify-content: center;
+            margin: 0 auto 14px;
+        }
+        .auth-modal-logo .m3-logo-img {
+            height: 36px;
+            width: auto;
+        }
 
         .m3-sticky-rail {
             display: none;
@@ -3250,6 +3455,13 @@
         <div class="user-menu" id="userMenu" style="display:none">
             <div class="user-menu-name" id="userMenuName"></div>
             <div class="user-menu-email" id="userMenuEmail"></div>
+            <button class="user-status-btn" id="userStatusBtn" type="button" data-status="reading" onclick="cycleUserStatus()" title="Click to change reading status">
+                <span style="display:inline-flex;align-items:center;gap:7px">
+                    <span class="user-status-dot" aria-hidden="true"></span>
+                    <span id="userStatusLbl">Status: Reading</span>
+                </span>
+                <span id="userStatusCycleHint" style="font-size:11px;color:var(--m3-sub)">Change</span>
+            </button>
             <button class="user-menu-signout" id="signOutBtn" onclick="signOut()">Sign out</button>
         </div>
     </div>
@@ -3296,6 +3508,39 @@
 
     <!-- Center Paper Canvas (Library Home + PDF Reader) -->
     <main class="viewer home-mode" id="viewer">
+        <!-- Scroll Progress Bar / Toggleable Eaten-Apple Indicator -->
+        <div class="reader-progress-pill" id="readerProgressPill" data-style="bar" role="status" aria-live="off">
+            <div class="rp-bar-wrap">
+                <div class="rp-track"><div class="rp-fill" id="rpFillBar"></div></div>
+            </div>
+            <div class="rp-apple-wrap" aria-hidden="true">
+                <svg class="rp-apple-svg" id="rpAppleSvg" viewBox="0 0 32 32">
+                    <defs>
+                        <mask id="appleBiteMask">
+                            <rect x="0" y="0" width="32" height="32" fill="white"/>
+                            <circle id="appleBite1" cx="25" cy="13" r="0" fill="black"/>
+                            <circle id="appleBite2" cx="24" cy="21" r="0" fill="black"/>
+                            <circle id="appleBite3" cx="7" cy="14" r="0" fill="black"/>
+                            <circle id="appleBite4" cx="8" cy="22" r="0" fill="black"/>
+                            <circle id="appleBite5" cx="21" cy="17" r="0" fill="black"/>
+                            <circle id="appleBite6" cx="11" cy="18" r="0" fill="black"/>
+                        </mask>
+                    </defs>
+                    <!-- Stem & leaf -->
+                    <path d="M16 7 C16 4 18 2.5 20 2" stroke="#6D4C41" stroke-width="2" stroke-linecap="round" fill="none"/>
+                    <path d="M16.5 6.5 C19.5 3.5 23 4.5 23 7 C20.5 8 18 7.8 16.5 6.5 Z" fill="#2E7D32"/>
+                    <!-- Inner core (revealed as bites progress) -->
+                    <path d="M14 9 C14.6 13 14.6 21 14 25 L18 25 C17.4 21 17.4 13 18 9 Z" fill="#F5E6C4"/>
+                    <ellipse cx="15.2" cy="16.2" rx="0.9" ry="1.4" fill="#5D4037"/>
+                    <ellipse cx="16.9" cy="18.2" rx="0.9" ry="1.4" fill="#5D4037"/>
+                    <!-- Red apple body masked by progressive bites -->
+                    <path mask="url(#appleBiteMask)" d="M16 9 C12 7.5 6.5 10.5 6.5 17 C6.5 23.5 11.2 28 15 27.5 C15.7 27.4 16.3 27.4 17 27.5 C20.8 28 25.5 23.5 25.5 17 C25.5 10.5 20 7.5 16 9 Z" fill="#D93025"/>
+                    <ellipse mask="url(#appleBiteMask)" cx="11.5" cy="13.5" rx="1.6" ry="3.2" transform="rotate(-18 11.5 13.5)" fill="rgba(255,255,255,0.28)"/>
+                </svg>
+            </div>
+            <span class="rp-pct" id="rpPctTxt">0%</span>
+            <button class="rp-mode-btn" id="rpModeToggleBtn" type="button" onclick="toggleProgressStyle()" title="Switch between percentage bar and eaten apple">Apple</button>
+        </div>
         <div class="library-home show" id="libraryHome">
             <!-- Calm Editorial Library Header + Filter Chips -->
             <div class="m3-home-header">
@@ -5612,6 +5857,9 @@ async function goToPage(n) {
 ═══════════════════════════════════════════════════════ */
 const SCALE = 1.6;
 let pageObserver = null;
+const _visiblePages = new Set();
+const _pageFetchControllers = new Map();
+let _scrollRenderTimer = null;
 
 function effectivePageScale(pdData) {
     const availW = Math.max(240, (viewer ? viewer.clientWidth : window.innerWidth) - 24);
@@ -5619,22 +5867,57 @@ function effectivePageScale(pdData) {
     return Math.min(SCALE, availW / pdData.width);
 }
 
+function abortOffscreenPageFetches(keepSet) {
+    for (const [pNum, ctrl] of _pageFetchControllers.entries()) {
+        if (!keepSet.has(pNum)) {
+            try { ctrl.abort(); } catch (_) {}
+            _pageFetchControllers.delete(pNum);
+        }
+    }
+}
+
+function flushVisiblePageQueue() {
+    if (!pdfPages.length || !_visiblePages.size) return;
+    const vr = viewer.getBoundingClientRect();
+    const midY = vr.top + vr.height / 2;
+    const candidates = Array.from(_visiblePages)
+        .filter(n => pageDOM[n] && !pageDOM[n].rendered)
+        .sort((a, b) => {
+            const ra = pageDOM[a].wrap.getBoundingClientRect();
+            const rb = pageDOM[b].wrap.getBoundingClientRect();
+            return Math.abs((ra.top + ra.height / 2) - midY) - Math.abs((rb.top + rb.height / 2) - midY);
+        });
+    const prioritySet = new Set(candidates.slice(0, 3));
+    abortOffscreenPageFetches(prioritySet);
+    for (const n of prioritySet) {
+        renderPageInto(n).catch(() => {});
+    }
+}
+
 function buildPageContainers() {
     // Wipe any previous PDF's containers (preserve placeholder + toast +
-    // help button — they're siblings inside #viewer).
-    Object.values(pageDOM).forEach(pd => pd.wrap.remove());
+    // progress pill — they're siblings inside #viewer).
+    abortOffscreenPageFetches(new Set());
+    _visiblePages.clear();
+    clearTimeout(_scrollRenderTimer);
+    Object.values(pageDOM).forEach(pd => {
+        if (pd.blobUrl) { try { URL.revokeObjectURL(pd.blobUrl); } catch (_) {} }
+        pd.wrap.remove();
+    });
     for (const k of Object.keys(pageDOM)) delete pageDOM[k];
 
     if (pageObserver) pageObserver.disconnect();
     pageObserver = new IntersectionObserver(entries => {
         for (const e of entries) {
-            if (e.isIntersecting) {
-                const n = parseInt(e.target.dataset.page);
-                renderPageInto(n);
-            }
+            const n = parseInt(e.target.dataset.page, 10);
+            if (e.isIntersecting) _visiblePages.add(n);
+            else _visiblePages.delete(n);
         }
-    }, { root: viewer, rootMargin: '600px 0px 600px 0px' });
+        clearTimeout(_scrollRenderTimer);
+        _scrollRenderTimer = setTimeout(flushVisiblePageQueue, 90);
+    }, { root: viewer, rootMargin: '420px 0px 420px 0px' });
 
+    const isAr = document.documentElement.lang === 'ar';
     for (let i = 1; i <= pdfPages.length; i++) {
         const pdData = pdfPages[i - 1];
         const effScale = effectivePageScale(pdData);
@@ -5642,10 +5925,14 @@ function buildPageContainers() {
         const h = Math.floor(pdData.height * effScale);
 
         const wrap = document.createElement('div');
-        wrap.className = 'page-wrap';
+        wrap.className = 'page-wrap loading';
         wrap.dataset.page = i;
         wrap.style.width  = w + 'px';
         wrap.style.height = h + 'px';
+
+        const loader = document.createElement('div');
+        loader.className = 'page-loader';
+        loader.innerHTML = `<span class="page-loader-spin" aria-hidden="true"></span><span>${isAr ? `جارٍ تحميل صفحة ${i}…` : `Loading page ${i}…`}</span>`;
 
         let canvas = null;
         let pageImage = null;
@@ -5664,39 +5951,49 @@ function buildPageContainers() {
         wordLayer.className = 'word-layer';
         wordLayer.setAttribute('aria-hidden', 'true');
 
+        wrap.appendChild(loader);
         wrap.appendChild(pageImage || canvas);
         wrap.appendChild(wordLayer);
         viewer.appendChild(wrap);
 
-        pageDOM[i] = { wrap, canvas, pageImage, wordLayer, rendered: false };
+        pageDOM[i] = { wrap, loader, canvas, pageImage, wordLayer, rendered: false, blobUrl: null };
         pageObserver.observe(wrap);
     }
 }
 
-function loadPageImage(img, url) {
-    return new Promise((resolve, reject) => {
-        if (img.src === url && img.complete && img.naturalWidth > 0) {
-            resolve();
-            return;
+async function loadPageImage(img, url, pageNum, pd) {
+    const ctrl = new AbortController();
+    _pageFetchControllers.set(pageNum, ctrl);
+    try {
+        const res = await fetch(url, {
+            signal: ctrl.signal,
+            credentials: 'same-origin',
+            headers: { Accept: 'image/webp,image/png,*/*' },
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        await new Promise((resolve, reject) => {
+            img.onload = () => { img.onload = null; img.onerror = null; resolve(); };
+            img.onerror = () => { img.onload = null; img.onerror = null; reject(new Error('Image decode failed')); };
+            img.src = blobUrl;
+        });
+        if (pd) {
+            if (pd.blobUrl) { try { URL.revokeObjectURL(pd.blobUrl); } catch (_) {} }
+            pd.blobUrl = blobUrl;
         }
-        img.onload = () => {
-            img.onload = null;
-            img.onerror = null;
-            resolve();
-        };
-        img.onerror = () => {
-            img.onload = null;
-            img.onerror = null;
-            reject(new Error('Page image failed to load'));
-        };
-        img.src = url;
-    });
+    } finally {
+        if (_pageFetchControllers.get(pageNum) === ctrl) {
+            _pageFetchControllers.delete(pageNum);
+        }
+    }
 }
 
 async function renderPageInto(pageNum) {
     const pd = pageDOM[pageNum];
     if (!pd || pd.rendered) return;
     pd.rendered = true;   // claim now so concurrent observer hits don't double-render
+    pd.wrap.classList.add('loading');
 
     const pdData = pdfPages[pageNum - 1];
     let xS, yS;
@@ -5710,12 +6007,11 @@ async function renderPageInto(pageNum) {
             pd.pageImage.style.height = h + 'px';
             pd.wrap.style.width       = w + 'px';
             pd.wrap.style.height      = h + 'px';
-            // Render at device-pixel resolution so HiDPI/retina screens get a
-            // crisp image. CSS width stays at effScale; the bitmap is dpr× larger.
-            const dpr = Math.min(window.devicePixelRatio || 1, 3);
-            const renderScale = Math.min(Math.max(effScale, 1.0) * dpr, 4.5);
+            // Render at device-pixel resolution (capped at 2x for fast large-PDF loads).
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const renderScale = Math.min(Math.max(effScale, 1.0) * dpr, 3.2);
             const url = `/page-image/${encodeURIComponent(serverPdfDocId)}/${pageNum}?scale=${encodeURIComponent(renderScale)}`;
-            await loadPageImage(pd.pageImage, url);
+            await loadPageImage(pd.pageImage, url, pageNum, pd);
             xS = w / pdData.width;
             yS = h / pdData.height;
         } else {
@@ -5735,8 +6031,10 @@ async function renderPageInto(pageNum) {
             xS = vp.width  / pdData.width;
             yS = vp.height / pdData.height;
         }
+        pd.wrap.classList.remove('loading');
     } catch (err) {
         pd.rendered = false;
+        if (err && err.name === 'AbortError') return;
         throw err;
     }
 
@@ -5981,6 +6279,8 @@ async function loadPDF(explicitFile, options = {}) {
         setActivePage(initialPage, /*scroll*/ false);
         pinVisiblePage(initialPage, 1800);
         showReaderView();
+        triggerReaderStartAnimation(initialPage);
+        updateReaderScrollProgress();
         requestAnimationFrame(() => scrollToPage(initialPage));
 
         const excerpt = (currentDocMeta && currentDocMeta.excerpt) || summaryFromPages(data.pages);
@@ -7693,6 +7993,8 @@ function applyAppLang(lang) {
         ? 'أؤكد أن هذا صوتي الشخصي أو لدي إذن صريح من صاحبه. تُحفظ التسجيلات بخصوصية لجلستك فقط (أو على جهازك في تطبيق سطح المكتب) ويمكن حذفها في أي وقت.'
         : 'I confirm this is my own voice or I have explicit permission from the speaker. Recordings are stored privately for your session (or on this device in the desktop app) and can be deleted anytime.');
     if (typeof renderStickyNotesRail === 'function') renderStickyNotesRail();
+    if (typeof applyProgressStyleUI === 'function') applyProgressStyleUI();
+    if (typeof syncUserStatusUI === 'function') syncUserStatusUI();
     setAttr('transcriptToggleBtn', 'title', isAr ? 'النص المستخرج' : 'Readable Transcript');
     setAttr('transcriptToggleBtn', 'aria-label', isAr ? 'النص المستخرج' : 'Readable Transcript');
     setAttr('spVolSlider', 'aria-label', isAr ? 'مستوى الصوت' : 'Volume');
@@ -8677,21 +8979,161 @@ if (viewer) {
         stickyNotes.unshift(note);
         saveStickyNotes();
         paintStickyHighlightsOnPage(page);
+        animatePenHighlightSweep(page, lo, hi);
         const rail = document.getElementById('stickyMarginRail');
         if (rail) rail.classList.add('open');
         renderStickyNotesRail(note.id);
     });
 }
+
+/* ═══════════════════════════════════════════════════════
+   Reading-Start Animation, Scroll Progress / Eaten Apple,
+   Red Pen Sweep & Account Status Button
+═══════════════════════════════════════════════════════ */
+var _progressStyle = 'bar';
+var _lastAppleBiteStage = -1;
+try { _progressStyle = localStorage.getItem('mnfz-progress-style') || 'bar'; } catch (_) {}
+
+function applyProgressStyleUI() {
+    const pill = document.getElementById('readerProgressPill');
+    const btn = document.getElementById('rpModeToggleBtn');
+    const isAr = document.documentElement.lang === 'ar';
+    if (pill) pill.dataset.style = _progressStyle === 'apple' ? 'apple' : 'bar';
+    if (btn) {
+        btn.textContent = _progressStyle === 'apple'
+            ? (isAr ? 'شريط' : 'Bar')
+            : (isAr ? 'تفاحة' : 'Apple');
+        btn.title = isAr ? 'التبديل بين شريط النسبة والتفاحة' : 'Switch between percentage bar and eaten apple';
+    }
+}
+
+function toggleProgressStyle() {
+    _progressStyle = _progressStyle === 'apple' ? 'bar' : 'apple';
+    try { localStorage.setItem('mnfz-progress-style', _progressStyle); } catch (_) {}
+    applyProgressStyleUI();
+    updateReaderScrollProgress();
+}
+
+function updateAppleBites(pct) {
+    const radii = [
+        pct >= 14 ? 5.6 : 0,
+        pct >= 30 ? 5.8 : 0,
+        pct >= 48 ? 5.6 : 0,
+        pct >= 65 ? 5.8 : 0,
+        pct >= 82 ? 5.4 : 0,
+        pct >= 96 ? 5.4 : 0,
+    ];
+    let stage = 0;
+    radii.forEach((r, i) => {
+        const el = document.getElementById('appleBite' + (i + 1));
+        if (el) el.setAttribute('r', String(r));
+        if (r > 0) stage++;
+    });
+    if (stage !== _lastAppleBiteStage && _lastAppleBiteStage !== -1 && _progressStyle === 'apple') {
+        const svg = document.getElementById('rpAppleSvg');
+        if (svg) {
+            svg.classList.remove('bite-pop');
+            void svg.offsetWidth;
+            svg.classList.add('bite-pop');
+        }
+    }
+    _lastAppleBiteStage = stage;
+}
+
+function updateReaderScrollProgress() {
+    const pill = document.getElementById('readerProgressPill');
+    if (!pill || !viewer) return;
+    if (!pdfPages.length || !document.body.classList.contains('reader-active')) {
+        pill.classList.remove('visible');
+        return;
+    }
+    pill.classList.add('visible');
+    const maxScroll = Math.max(1, viewer.scrollHeight - viewer.clientHeight);
+    const pct = Math.max(0, Math.min(100, Math.round((viewer.scrollTop / maxScroll) * 100)));
+    const bar = document.getElementById('rpFillBar');
+    const txt = document.getElementById('rpPctTxt');
+    if (bar) bar.style.width = pct + '%';
+    if (txt) txt.textContent = pct + '%';
+    updateAppleBites(pct);
+}
+
+function triggerReaderStartAnimation(pageNum) {
+    const pd = pageDOM[pageNum];
+    if (pd && pd.wrap) {
+        pd.wrap.classList.remove('reader-start-anim');
+        void pd.wrap.offsetWidth;
+        pd.wrap.classList.add('reader-start-anim');
+    }
+}
+
+function triggerPlayStartRipple() {
+    const btn = document.getElementById('playMain');
+    if (!btn) return;
+    btn.classList.remove('play-start-ripple');
+    void btn.offsetWidth;
+    btn.classList.add('play-start-ripple');
+}
+
+function animatePenHighlightSweep(pageNum, lo, hi) {
+    const pd = pageDOM[pageNum];
+    if (!pd || !pd.wordBoxes) return;
+    for (let i = lo; i <= hi; i++) {
+        const box = pd.wordBoxes[i];
+        if (!box) continue;
+        box.classList.remove('hl-red-sweep');
+        box.style.animationDelay = Math.min((i - lo) * 20, 260) + 'ms';
+        void box.offsetWidth;
+        box.classList.add('hl-red-sweep');
+    }
+}
+
+const USER_STATUS_CYCLE = ['reading', 'focusing', 'break'];
+var _userStatus = 'reading';
+try { _userStatus = localStorage.getItem('mnfz-user-status') || 'reading'; } catch (_) {}
+
+function syncUserStatusUI() {
+    const btn = document.getElementById('userStatusBtn');
+    const lbl = document.getElementById('userStatusLbl');
+    const hint = document.getElementById('userStatusCycleHint');
+    if (!btn || !lbl) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const effective = navigator.onLine === false ? 'offline' : _userStatus;
+    btn.dataset.status = effective;
+    const names = isAr
+        ? { reading: 'الحالة: أقرأ الآن', focusing: 'الحالة: تركيز عميق', break: 'الحالة: استراحة', offline: 'الحالة: دون اتصال' }
+        : { reading: 'Status: Reading', focusing: 'Status: Focusing', break: 'Status: On a break', offline: 'Status: Offline' };
+    lbl.textContent = names[effective] || names.reading;
+    if (hint) hint.textContent = isAr ? 'تغيير' : 'Change';
+}
+
+function cycleUserStatus() {
+    const idx = USER_STATUS_CYCLE.indexOf(_userStatus);
+    _userStatus = USER_STATUS_CYCLE[(idx + 1) % USER_STATUS_CYCLE.length];
+    try { localStorage.setItem('mnfz-user-status', _userStatus); } catch (_) {}
+    syncUserStatusUI();
+}
+
+if (viewer) {
+    viewer.addEventListener('scroll', () => {
+        requestAnimationFrame(updateReaderScrollProgress);
+    }, { passive: true });
+}
+window.addEventListener('online', syncUserStatusUI);
+window.addEventListener('offline', syncUserStatusUI);
+if (playMain) {
+    playMain.addEventListener('click', () => { if (!isPlaying) triggerPlayStartRipple(); });
+}
+applyProgressStyleUI();
+syncUserStatusUI();
 </script>
 
 <!-- Auth Modal -->
 <div class="auth-modal-overlay" id="authModalOverlay" style="visibility:hidden">
     <div class="auth-modal">
         <button class="auth-modal-close" onclick="closeAuthModal()" aria-label="Close">✕</button>
-        <div class="auth-modal-icon" style="color:var(--m3-primary)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
-            </svg>
+        <div class="auth-modal-logo" aria-label="Mnfz">
+            <span class="m3-logo-anim m3-logo-light" role="img" aria-label="Mnfz"><img class="m3-logo-img" src="/assets/mnfz-logo-text-light.png" alt=""><img class="wv w1" src="/assets/mnfz-logo-wave1-light.png" alt=""><img class="wv w2" src="/assets/mnfz-logo-wave2-light.png" alt=""><img class="wv w3" src="/assets/mnfz-logo-wave3-light.png" alt=""></span>
+            <span class="m3-logo-anim m3-logo-dark" role="img" aria-label="Mnfz"><img class="m3-logo-img" src="/assets/mnfz-logo-text-dark.png" alt=""><img class="wv w1" src="/assets/mnfz-logo-wave1-dark.png" alt=""><img class="wv w2" src="/assets/mnfz-logo-wave2-dark.png" alt=""><img class="wv w3" src="/assets/mnfz-logo-wave3-dark.png" alt=""></span>
         </div>
         <h2 class="auth-modal-title" id="authModalTitleTxt" style="color:var(--m3-text)">Sign in to Mnfz</h2>
         <p class="auth-modal-sub" id="authModalSubTxt" style="color:var(--m3-sub)">Sync your library and reading progress across devices</p>
