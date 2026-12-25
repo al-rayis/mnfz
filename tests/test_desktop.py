@@ -45,6 +45,15 @@ class Downloads(unittest.TestCase):
     def test_reject_insecure_download(self):
         os.environ["MNFZ_MAC_DOWNLOAD_URL"] = "http://downloads.example.org/Mnfz.zip"
         self.assertIn('data-release="pending"', self.client.get("/desktop").text)
+        self.assertEqual(self.client.get("/install.sh").status_code, 404)
+
+    def test_mac_install_script(self):
+        os.environ["MNFZ_MAC_DOWNLOAD_URL"] = "https://downloads.example.org/Mnfz.zip"
+        res = self.client.get("/install.sh")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("https://downloads.example.org/Mnfz.zip", res.text)
+        self.assertIn("shasum -a 256", res.text)
+        self.assertIn("ditto -x -k", res.text)
 
 
 class PrivateWindow(unittest.TestCase):
