@@ -1497,14 +1497,51 @@
             align-items: center;
             justify-content: center;
         }
+        .reader-progress-pill[data-style="apple"] {
+            background: transparent;
+            border-color: transparent;
+            box-shadow: none;
+            padding: 4px 6px;
+            gap: 4px;
+        }
+        .reader-progress-pill[data-style="apple"]:hover {
+            box-shadow: none;
+            transform: translateY(-2px) scale(1.04);
+        }
+        .reader-progress-pill[data-style="apple"].dragging {
+            box-shadow: none;
+        }
         .reader-progress-pill[data-style="apple"] .rp-bar-wrap { display: none; }
         .reader-progress-pill[data-style="apple"] .rp-apple-wrap { display: flex; }
+        .reader-progress-pill[data-style="apple"] .rp-pct { display: none; }
+        .reader-progress-pill[data-style="apple"] .rp-mode-btn {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.16s ease, background 0.15s, color 0.15s, border-color 0.15s;
+        }
+        .reader-progress-pill[data-style="apple"]:hover .rp-mode-btn,
+        .reader-progress-pill[data-style="apple"]:focus-within .rp-mode-btn {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .rp-pages-lbl {
+            display: none;
+            font-size: 11.5px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--m3-text);
+            text-shadow: 0 1px 4px var(--m3-bg), 0 0 8px var(--m3-bg);
+            line-height: 1.2;
+        }
+        .reader-progress-pill[data-style="apple"] .rp-pages-lbl {
+            display: block;
+        }
         .rp-apple-svg {
-            width: 48px;
-            height: 48px;
+            width: 56px;
+            height: 56px;
             display: block;
             overflow: visible;
-            filter: drop-shadow(0 3px 6px rgba(217, 48, 37, 0.22));
+            filter: drop-shadow(0 4px 10px rgba(31, 31, 31, 0.18));
         }
         .rp-apple-svg.bite-pop {
             animation: appleBiteWiggle 0.38s cubic-bezier(0.22, 1, 0.36, 1);
@@ -9652,8 +9689,13 @@ function updateReaderScrollProgress() {
     const pct = Math.max(0, Math.min(100, Math.round((viewer.scrollTop / maxScroll) * 100)));
     const bar = document.getElementById('rpFillBar');
     const txt = document.getElementById('rpPctTxt');
+    const pagesLbl = document.getElementById('rpPagesLbl');
     if (bar) bar.style.width = pct + '%';
     if (txt) txt.textContent = pct + '%';
+    if (pagesLbl) {
+        const curPg = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length));
+        pagesLbl.textContent = `${curPg} / ${pdfPages.length}`;
+    }
     updateAppleBites(pct);
 }
 
@@ -10377,6 +10419,7 @@ syncUserStatusUI();
             <ellipse mask="url(#appleBiteMask)" cx="11.2" cy="13.5" rx="1.8" ry="3.5" transform="rotate(-18 11.2 13.5)" fill="rgba(255,255,255,0.34)"/>
         </svg>
     </div>
+    <span class="rp-pages-lbl" id="rpPagesLbl">1 / 1</span>
     <div class="rp-meta-row">
         <span class="rp-pct" id="rpPctTxt">0%</span>
         <button class="rp-mode-btn" id="rpModeToggleBtn" type="button" onclick="toggleProgressStyle(event)" title="Switch between percentage bar and eaten apple">Bar</button>
