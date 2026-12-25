@@ -913,7 +913,7 @@ def _parse_and_encode(pdf_bytes: bytes, doc_id: str, password: str = "") -> tupl
     encoded = ",".join(json.dumps(page, ensure_ascii=False, separators=(",", ":")) for page in pages)
     return pages, f'{{"doc_id":"{doc_id}","total_pages":{total_pages},"word_count":{word_count},"pages":[{encoded}]}}'.encode("utf-8")
 
-def _render_page_image(entry: dict, page_num: int, scale: float, prefer_webp: bool = False) -> tuple[bytes, str] | None:
+def _render_page_image(entry: dict, page_num: int, scale: float, prefer_fast: bool = False) -> tuple[bytes, str] | None:
     doc = entry.get("doc")
     if doc is None or getattr(doc, "is_closed", False):
         doc = fitz.open(stream=entry["bytes"], filetype="pdf")
@@ -924,9 +924,9 @@ def _render_page_image(entry: dict, page_num: int, scale: float, prefer_webp: bo
     if page_num < 1 or page_num > len(doc):
         return None
     pix = doc[page_num - 1].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-    if prefer_webp:
+    if prefer_fast:
         try:
-            return pix.tobytes("webp", jpg_quality=86), "image/webp"
+            return pix.tobytes("jpeg", jpg_quality=88), "image/jpeg"
         except Exception:
             pass
     return pix.tobytes("png"), "image/png"
@@ -977,9 +977,9 @@ def page_image(doc_id: str, page_num: int, request: Request, scale: float = 1.6)
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="Invalid scale")
     scale = max(_MIN_RENDER_SCALE, min(scale, _MAX_RENDER_SCALE))
-    prefer_webp = "image/webp" in (request.headers.get("accept") or "").lower()
+    prefer_fast = "image/jpeg" in (request.headers.get("accept") or "").lower() or "image/webp" in (request.headers.get("accept") or "").lower()
     with _fitz_lock:
-        rendered = _render_page_image(cached_entry, page_num, scale, prefer_webp=prefer_webp)
+        rendered = _render_page_image(cached_entry, page_num, scale, prefer_fast=prefer_fast)
     if rendered is None:
         raise HTTPException(status_code=404, detail="Page not found")
     img_bytes, media_type = rendered
