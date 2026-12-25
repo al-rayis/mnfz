@@ -3846,6 +3846,7 @@
     </style>
 </head>
 <body>
+<input type="file" id="pdfFile" accept="application/pdf,.pdf" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px" aria-hidden="true" tabindex="-1">
 
 <!-- Edge hover triggers for distraction-free PDF reading -->
 <div class="m3-topbar-hover-zone" id="topBarHoverZone" aria-hidden="true"></div>
@@ -4076,10 +4077,9 @@
                 <button type="button" class="m3-btn tonal sm" id="voiceCloneBarBtn" onclick="handleReaderVoiceCloneBtn()" style="flex:1">
                     <span id="voiceCloneBarBtnLabel">Use My Voice</span>
                 </button>
-                <label class="m3-btn sm" style="cursor:pointer">
-                    <input type="file" id="pdfFile" accept="application/pdf" hidden>
+                <button type="button" class="m3-btn sm" onclick="openFileChooser()">
                     <span id="dropLabel">Open PDF</span>
-                </label>
+                </button>
             </div>
         </div>
 
@@ -5787,9 +5787,10 @@ if (librarySearchInput) {
    File input + drag-and-drop  (auto-load on pick)
 ═══════════════════════════════════════════════════════ */
 fileInput.addEventListener('change', async () => {
-    const f = fileInput.files[0];
+    const f = fileInput.files && fileInput.files[0];
     if (!f) return;
-    dropLabel.innerHTML = `<span class="fname">${f.name}</span>`;
+    fileInput.value = '';
+    dropLabel.innerHTML = `<span class="fname">${esc(f.name)}</span>`;
     await loadPDF(f);
 });
 
@@ -5798,9 +5799,9 @@ viewer.addEventListener('dragleave', e => { if (!viewer.contains(e.relatedTarget
 viewer.addEventListener('drop', async e => {
     e.preventDefault();
     viewer.classList.remove('drag-over');
-    const f = e.dataTransfer.files[0];
-    if (f && f.type === 'application/pdf') {
-        dropLabel.innerHTML = `<span class="fname">${f.name}</span>`;
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''))) {
+        dropLabel.innerHTML = `<span class="fname">${esc(f.name)}</span>`;
         await loadPDF(f);
     }
 });
@@ -6646,19 +6647,66 @@ async function loadPDF(explicitFile, options = {}) {
 
     try {
         const ab   = await file.arrayBuffer();
-        const pdf = isDesktop ? await import('/pdfjs/pdf.min.mjs') : window.pdfjsLib;
-        if (isDesktop) pdf.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
+        const pdf = isDesktop ? await import('/pdfjs/pdf.min.mjs').catch(() => null) : (window.pdfjsLib || null);
+        if (isDesktop && pdf) pdf.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
         let pdfPassword = options.password || '';
+        pdfDoc = null;
+        if (pdf && typeof pdf.getDocument === 'function') {
+            try {
+                pdfDoc = await pdf.getDocument({
+                    data: ab.slice(0),
+                    password: pdfPassword || undefined,
+                    isEvalSupported: false,
+                    ...(isDesktop ? { cMapUrl: '/pdfjs/cmaps/', cMapPacked: true,
+                                      standardFontDataUrl: '/pdfjs/standard_fonts/' } : {})
+                }).promise;
+            } catch (pdfErr) {
+                if (pdfErr && (pdfErr.name === 'PasswordException' || pdfErr.code === 1 || pdfErr.code === 2)) {
+                    const entered = prompt(isAr
+                        ? 'هذا الملف محمي بكلمة مرور. أدخل كلمة المرور لفتحه:'
+                        : 'This PDF is password-protected. Enter the password to open it:');
+                    if (!entered) {
+                        setStatus(isAr ? 'هذا الملف محمي بكلمة مرور.' : 'This PDF is password-protected.', 'err');
+                        return;
+                    }
+                    pdfPassword = entered;
+                    pdfDoc = await pdf.getDocument({
+                        data: ab.slice(0),
+                        password: pdfPassword,
+                        isEvalSupported: false,
+                        ...(isDesktop ? { cMapUrl: '/pdfjs/cmaps/', cMapPacked: true,
+                                          standardFontDataUrl: '/pdfjs/standard_fonts/' } : {})
+                    }).promise;
+                } else if (!USE_SERVER_PAGE_IMAGES) {
+                    throw pdfErr;
+                } else {
+                    console.warn('PDF.js preview skipped, falling back to server extraction:', pdfErr);
+                }
+            }
+        }
+        uploadBarSet(0.05);
+
+        const makeExtractForm = (pw) => {
+            const form = new FormData();
+            const uploadFile = file instanceof File
+                ? file
+                : new File([ab], currentFileName || 'document.pdf', {
+                    type: 'application/pdf',
+                    lastModified: file.lastModified || Date.now(),
+                });
+            form.append('file', uploadFile);
+            if (pw) form.append('password', pw);
+            return form;
+        };
+        // Upload occupies 5%→90% of the bar; server extraction is indeterminate.
+        let data;
         try {
-            pdfDoc = await pdf.getDocument({
-                data: file instanceof File ? ab : ab.slice(0),
-                password: pdfPassword || undefined,
-                isEvalSupported: false,
-                ...(isDesktop ? { cMapUrl: '/pdfjs/cmaps/', cMapPacked: true,
-                                  standardFontDataUrl: '/pdfjs/standard_fonts/' } : {})
-            }).promise;
-        } catch (pdfErr) {
-            if (pdfErr && (pdfErr.name === 'PasswordException' || pdfErr.code === 1 || pdfErr.code === 2)) {
+            data = await uploadFormData('/extract', makeExtractForm(pdfPassword), frac => {
+                uploadBarSet(0.05 + frac * 0.85);
+                if (frac >= 0.999) uploadBarExtracting();
+            });
+        } catch (extErr) {
+            if (extErr && extErr.code === 'password_required') {
                 const entered = prompt(isAr
                     ? 'هذا الملف محمي بكلمة مرور. أدخل كلمة المرور لفتحه:'
                     : 'This PDF is password-protected. Enter the password to open it:');
@@ -6667,33 +6715,14 @@ async function loadPDF(explicitFile, options = {}) {
                     return;
                 }
                 pdfPassword = entered;
-                pdfDoc = await pdf.getDocument({
-                    data: file instanceof File ? ab.slice(0) : ab.slice(0),
-                    password: pdfPassword,
-                    isEvalSupported: false,
-                    ...(isDesktop ? { cMapUrl: '/pdfjs/cmaps/', cMapPacked: true,
-                                      standardFontDataUrl: '/pdfjs/standard_fonts/' } : {})
-                }).promise;
+                data = await uploadFormData('/extract', makeExtractForm(pdfPassword), frac => {
+                    uploadBarSet(0.05 + frac * 0.85);
+                    if (frac >= 0.999) uploadBarExtracting();
+                });
             } else {
-                throw pdfErr;
+                throw extErr;
             }
         }
-        uploadBarSet(0.05);
-
-        const form = new FormData();
-        const uploadFile = file instanceof File
-            ? file
-            : new File([ab], currentFileName || 'document.pdf', {
-                type: 'application/pdf',
-                lastModified: file.lastModified || Date.now(),
-            });
-        form.append('file', uploadFile);
-        if (pdfPassword) form.append('password', pdfPassword);
-        // Upload occupies 5%→90% of the bar; server extraction is indeterminate.
-        const data = await uploadFormData('/extract', form, frac => {
-            uploadBarSet(0.05 + frac * 0.85);
-            if (frac >= 0.999) uploadBarExtracting();
-        });
         uploadBarSet(1);
 
         serverPdfDocId = data.doc_id || '';
