@@ -1386,10 +1386,250 @@
             border-bottom: 2px solid rgba(217, 48, 37, 0.7);
         }
         .word-box.hl-red-note {
-            background-color: rgba(217, 48, 37, 0.19) !important;
-            border-bottom: 2px solid rgba(217, 48, 37, 0.65);
+            background-color: var(--layer-hl-bg, rgba(217, 48, 37, 0.19)) !important;
+            border-bottom: 2px solid var(--layer-hl-border, rgba(217, 48, 37, 0.65));
             border-radius: 2px;
         }
+        /* Photoshop-style Floating Layers Drawer */
+        .ly-drawer {
+            position: fixed;
+            top: 70px;
+            right: 16px;
+            width: 312px;
+            max-width: calc(100vw - 32px);
+            max-height: calc(100dvh - 168px);
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 16px;
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.22);
+            z-index: 83;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .ly-drawer.open { display: flex; }
+        html[dir="rtl"] .ly-drawer { right: auto; left: 16px; }
+        .ly-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 11px 12px;
+            border-bottom: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+        }
+        .ly-hdr-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--m3-text);
+        }
+        .ly-hdr-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .ly-opacity-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--m3-outline-variant);
+            font-size: 11.5px;
+            color: var(--m3-sub);
+            background: var(--m3-surface);
+        }
+        .ly-opacity-bar input[type="range"] {
+            flex: 1;
+            accent-color: var(--m3-primary);
+            cursor: pointer;
+        }
+        .ly-stack {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .ly-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px;
+            border-radius: 11px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+            cursor: pointer;
+            transition: background 0.14s, border-color 0.14s, opacity 0.14s;
+        }
+        .ly-row:hover { border-color: var(--m3-primary); }
+        .ly-row.active {
+            background: var(--m3-primary-container);
+            border-color: var(--m3-primary);
+        }
+        .ly-row.hidden-layer { opacity: 0.56; }
+        .ly-row.base-layer {
+            cursor: default;
+            background: var(--m3-surface);
+            border-style: dashed;
+            opacity: 0.9;
+        }
+        .ly-eye {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--m3-text);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .ly-eye:hover { background: var(--m3-surface); border-color: var(--m3-outline-variant); }
+        .ly-eye.off { color: var(--m3-sub); }
+        .ly-swatch {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            flex-shrink: 0;
+            border: 1px solid rgba(0, 0, 0, 0.18);
+        }
+        .ly-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .ly-name {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--m3-text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .ly-sub {
+            font-size: 10.5px;
+            color: var(--m3-sub);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .ly-active-pill {
+            font-size: 9.5px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: var(--m3-primary);
+            color: var(--m3-on-primary);
+        }
+        .ly-row-btns {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+        .ly-mini-btn {
+            width: 22px;
+            height: 22px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--m3-sub);
+            font-size: 11px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ly-mini-btn:hover { background: var(--m3-surface); color: var(--m3-text); }
+        .ly-lens-brush {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            padding: 6px 8px 4px 36px;
+        }
+        .ly-lens-pill {
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            border-radius: 999px;
+            padding: 2px 9px;
+            font-size: 10.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .ly-lens-pill.active[data-lens="claim"] { background: #1D4ED8; color: #fff; border-color: #1D4ED8; }
+        .ly-lens-pill.active[data-lens="evidence"] { background: #15803D; color: #fff; border-color: #15803D; }
+        .ly-lens-pill.active[data-lens="critique"] { background: #B91C1C; color: #fff; border-color: #B91C1C; }
+        .ly-lens-pill.active[data-lens="link"] { background: #7E22CE; color: #fff; border-color: #7E22CE; }
+        .ly-footer {
+            padding: 9px 10px;
+            border-top: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+        }
+        .ly-add-form {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .ly-add-form input[type="text"] {
+            width: 100%;
+            padding: 6px 10px;
+            border-radius: 9px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            font-size: 12.5px;
+        }
+        .ly-swatches {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .ly-swatch-pick {
+            width: 20px;
+            height: 20px;
+            border-radius: 999px;
+            border: 2px solid transparent;
+            cursor: pointer;
+        }
+        .ly-swatch-pick.selected {
+            border-color: var(--m3-text);
+            transform: scale(1.14);
+        }
+        #layersToggleBtn {
+            position: relative;
+        }
+        #layersToggleBtn.active {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+        }
+        .ly-btn-badge {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            min-width: 14px;
+            height: 14px;
+            padding: 0 3px;
+            border-radius: 999px;
+            background: var(--m3-primary);
+            color: var(--m3-on-primary);
+            font-size: 9px;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+        .ly-btn-badge.show { display: inline-flex; }
         .word-box.hl-red-pulse {
             background-color: rgba(217, 48, 37, 0.38) !important;
             outline: 1.5px solid #D93025;
@@ -4601,6 +4841,10 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
             <span class="m3-pen-badge" id="penNoteCount"></span>
         </button>
+        <button class="sp-t-btn" id="layersToggleBtn" type="button" onclick="toggleLayersDrawer()" title="Layers — Stack &amp; Toggle Overlays (L)" aria-label="Layers" aria-pressed="false">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+            <span class="ly-btn-badge" id="layersVisBadge"></span>
+        </button>
         <button class="sp-t-btn" id="studyBuddyBtn" type="button" onclick="toggleStudyBuddy()" title="Study Buddy — Critical Thinking Coach (B)" aria-label="Study Buddy" aria-pressed="false">
             <svg class="mnfz-bee-svg" width="34" height="32" viewBox="0 0 48 44" aria-hidden="true">
                 <!-- Back wing behind body -->
@@ -7750,6 +7994,8 @@ window.addEventListener('keydown', e => {
         if (readablePane && readablePane.classList.contains('open')) { toggleAccessPref('readable', false); e.preventDefault(); return; }
         const sb = document.getElementById('studyBuddyPane');
         if (sb && sb.classList.contains('open')) { toggleStudyBuddy(false); e.preventDefault(); return; }
+        const ly = document.getElementById('layersDrawer');
+        if (ly && ly.classList.contains('open')) { toggleLayersDrawer(false); e.preventDefault(); return; }
         const shell = document.getElementById('appShell');
         if (shell && !shell.classList.contains('inspector-collapsed') && typeof toggleRightInspector === 'function') {
             toggleRightInspector(false); e.preventDefault(); return;
@@ -7777,6 +8023,9 @@ window.addEventListener('keydown', e => {
             break;
         case 'b': case 'B':
             if (typeof toggleStudyBuddy === 'function') toggleStudyBuddy();
+            break;
+        case 'l': case 'L':
+            if (pdfPages.length && typeof toggleLayersDrawer === 'function') toggleLayersDrawer();
             break;
         case '/':
             e.preventDefault();
@@ -8950,6 +9199,9 @@ function applyAppLang(lang) {
     setAttr('penModeBtn', 'aria-label', isAr ? 'قلم التظليل الأحمر' : 'Red Highlighting Pen');
     setAttr('studyBuddyBtn', 'title', isAr ? 'رفيق الدراسة الذكي (B)' : 'Study Buddy — Critical Thinking Coach (B)');
     setAttr('studyBuddyBtn', 'aria-label', isAr ? 'رفيق الدراسة' : 'Study Buddy');
+    setAttr('layersToggleBtn', 'title', isAr ? 'الطبقات — إظهار وإخفاء الأدوات فوق الملف (L)' : 'Layers — Stack & Toggle Overlays (L)');
+    setAttr('layersToggleBtn', 'aria-label', isAr ? 'الطبقات' : 'Layers');
+    if (typeof renderLayersDrawer === 'function') renderLayersDrawer();
     if (typeof syncStudyBuddyLang === 'function') syncStudyBuddyLang();
     setTxt('stickyHdrTitle', isAr ? 'ملاحظات لاصقة' : 'Sticky Notes');
     setTxt('stickyAddBtn', isAr ? '+ ملاحظة' : '+ Note');
@@ -8959,6 +9211,7 @@ function applyAppLang(lang) {
     setTxt('mmModalTitle', isAr ? 'الخريطة الذهنية للملاحظات' : 'Notes Mind Map');
     setTxt('mmGroupPageBtn', isAr ? 'حسب الصفحة' : 'By Page');
     setTxt('mmGroupLensBtn', isAr ? 'حسب العدسة' : 'By Lens');
+    setTxt('mmGroupLayerBtn', isAr ? 'حسب الطبقة' : 'By Layer');
     setTxt('mmExportSvgBtn', isAr ? 'تصدير SVG' : 'Export SVG');
     setTxt('statsTabOverview', isAr ? 'نظرة عامة' : 'Overview');
     setTxt('statsTabSkills', isAr ? 'المهارات والمجالات' : 'Skills & Fields');
@@ -9700,11 +9953,13 @@ var _mmZoom = 1.0;
 var _mmGroupMode = 'page';
 
 function setMindMapGroupMode(mode) {
-    _mmGroupMode = mode === 'lens' ? 'lens' : 'page';
+    _mmGroupMode = (mode === 'lens' || mode === 'layer') ? mode : 'page';
     const pBtn = document.getElementById('mmGroupPageBtn');
     const lBtn = document.getElementById('mmGroupLensBtn');
+    const yBtn = document.getElementById('mmGroupLayerBtn');
     if (pBtn) pBtn.classList.toggle('active', _mmGroupMode === 'page');
     if (lBtn) lBtn.classList.toggle('active', _mmGroupMode === 'lens');
+    if (yBtn) yBtn.classList.toggle('active', _mmGroupMode === 'layer');
     renderMindMapSvg();
 }
 
@@ -9750,7 +10005,38 @@ function renderMindMapSvg() {
 
     // Build groups either by page number or by PhD lens
     const groups = [];
-    if (_mmGroupMode === 'lens') {
+    if (_mmGroupMode === 'layer') {
+        const layers = (typeof getDocLayers === 'function') ? getDocLayers() : [];
+        const byLayer = new Map();
+        for (const n of notes) {
+            const lid = typeof noteLayerId === 'function' ? noteLayerId(n) : 'highlights';
+            if (!byLayer.has(lid)) byLayer.set(lid, []);
+            byLayer.get(lid).push(n);
+        }
+        for (const ly of layers) {
+            const list = byLayer.get(ly.id);
+            if (!list || !list.length) continue;
+            groups.push({
+                key: ly.id,
+                label: typeof layerDisplayName === 'function' ? layerDisplayName(ly, isAr) : ly.name,
+                clickablePage: null,
+                bg: isDark ? '#282A2C' : '#FFFEFA',
+                fg: isDark ? '#E3E3E3' : '#1F1F1F',
+                stroke: ly.color || '#0B57D0',
+                notes: list,
+            });
+            byLayer.delete(ly.id);
+        }
+        for (const [lid, list] of byLayer.entries()) {
+            groups.push({
+                key: lid,
+                label: lid,
+                clickablePage: null,
+                bg: null, fg: null, stroke: null,
+                notes: list,
+            });
+        }
+    } else if (_mmGroupMode === 'lens') {
         const lensOrder = ['claim', 'evidence', 'critique', 'link', 'general'];
         const lensColors = isDark
             ? { claim: ['#1E3A8A', '#DBEAFE', '#60A5FA'], evidence: ['#14532D', '#DCFCE7', '#4ADE80'], critique: ['#7F1D1D', '#FEE2E2', '#F87171'], link: ['#581C87', '#F3E8FF', '#C084FC'], general: ['#282A2C', '#E3E3E3', '#5F6368'] }
@@ -9894,8 +10180,10 @@ function openMindMapModal() {
     }
     const pBtn = document.getElementById('mmGroupPageBtn');
     const lBtn = document.getElementById('mmGroupLensBtn');
+    const yBtn = document.getElementById('mmGroupLayerBtn');
     if (pBtn) pBtn.classList.toggle('active', _mmGroupMode === 'page');
     if (lBtn) lBtn.classList.toggle('active', _mmGroupMode === 'lens');
+    if (yBtn) yBtn.classList.toggle('active', _mmGroupMode === 'layer');
     renderMindMapSvg();
     overlay.classList.add('open');
 }
@@ -9978,15 +10266,18 @@ function loadStickyNotesForCurrentDoc() {
     } catch (_) {
         stickyNotes = [];
     }
+    if (typeof loadDocLayers === 'function') loadDocLayers();
     updatePenBadge();
     for (let p = 1; p <= pdfPages.length; p++) {
         paintStickyHighlightsOnPage(p);
     }
     const rail = document.getElementById('stickyMarginRail');
+    const visNotes = typeof getVisibleStickyNotes === 'function' ? getVisibleStickyNotes() : stickyNotes;
     if (rail) {
-        rail.classList.toggle('open', stickyNotes.length > 0 || penModeActive);
+        rail.classList.toggle('open', visNotes.length > 0 || penModeActive);
     }
     renderStickyNotesRail();
+    if (typeof renderLayersDrawer === 'function') renderLayersDrawer();
 }
 
 function setPenModeOff() {
@@ -10038,12 +10329,28 @@ function togglePenMode(forced) {
 function paintStickyHighlightsOnPage(pageNum) {
     const pd = pageDOM[pageNum];
     if (!pd || !pd.wordBoxes) return;
-    pd.wordBoxes.forEach(b => b.classList.remove('hl-red-note', 'hl-red-preview', 'hl-red-pulse'));
+    pd.wordBoxes.forEach(b => {
+        b.classList.remove('hl-red-note', 'hl-red-preview', 'hl-red-pulse');
+        b.style.removeProperty('--layer-hl-bg');
+        b.style.removeProperty('--layer-hl-border');
+    });
+    const LENS_HEX = { claim: '#2563EB', evidence: '#16A34A', critique: '#DC2626', link: '#9333EA' };
     stickyNotes
         .filter(n => n.page === pageNum && Number.isInteger(n.startIdx) && Number.isInteger(n.endIdx))
         .forEach(n => {
+            const ly = typeof getLayerForNote === 'function' ? getLayerForNote(n) : null;
+            if (ly && !ly.visible) return;
+            const hex = (n.tag && LENS_HEX[n.tag]) || (ly && ly.color) || '#DC2626';
+            const op = ly ? Math.max(25, Math.min(100, Number(ly.opacity || 85))) / 100 : 0.85;
+            const bgRgba = typeof _hexToRgba === 'function' ? _hexToRgba(hex, 0.26 * op) : 'rgba(220,38,38,0.22)';
+            const bdRgba = typeof _hexToRgba === 'function' ? _hexToRgba(hex, 0.85 * op) : 'rgba(220,38,38,0.78)';
             for (let i = n.startIdx; i <= n.endIdx; i++) {
-                if (pd.wordBoxes[i]) pd.wordBoxes[i].classList.add('hl-red-note');
+                const wb = pd.wordBoxes[i];
+                if (wb) {
+                    wb.classList.add('hl-red-note');
+                    wb.style.setProperty('--layer-hl-bg', bgRgba);
+                    wb.style.setProperty('--layer-hl-border', bdRgba);
+                }
             }
         });
 }
@@ -10062,6 +10369,8 @@ function paintPenPreview(pageNum, a, b) {
 function addQuickStickyNote() {
     if (!pdfPages.length) return;
     const pageNum = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length));
+    const targetLayerId = (typeof getActiveAnnotationLayerId === 'function') ? getActiveAnnotationLayerId() : 'highlights';
+    const autoTag = (targetLayerId === 'critical_lens' && typeof _layersState !== 'undefined') ? (_layersState.activeLens || 'critique') : '';
     const note = {
         id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         page: pageNum,
@@ -10069,13 +10378,17 @@ function addQuickStickyNote() {
         endIdx: null,
         quote: '',
         text: '',
+        tag: autoTag,
+        layerId: targetLayerId,
         ts: Date.now(),
     };
+    if (typeof ensureLayerVisible === 'function') ensureLayerVisible(targetLayerId);
     stickyNotes.unshift(note);
     saveStickyNotes();
     const rail = document.getElementById('stickyMarginRail');
     if (rail) rail.classList.add('open');
     renderStickyNotesRail(note.id);
+    if (typeof renderLayersDrawer === 'function') renderLayersDrawer();
 }
 
 async function jumpToStickyNote(noteId) {
@@ -10141,21 +10454,33 @@ function renderStickyNotesRail(focusNoteId = null) {
     if (!list) return;
     if (!Array.isArray(stickyNotes)) stickyNotes = [];
     const isAr = document.documentElement.lang === 'ar';
-    if (!stickyNotes.length) {
+    const visibleList = (typeof getVisibleStickyNotes === 'function') ? getVisibleStickyNotes() : stickyNotes;
+    if (!visibleList.length) {
+        const hiddenCount = stickyNotes.length - visibleList.length;
         list.innerHTML = `<div class="m3-sticky-empty">
-            ${isAr
-                ? 'اسحب بقلم التظليل الأحمر فوق أي كلمات في الصفحة لتظليلها وإضافة ملاحظة لاصقة على الجانب.'
-                : 'Click or drag with the red pen over any words on the page to highlight them and attach a sticky note here.'}
+            ${hiddenCount > 0
+                ? (isAr
+                    ? `يوجد ${hiddenCount} ملاحظة في طبقات مخفية. أظهر الطبقة من قائمة «الطبقات» لعرضها.`
+                    : `${hiddenCount} note${hiddenCount === 1 ? '' : 's'} hidden in toggled-off layers. Unhide a layer in Layers to view.`)
+                : (isAr
+                    ? 'اسحب بقلم التظليل الأحمر فوق أي كلمات في الصفحة لتظليلها وإضافة ملاحظة لاصقة على الجانب.'
+                    : 'Click or drag with the red pen over any words on the page to highlight them and attach a sticky note here.')}
         </div>`;
         return;
     }
 
-    list.innerHTML = stickyNotes.map(n => `
+    list.innerHTML = visibleList.map(n => {
+        const ly = typeof getLayerForNote === 'function' ? getLayerForNote(n) : null;
+        const lyBadge = (ly && ly.id !== 'highlights')
+            ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:#5C460B"><span style="width:7px;height:7px;border-radius:999px;background:${esc(ly.color || '#0B57D0')}"></span>${esc(layerDisplayName(ly, isAr))}</span>`
+            : '';
+        return `
         <div class="m3-sticky-card" data-snid="${esc(n.id)}">
             <div class="m3-sticky-meta">
                 <button class="m3-sticky-pg" type="button" onclick="jumpToStickyNote('${esc(n.id)}')">
                     ${isAr ? `صفحة ${n.page}` : `Page ${n.page}`}
                 </button>
+                ${lyBadge}
                 <button class="m3-sticky-del" type="button" onclick="deleteStickyNote('${esc(n.id)}')" title="${isAr ? 'حذف الملاحظة' : 'Delete note'}" aria-label="Delete note">✕</button>
             </div>
             ${n.quote ? `<div class="m3-sticky-quote" dir="auto" onclick="jumpToStickyNote('${esc(n.id)}')">“${esc(n.quote)}”</div>` : ''}
@@ -10164,7 +10489,8 @@ function renderStickyNotesRail(focusNoteId = null) {
                 ${STICKY_LENSES.map(tag => `<button type="button" class="m3-sticky-tag${n.tag === tag ? ' active' : ''}" data-tag="${tag}" onclick="setStickyNoteTag('${esc(n.id)}','${tag}')">${esc(stickyLensLabel(tag, isAr))}</button>`).join('')}
             </div>
         </div>
-    `).join('');
+    `;
+    }).join('');
 
     list.querySelectorAll('.m3-sticky-card').forEach(card => {
         const id = card.dataset.snid;
@@ -10216,6 +10542,8 @@ if (viewer) {
         const hi = Math.max(startIdx, endIdx);
         const pageWords = (pdfPages[page - 1] && pdfPages[page - 1].words) || [];
         const quote = pageWords.slice(lo, hi + 1).map(w => w.text).join(' ').trim();
+        const targetLayerId = (typeof getActiveAnnotationLayerId === 'function') ? getActiveAnnotationLayerId() : 'highlights';
+        const autoTag = (targetLayerId === 'critical_lens' && typeof _layersState !== 'undefined') ? (_layersState.activeLens || 'critique') : '';
         const note = {
             id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
             page,
@@ -10223,8 +10551,11 @@ if (viewer) {
             endIdx: hi,
             quote: quote.slice(0, 140),
             text: '',
+            tag: autoTag,
+            layerId: targetLayerId,
             ts: Date.now(),
         };
+        if (typeof ensureLayerVisible === 'function') ensureLayerVisible(targetLayerId);
         stickyNotes.unshift(note);
         saveStickyNotes();
         paintStickyHighlightsOnPage(page);
@@ -10232,6 +10563,7 @@ if (viewer) {
         const rail = document.getElementById('stickyMarginRail');
         if (rail) rail.classList.add('open');
         renderStickyNotesRail(note.id);
+        if (typeof renderLayersDrawer === 'function') renderLayersDrawer();
     });
 }
 
@@ -10915,6 +11247,12 @@ function toggleStudyBuddy(forced) {
         btn.classList.toggle('active', _sbState.open);
         btn.setAttribute('aria-pressed', _sbState.open ? 'true' : 'false');
     }
+    const sbLayer = typeof getDocLayers === 'function' ? getDocLayers().find(l => l.id === 'study_buddy') : null;
+    if (sbLayer && sbLayer.visible !== _sbState.open) {
+        sbLayer.visible = _sbState.open;
+        if (typeof saveDocLayers === 'function') saveDocLayers();
+        if (typeof renderLayersDrawer === 'function') renderLayersDrawer();
+    }
     if (_sbState.open) {
         syncStudyBuddyLang();
         refreshStudyBuddyStatus();
@@ -11292,6 +11630,385 @@ window.addEventListener('offline', syncUserStatusUI);
 if (playMain) {
     playMain.addEventListener('click', () => { if (!isPlaying) triggerPlayStartRipple(); });
 }
+
+/* ═══════════════════════════════════════════════════════
+   Photoshop-Style Document Layers Stack
+═══════════════════════════════════════════════════════ */
+var _LAYER_SWATCHES = ['#DC2626', '#2563EB', '#16A34A', '#D97706', '#9333EA', '#0D9488'];
+var _layersState = {
+    open: false,
+    activeId: 'highlights',
+    activeLens: 'critique',
+    addFormOpen: false,
+    newColor: '#0D9488',
+    list: [],
+};
+
+function _defaultDocLayers() {
+    return [
+        { id: 'study_buddy', kind: 'study_buddy', name: 'Study Buddy', color: '#F59E0B', visible: false, opacity: 100, builtin: true },
+        { id: 'critical_lens', kind: 'critical_lens', name: 'Critical Lens', color: '#2563EB', visible: true, opacity: 85, builtin: true },
+        { id: 'highlights', kind: 'highlights', name: 'Highlights & Notes', color: '#DC2626', visible: true, opacity: 85, builtin: true },
+    ];
+}
+
+function _layersStorageKey() {
+    const owner = (typeof currentLibraryOwner === 'function' ? currentLibraryOwner() : null) || 'guest';
+    return 'mnfz-layers:' + owner + ':' + (currentDocId || 'default');
+}
+
+function loadDocLayers() {
+    try {
+        const raw = JSON.parse(localStorage.getItem(_layersStorageKey()) || 'null');
+        if (Array.isArray(raw) && raw.length) {
+            const ids = new Set(raw.map(x => x.id));
+            const merged = [...raw];
+            for (const def of _defaultDocLayers()) {
+                if (!ids.has(def.id)) merged.push(def);
+            }
+            _layersState.list = merged;
+        } else {
+            _layersState.list = _defaultDocLayers();
+        }
+    } catch (_) {
+        _layersState.list = _defaultDocLayers();
+    }
+    const sb = document.getElementById('studyBuddyPane');
+    const sbLayer = _layersState.list.find(l => l.id === 'study_buddy');
+    if (sbLayer && sb) sbLayer.visible = sb.classList.contains('open');
+    if (!_layersState.list.some(l => l.id === _layersState.activeId)) {
+        _layersState.activeId = 'highlights';
+    }
+    updateLayersButtonBadge();
+}
+
+function saveDocLayers() {
+    try { localStorage.setItem(_layersStorageKey(), JSON.stringify(_layersState.list)); } catch (_) {}
+    updateLayersButtonBadge();
+}
+
+function getDocLayers() {
+    if (!_layersState.list.length) loadDocLayers();
+    return _layersState.list;
+}
+
+function _hexToRgba(hex, alpha) {
+    const h = String(hex || '#DC2626').replace('#', '');
+    const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+    const num = parseInt(full, 16);
+    if (isNaN(num)) return `rgba(220,38,38,${alpha})`;
+    const r = (num >> 16) & 255, g = (num >> 8) & 255, b = num & 255;
+    return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
+}
+
+function layerDisplayName(ly, isAr) {
+    if (!ly) return '';
+    if (ly.id === 'study_buddy') return isAr ? 'رفيق الدراسة (AI)' : 'Study Buddy (AI)';
+    if (ly.id === 'critical_lens') return isAr ? 'العدسة النقدية' : 'Critical Lens';
+    if (ly.id === 'highlights') return isAr ? 'التظليل والملاحظات' : 'Highlights & Notes';
+    return ly.name || ly.id;
+}
+
+function noteLayerId(n) {
+    if (n && n.layerId) return n.layerId;
+    if (n && n.tag) return 'critical_lens';
+    return 'highlights';
+}
+
+function getLayerForNote(n) {
+    const lid = noteLayerId(n);
+    const list = getDocLayers();
+    return list.find(l => l.id === lid) || list.find(l => l.id === 'highlights') || null;
+}
+
+function getVisibleStickyNotes() {
+    if (!Array.isArray(stickyNotes)) return [];
+    return stickyNotes.filter(n => {
+        const ly = getLayerForNote(n);
+        return !ly || ly.visible !== false;
+    });
+}
+
+function getActiveAnnotationLayerId() {
+    const ly = getDocLayers().find(l => l.id === _layersState.activeId);
+    if (!ly || ly.id === 'study_buddy') return 'highlights';
+    return ly.id;
+}
+
+function ensureLayerVisible(layerId) {
+    const ly = getDocLayers().find(l => l.id === layerId);
+    if (ly && !ly.visible) {
+        ly.visible = true;
+        saveDocLayers();
+    }
+}
+
+function updateLayersButtonBadge() {
+    const b = document.getElementById('layersVisBadge');
+    if (!b) return;
+    const vis = getDocLayers().filter(l => l.visible).length;
+    b.textContent = String(vis);
+    b.classList.toggle('show', document.body.classList.contains('reader-active') && vis > 0);
+}
+
+function repaintAllLayerOverlays() {
+    for (let p = 1; p <= pdfPages.length; p++) {
+        paintStickyHighlightsOnPage(p);
+    }
+    const visNotes = getVisibleStickyNotes();
+    const rail = document.getElementById('stickyMarginRail');
+    if (rail) {
+        const anyAnnoVis = getDocLayers().some(l => l.id !== 'study_buddy' && l.visible);
+        if (!anyAnnoVis) rail.classList.remove('open');
+        else if (visNotes.length > 0 || penModeActive) rail.classList.add('open');
+    }
+    renderStickyNotesRail();
+    const mm = document.getElementById('mindMapModalOverlay');
+    if (mm && mm.classList.contains('open')) renderMindMapSvg();
+}
+
+function toggleLayersDrawer(forced) {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!pdfPages.length && forced !== false) {
+        setStatus(isAr ? 'افتح ملف PDF أولاً لاستخدام الطبقات.' : 'Open a PDF first to use Layers.', '');
+        return;
+    }
+    if (!_layersState.list.length) loadDocLayers();
+    _layersState.open = typeof forced === 'boolean' ? forced : !_layersState.open;
+    const drawer = document.getElementById('layersDrawer');
+    const btn = document.getElementById('layersToggleBtn');
+    if (drawer) drawer.classList.toggle('open', _layersState.open);
+    if (btn) {
+        btn.classList.toggle('active', _layersState.open);
+        btn.setAttribute('aria-pressed', _layersState.open ? 'true' : 'false');
+    }
+    if (_layersState.open) renderLayersDrawer();
+}
+
+function toggleLayerVisibility(layerId, ev) {
+    if (ev) ev.stopPropagation();
+    const ly = getDocLayers().find(l => l.id === layerId);
+    if (!ly) return;
+    ly.visible = !ly.visible;
+    saveDocLayers();
+    if (ly.id === 'study_buddy') {
+        if (typeof toggleStudyBuddy === 'function') toggleStudyBuddy(ly.visible);
+    } else {
+        repaintAllLayerOverlays();
+    }
+    renderLayersDrawer();
+}
+
+function selectActiveLayer(layerId) {
+    const ly = getDocLayers().find(l => l.id === layerId);
+    if (!ly) return;
+    _layersState.activeId = layerId;
+    if (!ly.visible) {
+        ly.visible = true;
+        saveDocLayers();
+    }
+    if (ly.id === 'study_buddy') {
+        if (typeof toggleStudyBuddy === 'function') toggleStudyBuddy(true);
+    } else {
+        if (pdfPages.length && !penModeActive && typeof togglePenMode === 'function') {
+            togglePenMode(true);
+        }
+        repaintAllLayerOverlays();
+    }
+    renderLayersDrawer();
+}
+
+function setActiveLayerLens(lens) {
+    _layersState.activeLens = lens;
+    renderLayersDrawer();
+}
+
+function setActiveLayerOpacity(val) {
+    const ly = getDocLayers().find(l => l.id === _layersState.activeId);
+    if (!ly) return;
+    ly.opacity = Math.max(25, Math.min(100, Number(val) || 85));
+    const lbl = document.getElementById('lyOpacityVal');
+    if (lbl) lbl.textContent = ly.opacity + '%';
+    saveDocLayers();
+    if (ly.id !== 'study_buddy') repaintAllLayerOverlays();
+}
+
+function moveLayerOrder(layerId, dir, ev) {
+    if (ev) ev.stopPropagation();
+    const list = getDocLayers();
+    const idx = list.findIndex(l => l.id === layerId);
+    const target = idx + dir;
+    if (idx < 0 || target < 0 || target >= list.length) return;
+    const tmp = list[idx];
+    list[idx] = list[target];
+    list[target] = tmp;
+    saveDocLayers();
+    repaintAllLayerOverlays();
+    renderLayersDrawer();
+}
+
+function deleteCustomLayer(layerId, ev) {
+    if (ev) ev.stopPropagation();
+    const isAr = document.documentElement.lang === 'ar';
+    const list = getDocLayers();
+    const ly = list.find(l => l.id === layerId);
+    if (!ly || ly.builtin) return;
+    if (!confirm(isAr ? `حذف الطبقة «${ly.name}»؟ ستُحتفظ بملاحظاتها في طبقة التظليل.` : `Delete layer "${ly.name}"? Its notes will stay in Highlights & Notes.`)) return;
+    _layersState.list = list.filter(l => l.id !== layerId);
+    stickyNotes.forEach(n => { if (n.layerId === layerId) n.layerId = 'highlights'; });
+    if (_layersState.activeId === layerId) _layersState.activeId = 'highlights';
+    saveStickyNotes();
+    saveDocLayers();
+    repaintAllLayerOverlays();
+    renderLayersDrawer();
+}
+
+function toggleAllOverlayLayers() {
+    const list = getDocLayers();
+    const anyOn = list.some(l => l.visible);
+    list.forEach(l => { l.visible = !anyOn; });
+    saveDocLayers();
+    const sbLy = list.find(l => l.id === 'study_buddy');
+    if (sbLy && typeof toggleStudyBuddy === 'function') toggleStudyBuddy(sbLy.visible);
+    repaintAllLayerOverlays();
+    renderLayersDrawer();
+}
+
+function toggleAddLayerForm(forced) {
+    _layersState.addFormOpen = typeof forced === 'boolean' ? forced : !_layersState.addFormOpen;
+    renderLayersDrawer();
+    if (_layersState.addFormOpen) {
+        const inp = document.getElementById('lyNewNameInput');
+        if (inp) setTimeout(() => inp.focus(), 40);
+    }
+}
+
+function pickNewLayerColor(hex) {
+    _layersState.newColor = hex;
+    renderLayersDrawer();
+}
+
+function createCustomLayer() {
+    const inp = document.getElementById('lyNewNameInput');
+    const isAr = document.documentElement.lang === 'ar';
+    const name = (inp ? inp.value : '').trim().slice(0, 34);
+    if (!name) return;
+    const newLy = {
+        id: 'layer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        kind: 'custom',
+        name,
+        color: _layersState.newColor || '#0D9488',
+        visible: true,
+        opacity: 85,
+        builtin: false,
+    };
+    getDocLayers().unshift(newLy);
+    _layersState.activeId = newLy.id;
+    _layersState.addFormOpen = false;
+    saveDocLayers();
+    if (pdfPages.length && !penModeActive && typeof togglePenMode === 'function') togglePenMode(true);
+    renderLayersDrawer();
+    setStatus(isAr ? `تمت إضافة الطبقة «${name}» وتفعيلها.` : `Layer "${name}" added and selected.`, 'ok');
+}
+
+function renderLayersDrawer() {
+    const stack = document.getElementById('lyStackList');
+    if (!stack) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const list = getDocLayers();
+    const activeLy = list.find(l => l.id === _layersState.activeId) || list[0];
+
+    setTxt('lyTitleTxt', isAr ? 'الطبقات' : 'Layers');
+    const anyVis = list.some(l => l.visible);
+    setTxt('lyToggleAllBtn', anyVis ? (isAr ? 'إخفاء الكل' : 'Hide all') : (isAr ? 'إظهار الكل' : 'Show all'));
+    setTxt('lyOpacityLbl', isAr ? 'الشفافية' : 'Opacity');
+    const opRange = document.getElementById('lyOpacityRange');
+    const opVal = document.getElementById('lyOpacityVal');
+    if (opRange && activeLy) {
+        opRange.value = String(activeLy.opacity || 85);
+        opRange.disabled = activeLy.id === 'study_buddy';
+    }
+    if (opVal && activeLy) opVal.textContent = (activeLy.opacity || 85) + '%';
+
+    const eyeOnSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const eyeOffSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+    const rowsHtml = list.map((ly, idx) => {
+        const isActive = ly.id === _layersState.activeId;
+        const count = ly.id === 'study_buddy'
+            ? (isAr ? 'مدرّب القراءة النقدية' : 'Socratic & 3-Pass AI coach')
+            : (() => {
+                const c = (Array.isArray(stickyNotes) ? stickyNotes : []).filter(n => noteLayerId(n) === ly.id).length;
+                return isAr ? `${c} ملاحظة على هذه الطبقة` : `${c} ${c === 1 ? 'mark' : 'marks'} on this layer`;
+            })();
+        const lensBar = (ly.id === 'critical_lens' && isActive) ? `
+            <div class="ly-lens-brush" onclick="event.stopPropagation()">
+                ${STICKY_LENSES.map(lens => `<button type="button" class="ly-lens-pill${_layersState.activeLens === lens ? ' active' : ''}" data-lens="${lens}" onclick="setActiveLayerLens('${lens}')">${esc(stickyLensLabel(lens, isAr))}</button>`).join('')}
+            </div>
+        ` : '';
+        return `
+            <div>
+                <div class="ly-row${isActive ? ' active' : ''}${ly.visible ? '' : ' hidden-layer'}" data-layer-id="${esc(ly.id)}" onclick="selectActiveLayer('${esc(ly.id)}')">
+                    <button type="button" class="ly-eye${ly.visible ? '' : ' off'}" onclick="toggleLayerVisibility('${esc(ly.id)}', event)" title="${ly.visible ? (isAr ? 'إخفاء الطبقة' : 'Hide layer') : (isAr ? 'إظهار الطبقة' : 'Show layer')}" aria-label="${ly.visible ? 'Hide layer' : 'Show layer'}" aria-pressed="${ly.visible ? 'true' : 'false'}">
+                        ${ly.visible ? eyeOnSvg : eyeOffSvg}
+                    </button>
+                    <span class="ly-swatch" style="background:${esc(ly.color || '#0B57D0')}"></span>
+                    <div class="ly-info">
+                        <div class="ly-name">
+                            <span>${esc(layerDisplayName(ly, isAr))}</span>
+                            ${isActive ? `<span class="ly-active-pill">${isAr ? 'نشط' : 'Active'}</span>` : ''}
+                        </div>
+                        <div class="ly-sub">${esc(count)}</div>
+                    </div>
+                    <div class="ly-row-btns">
+                        ${idx > 0 ? `<button type="button" class="ly-mini-btn" onclick="moveLayerOrder('${esc(ly.id)}', -1, event)" title="${isAr ? 'رفع الطبقة' : 'Move up'}" aria-label="Move layer up">↑</button>` : ''}
+                        ${idx < list.length - 1 ? `<button type="button" class="ly-mini-btn" onclick="moveLayerOrder('${esc(ly.id)}', 1, event)" title="${isAr ? 'خفض الطبقة' : 'Move down'}" aria-label="Move layer down">↓</button>` : ''}
+                        ${!ly.builtin ? `<button type="button" class="ly-mini-btn" onclick="deleteCustomLayer('${esc(ly.id)}', event)" title="${isAr ? 'حذف الطبقة' : 'Delete layer'}" aria-label="Delete layer">✕</button>` : ''}
+                    </div>
+                </div>
+                ${lensBar}
+            </div>
+        `;
+    }).join('');
+
+    const pdfName = (currentFileName || (isAr ? 'المستند الأصلي' : 'Original PDF')).replace(/\.pdf$/i, '');
+    const baseRow = `
+        <div class="ly-row base-layer" aria-label="Base PDF layer">
+            <span class="ly-eye" aria-hidden="true">${eyeOnSvg}</span>
+            <span class="ly-swatch" style="background:#FFFFFF"></span>
+            <div class="ly-info">
+                <div class="ly-name"><span>${esc(pdfName)}</span></div>
+                <div class="ly-sub">${isAr ? 'الطبقة الأساسية · PDF الأصلي (مقفلة)' : 'Base Layer · Original PDF (Locked)'}</div>
+            </div>
+            <span style="font-size:12px;color:var(--m3-sub);padding:0 4px" title="Locked base layer">🔒</span>
+        </div>
+    `;
+    stack.innerHTML = rowsHtml + baseRow;
+
+    const foot = document.getElementById('lyFooterArea');
+    if (foot) {
+        if (_layersState.addFormOpen) {
+            foot.innerHTML = `
+                <div class="ly-add-form">
+                    <input type="text" id="lyNewNameInput" dir="auto" maxlength="34" placeholder="${isAr ? 'اسم الطبقة (مثلاً: القراءة الثانية، مراجعة)…' : 'Layer name (e.g. Pass 2: Methods, Exam)…'}" onkeydown="if(event.key==='Enter'){event.preventDefault();createCustomLayer();}" />
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                        <div class="ly-swatches">
+                            ${_LAYER_SWATCHES.map(hex => `<button type="button" class="ly-swatch-pick${_layersState.newColor === hex ? ' selected' : ''}" style="background:${hex}" onclick="pickNewLayerColor('${hex}')" aria-label="Color ${hex}"></button>`).join('')}
+                        </div>
+                        <div style="display:flex;gap:4px">
+                            <button type="button" class="m3-btn text sm" onclick="toggleAddLayerForm(false)">${isAr ? 'إلغاء' : 'Cancel'}</button>
+                            <button type="button" class="m3-btn filled sm" id="lyCreateConfirmBtn" onclick="createCustomLayer()">${isAr ? 'إضافة' : 'Add'}</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else {
+            foot.innerHTML = `<button type="button" class="m3-btn tonal sm" id="lyAddBtn" style="width:100%" onclick="toggleAddLayerForm(true)">${isAr ? '+ إضافة طبقة جديدة' : '+ Add Layer'}</button>`;
+        }
+    }
+    updateLayersButtonBadge();
+}
+
 applyProgressStyleUI();
 syncUserStatusUI();
 </script>
@@ -11407,6 +12124,27 @@ syncUserStatusUI();
     </div>
 </aside>
 
+<!-- Photoshop-Style Layers Drawer -->
+<aside class="ly-drawer" id="layersDrawer" aria-label="Document Layers">
+    <div class="ly-hdr">
+        <div class="ly-hdr-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+            <span id="lyTitleTxt">Layers</span>
+        </div>
+        <div class="ly-hdr-actions">
+            <button type="button" class="m3-btn text sm" id="lyToggleAllBtn" onclick="toggleAllOverlayLayers()" style="font-size:11.5px;padding:0 8px">Hide all</button>
+            <button type="button" class="m3-btn sm" onclick="toggleLayersDrawer(false)" aria-label="Close Layers">✕</button>
+        </div>
+    </div>
+    <div class="ly-opacity-bar">
+        <span id="lyOpacityLbl">Opacity</span>
+        <input type="range" id="lyOpacityRange" min="25" max="100" step="5" value="85" oninput="setActiveLayerOpacity(this.value)" aria-label="Active layer opacity" />
+        <span id="lyOpacityVal" style="min-width:34px;text-align:end;font-variant-numeric:tabular-nums">85%</span>
+    </div>
+    <div class="ly-stack" id="lyStackList"></div>
+    <div class="ly-footer" id="lyFooterArea"></div>
+</aside>
+
 <!-- Notes Mind Map Modal -->
 <div class="vc-modal-overlay" id="mindMapModalOverlay" onclick="if(event.target===this)closeMindMapModal()">
     <div class="mm-modal" role="dialog" aria-modal="true" aria-labelledby="mmModalTitle">
@@ -11416,6 +12154,7 @@ syncUserStatusUI();
                 <div class="mm-seg" role="group" aria-label="Group notes by">
                     <button type="button" id="mmGroupPageBtn" class="active" onclick="setMindMapGroupMode('page')">By Page</button>
                     <button type="button" id="mmGroupLensBtn" onclick="setMindMapGroupMode('lens')">By Lens</button>
+                    <button type="button" id="mmGroupLayerBtn" onclick="setMindMapGroupMode('layer')">By Layer</button>
                 </div>
                 <button type="button" class="m3-btn text sm" onclick="adjustMindMapZoom(-0.15)" aria-label="Zoom out">−</button>
                 <span id="mmZoomLbl" style="font-size:12px;font-weight:600;color:var(--m3-sub);min-width:40px;text-align:center">100%</span>
