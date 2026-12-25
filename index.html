@@ -1652,6 +1652,75 @@
             height: 36px;
             width: auto;
         }
+        /* Reading Statistics Modal */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .stat-card {
+            padding: 14px;
+            border-radius: 14px;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .stat-val {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--m3-primary);
+            font-variant-numeric: tabular-nums;
+            line-height: 1.2;
+        }
+        .stat-lbl {
+            font-size: 12px;
+            color: var(--m3-sub);
+            font-weight: 600;
+        }
+        .stats-books-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .stats-book-row {
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .stats-book-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+        .stats-book-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .stats-book-bar {
+            height: 5px;
+            border-radius: 999px;
+            background: var(--m3-surface-container);
+            overflow: hidden;
+        }
+        .stats-book-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: var(--m3-primary);
+        }
 
         .m3-sticky-rail {
             display: none;
@@ -3525,6 +3594,13 @@
                 </span>
                 <span id="userStatusCycleHint" style="font-size:11px;color:var(--m3-sub)">Change</span>
             </button>
+            <button class="user-status-btn" id="userStatsBtn" type="button" onclick="openStatsModal()" title="View your reading statistics">
+                <span style="display:inline-flex;align-items:center;gap:7px">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+                    <span id="userStatsBtnLbl">Reading Statistics</span>
+                </span>
+                <span id="userStatsOpenHint" style="font-size:11px;color:var(--m3-sub)">View</span>
+            </button>
             <button class="user-menu-signout" id="signOutBtn" onclick="signOut()">Sign out</button>
         </div>
     </div>
@@ -3741,6 +3817,9 @@
             </button>
             <button class="access-toggle" id="accessProgressWidget" onclick="toggleProgressWidgetVisible()" aria-pressed="true">
                 <strong id="accProgressWidgetTitle">Reading Progress Widget</strong><span id="accProgressWidgetDesc">Show the floating Apple / percentage progress widget while reading.</span>
+            </button>
+            <button class="access-toggle" id="accessStatsBtn" onclick="openStatsModal()" aria-pressed="false">
+                <strong id="accStatsTitle">Reading Statistics</strong><span id="accStatsDesc">View listening time, pages read, books, notes, and streak.</span>
             </button>
         </div>
         <div class="access-scale" aria-label="Transcript text size">
@@ -6322,6 +6401,7 @@ async function loadPDF(explicitFile, options = {}) {
         pinVisiblePage(initialPage, 1800);
         showReaderView();
         triggerReaderStartAnimation(initialPage);
+        if (typeof recordStatDocOpened === 'function') recordStatDocOpened(currentDocId, initialPage);
         updateReaderScrollProgress();
         requestAnimationFrame(() => scrollToPage(initialPage));
 
@@ -8100,6 +8180,14 @@ function applyAppLang(lang) {
     setTxt('accSkipFootersDesc', isAr ? 'يتخطى أرقام الصفحات والهوامش والمراجع وينتقل مباشرة للصفحة التالية.' : 'Skips page numbers, footnotes, and references to jump to the next page.');
     setTxt('accProgressWidgetTitle', isAr ? 'مؤشر التقدم العائم' : 'Reading Progress Widget');
     setTxt('accProgressWidgetDesc', isAr ? 'إظهار مؤشر التفاحة أو نسبة التقدم العائم أثناء القراءة.' : 'Show the floating Apple / percentage progress widget while reading.');
+    setTxt('accStatsTitle', isAr ? 'إحصائيات القراءة' : 'Reading Statistics');
+    setTxt('accStatsDesc', isAr ? 'عرض وقت الاستماع، الصفحات المقروءة، الكتب، الملاحظات وسلسلة الأيام.' : 'View listening time, pages read, books, notes, and streak.');
+    setTxt('userStatsBtnLbl', isAr ? 'إحصائيات القراءة' : 'Reading Statistics');
+    setTxt('userStatsOpenHint', isAr ? 'عرض' : 'View');
+    setTxt('statsModalHeading', isAr ? 'إحصائيات القراءة' : 'Reading Statistics');
+    setTxt('statsModalSub', isAr ? 'تقدمك الشخصي المحفوظ على هذا المتصفح' : 'Your personal reading progress saved in this browser');
+    setTxt('statsResetBtn', isAr ? 'إعادة تعيين' : 'Reset stats');
+    setTxt('statsCloseBtn', isAr ? 'إغلاق' : 'Close');
     setTxt('accScaleLbl', isAr ? 'حجم النص' : 'Transcript size');
 
     // Bottom Player Bar
@@ -9339,6 +9427,174 @@ function cycleUserStatus() {
     syncUserStatusUI();
 }
 
+/* ═══════════════════════════════════════════════════════
+   Reading Statistics (Listening Time, Pages, Books, Streak)
+═══════════════════════════════════════════════════════ */
+function statsStorageKey() {
+    const owner = (typeof currentLibraryOwner === 'function' ? currentLibraryOwner() : null) || 'session';
+    return 'mnfz-reading-stats:' + owner;
+}
+
+function loadReadingStats() {
+    const base = { listeningSec: 0, pagesRead: 0, seenPages: [], seenDocs: [], streakDays: 0, lastDate: '' };
+    try {
+        const raw = JSON.parse(localStorage.getItem(statsStorageKey()) || 'null');
+        return raw && typeof raw === 'object' ? { ...base, ...raw } : base;
+    } catch (_) {
+        return base;
+    }
+}
+
+function saveReadingStats(s) {
+    try { localStorage.setItem(statsStorageKey(), JSON.stringify(s)); } catch (_) {}
+}
+
+function touchReadingStreak(s) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (s.lastDate === today) return;
+    if (s.lastDate) {
+        const prev = new Date(s.lastDate + 'T00:00:00Z');
+        const cur = new Date(today + 'T00:00:00Z');
+        const diffDays = Math.round((cur - prev) / 86400000);
+        s.streakDays = diffDays === 1 ? (s.streakDays || 0) + 1 : 1;
+    } else {
+        s.streakDays = 1;
+    }
+    s.lastDate = today;
+}
+
+function recordStatDocOpened(docId, pageNum) {
+    if (!docId) return;
+    const s = loadReadingStats();
+    touchReadingStreak(s);
+    if (!Array.isArray(s.seenDocs)) s.seenDocs = [];
+    if (!s.seenDocs.includes(docId)) {
+        s.seenDocs.push(docId);
+        if (s.seenDocs.length > 500) s.seenDocs = s.seenDocs.slice(-500);
+    }
+    recordStatPageReadOnObj(s, docId, pageNum || 1);
+    saveReadingStats(s);
+}
+
+function recordStatPageReadOnObj(s, docId, pageNum) {
+    if (!docId || !pageNum) return;
+    const key = docId + ':' + pageNum;
+    if (!Array.isArray(s.seenPages)) s.seenPages = [];
+    if (!s.seenPages.includes(key)) {
+        s.seenPages.push(key);
+        if (s.seenPages.length > 2000) s.seenPages = s.seenPages.slice(-2000);
+        s.pagesRead = (s.pagesRead || 0) + 1;
+    }
+}
+
+setInterval(() => {
+    if (!isPlaying) return;
+    const s = loadReadingStats();
+    touchReadingStreak(s);
+    s.listeningSec = (s.listeningSec || 0) + 1;
+    if (currentDocId && currentPage) recordStatPageReadOnObj(s, currentDocId, currentPage);
+    saveReadingStats(s);
+}, 1000);
+
+function fmtListeningTime(sec, isAr) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const r = sec % 60;
+    if (h > 0) return isAr ? `${h} س ${m} د` : `${h}h ${m}m`;
+    if (m > 0) return isAr ? `${m} دقيقة` : `${m}m`;
+    return isAr ? `${r} ث` : `${r}s`;
+}
+
+function countAllStoredStickyNotes() {
+    let total = 0;
+    const owner = (typeof currentLibraryOwner === 'function' ? currentLibraryOwner() : null) || 'guest';
+    const prefix = 'mnfz-sticky-notes:' + owner + ':';
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(prefix)) {
+                const arr = JSON.parse(localStorage.getItem(k) || '[]');
+                if (Array.isArray(arr)) total += arr.length;
+            }
+        }
+    } catch (_) {}
+    return total;
+}
+
+async function openStatsModal() {
+    const menu = document.getElementById('userMenu');
+    if (menu) menu.style.display = 'none';
+    if (typeof closeAccessPanel === 'function') closeAccessPanel();
+    const overlay = document.getElementById('statsModalOverlay');
+    if (!overlay) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const s = loadReadingStats();
+    let books = [];
+    try { books = await listLibraryMeta(); } catch (_) {}
+    const totalBooks = Math.max(books.length, (s.seenDocs || []).length);
+    const totalNotes = countAllStoredStickyNotes();
+
+    const grid = document.getElementById('statsCardsGrid');
+    if (grid) {
+        grid.innerHTML = `
+            <div class="stat-card">
+                <div class="stat-val">${esc(fmtListeningTime(s.listeningSec, isAr))}</div>
+                <div class="stat-lbl">${isAr ? 'وقت الاستماع' : 'Listening time'}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val">${Number(s.pagesRead || 0)}</div>
+                <div class="stat-lbl">${isAr ? 'صفحات مقروءة' : 'Pages read'}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val">${totalBooks} · ${totalNotes}</div>
+                <div class="stat-lbl">${isAr ? 'الكتب · الملاحظات' : 'Books · Study notes'}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-val">${Number(s.streakDays || 0)} ${isAr ? 'يوم' : (s.streakDays === 1 ? 'day' : 'days')}</div>
+                <div class="stat-lbl">${isAr ? 'سلسلة القراءة' : 'Reading streak'}</div>
+            </div>
+        `;
+    }
+
+    const listWrap = document.getElementById('statsBooksSection');
+    const listEl = document.getElementById('statsBooksList');
+    const listHdr = document.getElementById('statsBooksHdr');
+    if (listHdr) listHdr.textContent = isAr ? 'الكتب في مكتبتك' : 'Recent books in your library';
+    if (listEl && listWrap) {
+        if (!books.length) {
+            listEl.innerHTML = `<div style="font-size:12.5px;color:var(--m3-sub);padding:8px 2px">${isAr ? 'لا توجد كتب محفوظة في المكتبة بعد.' : 'No saved library books yet.'}</div>`;
+        } else {
+            listEl.innerHTML = books.slice(0, 5).map(b => {
+                const pct = docProgressPct(b);
+                const name = (b.fileName || 'Document').replace(/\.pdf$/i, '');
+                return `
+                    <div class="stats-book-row">
+                        <div class="stats-book-top">
+                            <span class="stats-book-name">${esc(name)}</span>
+                            <span style="color:var(--m3-sub);flex-shrink:0">${pct}%</span>
+                        </div>
+                        <div class="stats-book-bar"><div class="stats-book-fill" style="width:${pct}%"></div></div>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+    overlay.classList.add('open');
+}
+
+function closeStatsModal() {
+    const overlay = document.getElementById('statsModalOverlay');
+    if (overlay) overlay.classList.remove('open');
+}
+
+function resetReadingStats() {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!confirm(isAr ? 'هل تريد إعادة تعيين جميع إحصائيات القراءة؟' : 'Reset all reading statistics?')) return;
+    try { localStorage.removeItem(statsStorageKey()); } catch (_) {}
+    openStatsModal();
+}
+
 if (viewer) {
     viewer.addEventListener('scroll', () => {
         requestAnimationFrame(updateReaderScrollProgress);
@@ -9391,6 +9647,28 @@ syncUserStatusUI();
     </div>
 </div>
 <div class="rp-dismiss-zone" id="rpDismissZone" aria-hidden="true">✕</div>
+
+<!-- Reading Statistics Modal -->
+<div class="vc-modal-overlay" id="statsModalOverlay" onclick="if(event.target===this)closeStatsModal()">
+    <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="statsModalHeading" style="max-width:460px">
+        <div class="vc-modal-head">
+            <div>
+                <h2 id="statsModalHeading">Reading Statistics</h2>
+                <div class="vc-sub" id="statsModalSub">Your personal reading progress saved in this browser</div>
+            </div>
+            <button type="button" class="m3-btn sm" onclick="closeStatsModal()" aria-label="Close">✕</button>
+        </div>
+        <div class="stats-grid" id="statsCardsGrid"></div>
+        <div id="statsBooksSection" style="margin-bottom:16px">
+            <div id="statsBooksHdr" style="font-size:12.5px;font-weight:700;color:var(--m3-sub);margin-bottom:6px">Recent books in your library</div>
+            <div class="stats-books-list" id="statsBooksList"></div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--m3-outline-variant)">
+            <button type="button" class="m3-btn text sm" id="statsResetBtn" onclick="resetReadingStats()">Reset stats</button>
+            <button type="button" class="m3-btn filled sm" id="statsCloseBtn" onclick="closeStatsModal()">Close</button>
+        </div>
+    </div>
+</div>
 
 <!-- Auth Modal -->
 <div class="auth-modal-overlay" id="authModalOverlay" style="visibility:hidden">
