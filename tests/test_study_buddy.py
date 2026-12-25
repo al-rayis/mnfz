@@ -114,6 +114,35 @@ class StudyBuddyTests(unittest.TestCase):
         self.assertEqual(r_feyn.status_code, 200)
         self.assertIn("feynman", r_feyn.json()["reply"].lower())
 
+    def test_create_ai_layer_offline_en_and_ar(self):
+        r_en = self.client.post("/study-buddy/create-layer", json={
+            "provider": "builtin_guide",
+            "lang": "en",
+            "prompt": 'Create a teal exam prep layer so I can draw diagrams, highlight citations and percentages, and quiz me on "neural"',
+        })
+        self.assertEqual(r_en.status_code, 200)
+        ly = r_en.json()["layer"]
+        self.assertEqual(ly["color"], "#0D9488")
+        self.assertIn("ink", ly["tools"])
+        self.assertIn("highlight", ly["tools"])
+        self.assertIn("citations", ly["auto_patterns"])
+        self.assertIn("numbers", ly["auto_patterns"])
+        self.assertIn("custom:neural", ly["auto_patterns"])
+        self.assertTrue(ly["ai_action"]["label"])
+
+        r_ar = self.client.post("/study-buddy/create-layer", json={
+            "provider": "builtin_guide",
+            "lang": "ar",
+            "prompt": "أنشئ طبقة بنفسجي للرسم وكشف المغالطات",
+        })
+        self.assertEqual(r_ar.status_code, 200)
+        ly_ar = r_ar.json()["layer"]
+        self.assertEqual(ly_ar["color"], "#9333EA")
+        self.assertIn("ink", ly_ar["tools"])
+
+        r_empty = self.client.post("/study-buddy/create-layer", json={"prompt": "   "})
+        self.assertEqual(r_empty.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

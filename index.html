@@ -1390,6 +1390,31 @@
             border-bottom: 2px solid var(--layer-hl-border, rgba(217, 48, 37, 0.65));
             border-radius: 2px;
         }
+        .word-box.hl-auto-match {
+            background-color: var(--auto-hl-bg, rgba(13, 148, 136, 0.16)) !important;
+            border-bottom: 1.5px dashed var(--auto-hl-border, rgba(13, 148, 136, 0.8));
+            border-radius: 2px;
+        }
+        .page-ink-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 4;
+            pointer-events: none;
+            overflow: visible;
+        }
+        body.ink-mode-active .page-ink-svg {
+            pointer-events: auto;
+            cursor: crosshair;
+            touch-action: none;
+        }
+        body.ink-mode-active.ink-eraser-active .page-ink-svg {
+            cursor: cell;
+        }
+        body.ink-mode-active .page-ink-svg path {
+            pointer-events: stroke;
+        }
         /* Photoshop-style Floating Layers Drawer */
         .ly-drawer {
             position: fixed;
@@ -1408,16 +1433,110 @@
             overflow: hidden;
         }
         .ly-drawer.open { display: flex; }
+        .ly-drawer.collapsed {
+            width: auto;
+            min-width: 185px;
+            max-height: none;
+            border-radius: 999px;
+        }
+        .ly-drawer.collapsed .ly-opacity-bar,
+        .ly-drawer.collapsed .ly-stack,
+        .ly-drawer.collapsed .ly-footer { display: none; }
+        .ly-drawer.collapsed .ly-hdr {
+            border-bottom: none;
+            padding: 7px 10px 7px 12px;
+        }
         html[dir="rtl"] .ly-drawer { right: auto; left: 16px; }
         .ly-hdr {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 8px;
-            padding: 11px 12px;
+            padding: 10px 11px;
             border-bottom: 1px solid var(--m3-outline-variant);
             background: var(--m3-surface-low);
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
         }
+        .ly-drawer.dragging .ly-hdr { cursor: grabbing; }
+        .ly-ink-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 8px 4px 36px;
+        }
+        .ly-tool-pill {
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 10.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .ly-tool-pill.active {
+            background: var(--m3-primary);
+            color: var(--m3-on-primary);
+            border-color: var(--m3-primary);
+        }
+        .ly-tpl-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+        .ly-tpl-btn {
+            text-align: start;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            border-radius: 10px;
+            padding: 7px 8px;
+            cursor: pointer;
+            transition: border-color 0.14s, background 0.14s;
+        }
+        .ly-tpl-btn:hover {
+            border-color: var(--m3-primary);
+            background: var(--m3-primary-container);
+        }
+        .ly-tpl-btn strong { display: block; font-size: 11.5px; }
+        .ly-tpl-btn span { display: block; font-size: 10px; color: var(--m3-sub); margin-top: 1px; }
+        .ly-tpl-btn.ai-tpl {
+            grid-column: 1 / -1;
+            border-color: var(--m3-primary);
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+        }
+        .ly-ai-box textarea {
+            width: 100%;
+            min-height: 62px;
+            resize: vertical;
+            padding: 7px 9px;
+            border-radius: 9px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            font-size: 12px;
+            font-family: inherit;
+        }
+        .ly-ai-action-btn {
+            margin: 5px 8px 3px 36px;
+            border: 1px solid var(--m3-primary);
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .ly-ai-action-btn:hover { filter: brightness(0.96); }
         .ly-hdr-title {
             display: flex;
             align-items: center;
@@ -4837,7 +4956,7 @@
         <button class="sp-t-btn" id="footerSearchBtn" type="button" onclick="focusReaderSearch()" title="Search inside PDF (/)" aria-label="Search inside PDF">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         </button>
-        <button class="sp-t-btn m3-pen-btn" id="penModeBtn" type="button" onclick="togglePenMode()" title="Red Highlighting Pen &amp; Sticky Notes (H)" aria-label="Red Highlighting Pen" aria-pressed="false">
+        <button class="sp-t-btn m3-pen-btn" id="penModeBtn" type="button" onclick="togglePenMode()" title="Red Highlighting Pen &amp; Sticky Notes (H)" aria-label="Red Highlighting Pen" aria-pressed="false" style="display:none">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
             <span class="m3-pen-badge" id="penNoteCount"></span>
         </button>
@@ -6995,12 +7114,19 @@ function buildPageContainers() {
         wordLayer.className = 'word-layer';
         wordLayer.setAttribute('aria-hidden', 'true');
 
+        const inkSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        inkSvg.setAttribute('class', 'page-ink-svg');
+        inkSvg.setAttribute('viewBox', '0 0 1000 1000');
+        inkSvg.setAttribute('preserveAspectRatio', 'none');
+        inkSvg.dataset.page = String(i);
+
         wrap.appendChild(loader);
         wrap.appendChild(pageImage || canvas);
         wrap.appendChild(wordLayer);
+        wrap.appendChild(inkSvg);
         viewer.appendChild(wrap);
 
-        pageDOM[i] = { wrap, loader, canvas, pageImage, wordLayer, rendered: false, blobUrl: null };
+        pageDOM[i] = { wrap, loader, canvas, pageImage, wordLayer, inkSvg, rendered: false, blobUrl: null };
         pageObserver.observe(wrap);
     }
 }
@@ -10267,6 +10393,7 @@ function loadStickyNotesForCurrentDoc() {
         stickyNotes = [];
     }
     if (typeof loadDocLayers === 'function') loadDocLayers();
+    if (typeof loadDocInkStrokes === 'function') loadDocInkStrokes();
     updatePenBadge();
     for (let p = 1; p <= pdfPages.length; p++) {
         paintStickyHighlightsOnPage(p);
@@ -10328,12 +10455,51 @@ function togglePenMode(forced) {
 
 function paintStickyHighlightsOnPage(pageNum) {
     const pd = pageDOM[pageNum];
-    if (!pd || !pd.wordBoxes) return;
+    if (!pd || !pd.wordBoxes) {
+        if (typeof renderInkOnPage === 'function') renderInkOnPage(pageNum);
+        return;
+    }
     pd.wordBoxes.forEach(b => {
-        b.classList.remove('hl-red-note', 'hl-red-preview', 'hl-red-pulse');
+        b.classList.remove('hl-red-note', 'hl-red-preview', 'hl-red-pulse', 'hl-auto-match');
         b.style.removeProperty('--layer-hl-bg');
         b.style.removeProperty('--layer-hl-border');
+        b.style.removeProperty('--auto-hl-bg');
+        b.style.removeProperty('--auto-hl-border');
     });
+    // Smart auto-pattern highlights from visible AI-created layers
+    const autoLayers = (typeof getDocLayers === 'function')
+        ? getDocLayers().filter(l => l.visible && Array.isArray(l.auto_patterns) && l.auto_patterns.length)
+        : [];
+    if (autoLayers.length && pdfPages[pageNum - 1] && Array.isArray(pdfPages[pageNum - 1].words)) {
+        const words = pdfPages[pageNum - 1].words;
+        for (const ly of autoLayers) {
+            const hex = ly.color || '#0D9488';
+            const op = Math.max(25, Math.min(100, Number(ly.opacity || 85))) / 100;
+            const bg = _hexToRgba(hex, 0.20 * op);
+            const bd = _hexToRgba(hex, 0.85 * op);
+            const customTerms = ly.auto_patterns
+                .filter(p => typeof p === 'string' && p.startsWith('custom:'))
+                .map(p => p.slice(7).toLowerCase())
+                .filter(Boolean);
+            for (let i = 0; i < words.length; i++) {
+                const wTxt = String(words[i].text || '');
+                const wLow = wTxt.toLowerCase();
+                let hit = false;
+                for (const pat of ly.auto_patterns) {
+                    if (pat === 'citations' && (/\(\d{4}\)|\[\d+\]|et\s+al/i.test(wTxt))) { hit = true; break; }
+                    if (pat === 'numbers' && (/\d+%|\d+\.\d+|[=±<>]|\b\d{2,}\b/.test(wTxt))) { hit = true; break; }
+                    if (pat === 'definitions' && (/^(defined|means|refers|called|known|تعريف|يُقصد|مصطلح)$/i.test(wLow.replace(/[^a-z\u0600-\u06FF]/g, '')))) { hit = true; break; }
+                    if (pat === 'questions' && (/[?؟]|^(why|how|whether|assume|claim|لماذا|كيف|افتراض)$/i.test(wLow.replace(/[^a-z\u0600-\u06FF?؟]/g, '')))) { hit = true; break; }
+                }
+                if (!hit && customTerms.some(t => wLow.includes(t))) hit = true;
+                if (hit && pd.wordBoxes[i]) {
+                    pd.wordBoxes[i].classList.add('hl-auto-match');
+                    pd.wordBoxes[i].style.setProperty('--auto-hl-bg', bg);
+                    pd.wordBoxes[i].style.setProperty('--auto-hl-border', bd);
+                }
+            }
+        }
+    }
     const LENS_HEX = { claim: '#2563EB', evidence: '#16A34A', critique: '#DC2626', link: '#9333EA' };
     stickyNotes
         .filter(n => n.page === pageNum && Number.isInteger(n.startIdx) && Number.isInteger(n.endIdx))
@@ -10353,6 +10519,7 @@ function paintStickyHighlightsOnPage(pageNum) {
                 }
             }
         });
+    if (typeof renderInkOnPage === 'function') renderInkOnPage(pageNum);
 }
 
 function paintPenPreview(pageNum, a, b) {
@@ -11632,17 +11799,279 @@ if (playMain) {
 }
 
 /* ═══════════════════════════════════════════════════════
-   Photoshop-Style Document Layers Stack
+   Photoshop-Style Document Layers Stack, Page-Anchored Ink Pen
+   & AI-Created Layer Compiler
 ═══════════════════════════════════════════════════════ */
 var _LAYER_SWATCHES = ['#DC2626', '#2563EB', '#16A34A', '#D97706', '#9333EA', '#0D9488'];
 var _layersState = {
     open: false,
+    collapsed: false,
     activeId: 'highlights',
     activeLens: 'critique',
-    addFormOpen: false,
+    addMode: 'closed', // 'closed' | 'templates' | 'custom' | 'ai'
     newColor: '#0D9488',
+    newName: '',
+    aiPrompt: '',
+    aiBusy: false,
     list: [],
 };
+var _inkState = {
+    active: false,
+    tool: 'pen', // 'pen' | 'eraser'
+    width: 3.5,
+    strokes: [],
+    drawing: null, // { page, layerId, color, width, points, pathEl }
+};
+
+function _inkStorageKey() {
+    const owner = (typeof currentLibraryOwner === 'function' ? currentLibraryOwner() : null) || 'guest';
+    return 'mnfz-ink:' + owner + ':' + (currentDocId || 'default');
+}
+
+function loadDocInkStrokes() {
+    try {
+        const raw = JSON.parse(localStorage.getItem(_inkStorageKey()) || '[]');
+        _inkState.strokes = Array.isArray(raw) ? raw : [];
+    } catch (_) {
+        _inkState.strokes = [];
+    }
+    renderAllInkPages();
+}
+
+function saveDocInkStrokes() {
+    try { localStorage.setItem(_inkStorageKey(), JSON.stringify(_inkState.strokes)); } catch (_) {}
+}
+
+function _strokePathD(pts) {
+    if (!pts || !pts.length) return '';
+    if (pts.length === 1) {
+        const x = (pts[0][0] * 1000).toFixed(1), y = (pts[0][1] * 1000).toFixed(1);
+        return `M ${x} ${y} L ${(Number(x) + 0.5).toFixed(1)} ${y}`;
+    }
+    let d = `M ${(pts[0][0] * 1000).toFixed(1)} ${(pts[0][1] * 1000).toFixed(1)}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+        const x1 = pts[i][0] * 1000, y1 = pts[i][1] * 1000;
+        const mx = ((pts[i][0] + pts[i + 1][0]) * 500).toFixed(1);
+        const my = ((pts[i][1] + pts[i + 1][1]) * 500).toFixed(1);
+        d += ` Q ${x1.toFixed(1)} ${y1.toFixed(1)} ${mx} ${my}`;
+    }
+    const last = pts[pts.length - 1];
+    d += ` L ${(last[0] * 1000).toFixed(1)} ${(last[1] * 1000).toFixed(1)}`;
+    return d;
+}
+
+function renderInkOnPage(pageNum) {
+    const pd = pageDOM[pageNum];
+    if (!pd || !pd.inkSvg) return;
+    const layers = getDocLayers();
+    const byId = new Map(layers.map(l => [l.id, l]));
+    const pageStrokes = _inkState.strokes.filter(s => s.page === pageNum);
+    const html = pageStrokes.map(s => {
+        const ly = byId.get(s.layerId);
+        if (ly && !ly.visible) return '';
+        const op = ly ? Math.max(0.25, Math.min(1, Number(ly.opacity || 90) / 100)) : 0.9;
+        return `<path data-stroke-id="${esc(s.id)}" d="${_strokePathD(s.points)}" fill="none" stroke="${esc(s.color || '#DC2626')}" stroke-width="${Number(s.width || 3.5)}" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="${op.toFixed(2)}" vector-effect="non-scaling-stroke" />`;
+    }).join('');
+    pd.inkSvg.innerHTML = html;
+}
+
+function renderAllInkPages() {
+    for (let p = 1; p <= pdfPages.length; p++) renderInkOnPage(p);
+}
+
+function layerHasInk(ly) {
+    return !!ly && (ly.kind === 'ink' || (Array.isArray(ly.tools) && ly.tools.includes('ink')));
+}
+
+function syncInkModeWithActiveLayer() {
+    const ly = getDocLayers().find(l => l.id === _layersState.activeId);
+    const shouldInk = !!(_layersState.open && ly && ly.visible && layerHasInk(ly)) || _inkState.active;
+    const isInkActive = !!(ly && ly.visible && layerHasInk(ly) && shouldInk);
+    _inkState.active = isInkActive;
+    document.body.classList.toggle('ink-mode-active', isInkActive);
+    document.body.classList.toggle('ink-eraser-active', isInkActive && _inkState.tool === 'eraser');
+    if (isInkActive && penModeActive && typeof togglePenMode === 'function') {
+        togglePenMode(false);
+    }
+}
+
+function setInkTool(tool) {
+    _inkState.tool = tool === 'eraser' ? 'eraser' : 'pen';
+    _inkState.active = true;
+    syncInkModeWithActiveLayer();
+    renderLayersDrawer();
+}
+
+function setInkWidth(w) {
+    _inkState.width = Number(w) || 3.5;
+    renderLayersDrawer();
+}
+
+function setActiveLayerColor(hex) {
+    const ly = getDocLayers().find(l => l.id === _layersState.activeId);
+    if (!ly) return;
+    ly.color = hex;
+    saveDocLayers();
+    repaintAllLayerOverlays();
+    renderLayersDrawer();
+}
+
+function undoLastInkStroke() {
+    const lid = _layersState.activeId;
+    for (let i = _inkState.strokes.length - 1; i >= 0; i--) {
+        if (_inkState.strokes[i].layerId === lid) {
+            const pg = _inkState.strokes[i].page;
+            _inkState.strokes.splice(i, 1);
+            saveDocInkStrokes();
+            renderInkOnPage(pg);
+            renderLayersDrawer();
+            return;
+        }
+    }
+}
+
+function clearInkOnCurrentPage() {
+    const lid = _layersState.activeId;
+    const pg = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length || 1));
+    _inkState.strokes = _inkState.strokes.filter(s => !(s.layerId === lid && s.page === pg));
+    saveDocInkStrokes();
+    renderInkOnPage(pg);
+    renderLayersDrawer();
+}
+
+// Page-anchored pointer drawing on each page's .page-ink-svg
+if (viewer) {
+    viewer.addEventListener('pointerdown', e => {
+        if (!_inkState.active) return;
+        const svg = e.target.closest('svg.page-ink-svg');
+        if (!svg) return;
+        const pageNum = parseInt(svg.dataset.page, 10);
+        if (!pageNum) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (_inkState.tool === 'eraser') {
+            const hit = e.target.closest('path[data-stroke-id]');
+            if (hit) {
+                const sid = hit.dataset.strokeId;
+                _inkState.strokes = _inkState.strokes.filter(s => s.id !== sid);
+                saveDocInkStrokes();
+                renderInkOnPage(pageNum);
+                renderLayersDrawer();
+            }
+            return;
+        }
+
+        const ly = getDocLayers().find(l => l.id === _layersState.activeId);
+        if (!ly) return;
+        const rect = svg.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const pts = [[x, y]];
+        const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        pathEl.setAttribute('fill', 'none');
+        pathEl.setAttribute('stroke', ly.color || '#DC2626');
+        pathEl.setAttribute('stroke-width', String(_inkState.width || 3.5));
+        pathEl.setAttribute('stroke-linecap', 'round');
+        pathEl.setAttribute('stroke-linejoin', 'round');
+        pathEl.setAttribute('stroke-opacity', String(Math.max(0.25, Math.min(1, Number(ly.opacity || 90) / 100)).toFixed(2)));
+        pathEl.setAttribute('vector-effect', 'non-scaling-stroke');
+        pathEl.setAttribute('d', _strokePathD(pts));
+        svg.appendChild(pathEl);
+        try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+        _inkState.drawing = { page: pageNum, svg, rect, layerId: ly.id, color: ly.color || '#DC2626', width: _inkState.width || 3.5, points: pts, pathEl };
+    });
+
+    viewer.addEventListener('pointermove', e => {
+        if (!_inkState.drawing) return;
+        const dr = _inkState.drawing;
+        const x = Math.max(0, Math.min(1, (e.clientX - dr.rect.left) / dr.rect.width));
+        const y = Math.max(0, Math.min(1, (e.clientY - dr.rect.top) / dr.rect.height));
+        const prev = dr.points[dr.points.length - 1];
+        if (Math.hypot(x - prev[0], y - prev[1]) < 0.002) return;
+        dr.points.push([x, y]);
+        dr.pathEl.setAttribute('d', _strokePathD(dr.points));
+    });
+
+    const _finishInkStroke = () => {
+        if (!_inkState.drawing) return;
+        const dr = _inkState.drawing;
+        _inkState.drawing = null;
+        _inkState.strokes.push({
+            id: 'ink_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            page: dr.page,
+            layerId: dr.layerId,
+            color: dr.color,
+            width: dr.width,
+            points: dr.points,
+        });
+        saveDocInkStrokes();
+        renderInkOnPage(dr.page);
+        renderLayersDrawer();
+    };
+    window.addEventListener('pointerup', _finishInkStroke);
+    window.addEventListener('pointercancel', _finishInkStroke);
+}
+
+// Draggable Layers Drawer (grab header to park anywhere on screen)
+function _initLayersDrawerDrag() {
+    const drawer = document.getElementById('layersDrawer');
+    const hdr = drawer && drawer.querySelector('.ly-hdr');
+    if (!drawer || !hdr || hdr.dataset.dragInit) return;
+    hdr.dataset.dragInit = '1';
+    try {
+        const saved = JSON.parse(localStorage.getItem('mnfz-layers-pos') || 'null');
+        if (saved && typeof saved.left === 'number' && typeof saved.top === 'number') {
+            drawer.style.left = Math.max(8, Math.min(window.innerWidth - 200, saved.left)) + 'px';
+            drawer.style.top = Math.max(66, Math.min(window.innerHeight - 120, saved.top)) + 'px';
+            drawer.style.right = 'auto';
+        }
+    } catch (_) {}
+
+    let drag = null;
+    hdr.addEventListener('pointerdown', e => {
+        if (e.target.closest('button')) return;
+        const r = drawer.getBoundingClientRect();
+        drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+        drawer.classList.add('dragging');
+        drawer.style.left = r.left + 'px';
+        drawer.style.top = r.top + 'px';
+        drawer.style.right = 'auto';
+        try { hdr.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    hdr.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const maxL = Math.max(8, window.innerWidth - drawer.offsetWidth - 8);
+        const maxT = Math.max(66, window.innerHeight - 90);
+        const nl = Math.max(8, Math.min(maxL, e.clientX - drag.dx));
+        const nt = Math.max(66, Math.min(maxT, e.clientY - drag.dy));
+        drawer.style.left = nl + 'px';
+        drawer.style.top = nt + 'px';
+    });
+    const endDrag = () => {
+        if (!drag) return;
+        drag = null;
+        drawer.classList.remove('dragging');
+        try {
+            localStorage.setItem('mnfz-layers-pos', JSON.stringify({
+                left: parseFloat(drawer.style.left) || 16,
+                top: parseFloat(drawer.style.top) || 70,
+            }));
+        } catch (_) {}
+    };
+    hdr.addEventListener('pointerup', endDrag);
+    hdr.addEventListener('pointercancel', endDrag);
+}
+
+function toggleLayersCollapse(ev) {
+    if (ev) ev.stopPropagation();
+    _layersState.collapsed = !_layersState.collapsed;
+    const drawer = document.getElementById('layersDrawer');
+    if (drawer) drawer.classList.toggle('collapsed', _layersState.collapsed);
+    const btn = document.getElementById('lyCollapseBtn');
+    if (btn) btn.textContent = _layersState.collapsed ? '▾' : '—';
+}
 
 function _defaultDocLayers() {
     return [
@@ -11731,7 +12160,7 @@ function getVisibleStickyNotes() {
 
 function getActiveAnnotationLayerId() {
     const ly = getDocLayers().find(l => l.id === _layersState.activeId);
-    if (!ly || ly.id === 'study_buddy') return 'highlights';
+    if (!ly || ly.id === 'study_buddy' || ly.kind === 'ink') return 'highlights';
     return ly.id;
 }
 
@@ -11758,7 +12187,7 @@ function repaintAllLayerOverlays() {
     const visNotes = getVisibleStickyNotes();
     const rail = document.getElementById('stickyMarginRail');
     if (rail) {
-        const anyAnnoVis = getDocLayers().some(l => l.id !== 'study_buddy' && l.visible);
+        const anyAnnoVis = getDocLayers().some(l => l.id !== 'study_buddy' && l.kind !== 'ink' && l.visible);
         if (!anyAnnoVis) rail.classList.remove('open');
         else if (visNotes.length > 0 || penModeActive) rail.classList.add('open');
     }
@@ -11777,12 +12206,21 @@ function toggleLayersDrawer(forced) {
     _layersState.open = typeof forced === 'boolean' ? forced : !_layersState.open;
     const drawer = document.getElementById('layersDrawer');
     const btn = document.getElementById('layersToggleBtn');
-    if (drawer) drawer.classList.toggle('open', _layersState.open);
+    if (drawer) {
+        drawer.classList.toggle('open', _layersState.open);
+        if (_layersState.open) _initLayersDrawerDrag();
+    }
     if (btn) {
         btn.classList.toggle('active', _layersState.open);
         btn.setAttribute('aria-pressed', _layersState.open ? 'true' : 'false');
     }
-    if (_layersState.open) renderLayersDrawer();
+    if (!_layersState.open) {
+        _inkState.active = false;
+        document.body.classList.remove('ink-mode-active', 'ink-eraser-active');
+    } else {
+        syncInkModeWithActiveLayer();
+        renderLayersDrawer();
+    }
 }
 
 function toggleLayerVisibility(layerId, ev) {
@@ -11796,6 +12234,7 @@ function toggleLayerVisibility(layerId, ev) {
     } else {
         repaintAllLayerOverlays();
     }
+    syncInkModeWithActiveLayer();
     renderLayersDrawer();
 }
 
@@ -11808,8 +12247,19 @@ function selectActiveLayer(layerId) {
         saveDocLayers();
     }
     if (ly.id === 'study_buddy') {
+        _inkState.active = false;
+        syncInkModeWithActiveLayer();
         if (typeof toggleStudyBuddy === 'function') toggleStudyBuddy(true);
+    } else if (layerHasInk(ly)) {
+        _inkState.active = true;
+        _inkState.tool = 'pen';
+        syncInkModeWithActiveLayer();
+        repaintAllLayerOverlays();
+        const isAr = document.documentElement.lang === 'ar';
+        setStatus(isAr ? `قلم الرسم مفعّل على طبقة «${ly.name}» — ارسم مباشرة على الصفحة.` : `Drawing pen active on "${ly.name}" — draw directly on any page.`, 'ok');
     } else {
+        _inkState.active = false;
+        syncInkModeWithActiveLayer();
         if (pdfPages.length && !penModeActive && typeof togglePenMode === 'function') {
             togglePenMode(true);
         }
@@ -11853,12 +12303,15 @@ function deleteCustomLayer(layerId, ev) {
     const list = getDocLayers();
     const ly = list.find(l => l.id === layerId);
     if (!ly || ly.builtin) return;
-    if (!confirm(isAr ? `حذف الطبقة «${ly.name}»؟ ستُحتفظ بملاحظاتها في طبقة التظليل.` : `Delete layer "${ly.name}"? Its notes will stay in Highlights & Notes.`)) return;
+    if (!confirm(isAr ? `حذف الطبقة «${ly.name}»؟` : `Delete layer "${ly.name}"?`)) return;
     _layersState.list = list.filter(l => l.id !== layerId);
     stickyNotes.forEach(n => { if (n.layerId === layerId) n.layerId = 'highlights'; });
+    _inkState.strokes = _inkState.strokes.filter(s => s.layerId !== layerId);
     if (_layersState.activeId === layerId) _layersState.activeId = 'highlights';
     saveStickyNotes();
+    saveDocInkStrokes();
     saveDocLayers();
+    syncInkModeWithActiveLayer();
     repaintAllLayerOverlays();
     renderLayersDrawer();
 }
@@ -11870,16 +12323,61 @@ function toggleAllOverlayLayers() {
     saveDocLayers();
     const sbLy = list.find(l => l.id === 'study_buddy');
     if (sbLy && typeof toggleStudyBuddy === 'function') toggleStudyBuddy(sbLy.visible);
+    syncInkModeWithActiveLayer();
     repaintAllLayerOverlays();
     renderLayersDrawer();
 }
 
-function toggleAddLayerForm(forced) {
-    _layersState.addFormOpen = typeof forced === 'boolean' ? forced : !_layersState.addFormOpen;
+function setLayerAddMode(mode) {
+    _layersState.addMode = mode || 'closed';
     renderLayersDrawer();
-    if (_layersState.addFormOpen) {
+    if (mode === 'custom') {
         const inp = document.getElementById('lyNewNameInput');
         if (inp) setTimeout(() => inp.focus(), 40);
+    } else if (mode === 'ai') {
+        const ta = document.getElementById('lyAiPromptInput');
+        if (ta) setTimeout(() => ta.focus(), 40);
+    }
+}
+
+function addLayerFromTemplate(tpl) {
+    const isAr = document.documentElement.lang === 'ar';
+    if (tpl === 'critical_lens') {
+        _layersState.addMode = 'closed';
+        selectActiveLayer('critical_lens');
+        return;
+    }
+    if (tpl === 'study_buddy') {
+        _layersState.addMode = 'closed';
+        selectActiveLayer('study_buddy');
+        return;
+    }
+    if (tpl === 'ink') {
+        const count = getDocLayers().filter(l => l.kind === 'ink').length + 1;
+        const name = isAr ? `طبقة الرسم ${count}` : `Drawing Layer ${count}`;
+        const newLy = {
+            id: 'layer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            kind: 'ink',
+            name,
+            color: '#DC2626',
+            tools: ['ink'],
+            visible: true,
+            opacity: 90,
+            builtin: false,
+        };
+        getDocLayers().unshift(newLy);
+        _layersState.addMode = 'closed';
+        saveDocLayers();
+        selectActiveLayer(newLy.id);
+        return;
+    }
+    if (tpl === 'custom') {
+        setLayerAddMode('custom');
+        return;
+    }
+    if (tpl === 'ai') {
+        setLayerAddMode('ai');
+        return;
     }
 }
 
@@ -11903,17 +12401,83 @@ function createCustomLayer() {
         kind: 'custom',
         name,
         color: _layersState.newColor || '#0D9488',
+        tools: ['highlight', 'notes'],
         visible: true,
         opacity: 85,
         builtin: false,
     };
     getDocLayers().unshift(newLy);
     _layersState.activeId = newLy.id;
-    _layersState.addFormOpen = false;
+    _layersState.addMode = 'closed';
     saveDocLayers();
     if (pdfPages.length && !penModeActive && typeof togglePenMode === 'function') togglePenMode(true);
+    syncInkModeWithActiveLayer();
     renderLayersDrawer();
     setStatus(isAr ? `تمت إضافة الطبقة «${name}» وتفعيلها.` : `Layer "${name}" added and selected.`, 'ok');
+}
+
+async function generateAiCustomLayer() {
+    if (_layersState.aiBusy) return;
+    const ta = document.getElementById('lyAiPromptInput');
+    const prompt = (ta ? ta.value : (_layersState.aiPrompt || '')).trim();
+    const isAr = document.documentElement.lang === 'ar';
+    if (!prompt) return;
+    _layersState.aiPrompt = prompt;
+    _layersState.aiBusy = true;
+    renderLayersDrawer();
+    try {
+        const res = await fetch('/study-buddy/create-layer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                prompt,
+                provider: _sbState.provider || 'builtin_guide',
+                tier: _sbState.tier || 'lite',
+                model: _sbState.model || '',
+                api_key: (_sbState.keys && _sbState.keys[_sbState.provider]) || '',
+                base_url: _sbState.baseUrl || '',
+                lang: isAr ? 'ar' : 'en',
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.layer) throw new Error(data.error || 'Could not create layer');
+        const spec = data.layer;
+        const newLy = {
+            id: 'layer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            kind: (Array.isArray(spec.tools) && spec.tools.includes('ink')) ? 'ink' : 'ai_custom',
+            name: spec.name || 'AI Layer',
+            description: spec.description || '',
+            color: spec.color || '#0D9488',
+            tools: Array.isArray(spec.tools) ? spec.tools : ['highlight', 'notes'],
+            tags: Array.isArray(spec.tags) ? spec.tags : [],
+            auto_patterns: Array.isArray(spec.auto_patterns) ? spec.auto_patterns : [],
+            ai_action: spec.ai_action || null,
+            visible: true,
+            opacity: 85,
+            builtin: false,
+        };
+        getDocLayers().unshift(newLy);
+        _layersState.aiPrompt = '';
+        _layersState.addMode = 'closed';
+        saveDocLayers();
+        selectActiveLayer(newLy.id);
+        setStatus(isAr ? `✨ تم إنشاء الطبقة «${newLy.name}» بنجاح.` : `✨ Created AI layer "${newLy.name}".`, 'ok');
+    } catch (err) {
+        setStatus((isAr ? 'خطأ: ' : 'Error: ') + (err.message || 'Could not create layer'), 'err');
+    } finally {
+        _layersState.aiBusy = false;
+        renderLayersDrawer();
+    }
+}
+
+function runLayerAiAction(layerId, ev) {
+    if (ev) ev.stopPropagation();
+    const ly = getDocLayers().find(l => l.id === layerId);
+    if (!ly || !ly.ai_action || !ly.ai_action.instruction) return;
+    if (typeof toggleStudyBuddy === 'function') toggleStudyBuddy(true);
+    if (typeof submitStudyBuddyMessage === 'function') {
+        submitStudyBuddyMessage(ly.ai_action.instruction, 'socratic');
+    }
 }
 
 function renderLayersDrawer() {
@@ -11923,8 +12487,11 @@ function renderLayersDrawer() {
     const list = getDocLayers();
     const activeLy = list.find(l => l.id === _layersState.activeId) || list[0];
 
-    setTxt('lyTitleTxt', isAr ? 'الطبقات' : 'Layers');
-    const anyVis = list.some(l => l.visible);
+    const visCount = list.filter(l => l.visible).length;
+    setTxt('lyTitleTxt', _layersState.collapsed
+        ? (isAr ? `الطبقات · ${visCount}` : `Layers · ${visCount}`)
+        : (isAr ? 'الطبقات' : 'Layers'));
+    const anyVis = visCount > 0;
     setTxt('lyToggleAllBtn', anyVis ? (isAr ? 'إخفاء الكل' : 'Hide all') : (isAr ? 'إظهار الكل' : 'Show all'));
     setTxt('lyOpacityLbl', isAr ? 'الشفافية' : 'Opacity');
     const opRange = document.getElementById('lyOpacityRange');
@@ -11940,17 +12507,44 @@ function renderLayersDrawer() {
 
     const rowsHtml = list.map((ly, idx) => {
         const isActive = ly.id === _layersState.activeId;
-        const count = ly.id === 'study_buddy'
-            ? (isAr ? 'مدرّب القراءة النقدية' : 'Socratic & 3-Pass AI coach')
-            : (() => {
-                const c = (Array.isArray(stickyNotes) ? stickyNotes : []).filter(n => noteLayerId(n) === ly.id).length;
-                return isAr ? `${c} ملاحظة على هذه الطبقة` : `${c} ${c === 1 ? 'mark' : 'marks'} on this layer`;
-            })();
+        const strokeCount = _inkState.strokes.filter(s => s.layerId === ly.id).length;
+        const noteCount = (Array.isArray(stickyNotes) ? stickyNotes : []).filter(n => noteLayerId(n) === ly.id).length;
+        let subTxt = '';
+        if (ly.id === 'study_buddy') {
+            subTxt = isAr ? 'مدرّب القراءة النقدية' : 'Socratic & 3-Pass AI coach';
+        } else if (layerHasInk(ly)) {
+            subTxt = isAr ? `قلم رسم · ${strokeCount} خط على الصفحات` : `Drawing ink · ${strokeCount} ${strokeCount === 1 ? 'stroke' : 'strokes'}`;
+        } else if (Array.isArray(ly.auto_patterns) && ly.auto_patterns.length) {
+            subTxt = isAr ? `طبقة ذكية · ${ly.auto_patterns.length} قواعد تلقائية` : `AI layer · ${ly.auto_patterns.length} auto-rules · ${noteCount} notes`;
+        } else {
+            subTxt = isAr ? `${noteCount} ملاحظة على هذه الطبقة` : `${noteCount} ${noteCount === 1 ? 'mark' : 'marks'} on this layer`;
+        }
+
         const lensBar = (ly.id === 'critical_lens' && isActive) ? `
             <div class="ly-lens-brush" onclick="event.stopPropagation()">
                 ${STICKY_LENSES.map(lens => `<button type="button" class="ly-lens-pill${_layersState.activeLens === lens ? ' active' : ''}" data-lens="${lens}" onclick="setActiveLayerLens('${lens}')">${esc(stickyLensLabel(lens, isAr))}</button>`).join('')}
             </div>
         ` : '';
+
+        const inkBar = (layerHasInk(ly) && isActive) ? `
+            <div class="ly-ink-bar" onclick="event.stopPropagation()">
+                <button type="button" class="ly-tool-pill${_inkState.tool === 'pen' ? ' active' : ''}" onclick="setInkTool('pen')">${isAr ? '✏️ قلم' : '✏️ Pen'}</button>
+                <button type="button" class="ly-tool-pill${_inkState.tool === 'eraser' ? ' active' : ''}" onclick="setInkTool('eraser')">${isAr ? '⌫ ممحاة' : '⌫ Erase'}</button>
+                <button type="button" class="ly-tool-pill${_inkState.width <= 2.5 ? ' active' : ''}" onclick="setInkWidth(2)">S</button>
+                <button type="button" class="ly-tool-pill${_inkState.width > 2.5 && _inkState.width <= 4.5 ? ' active' : ''}" onclick="setInkWidth(3.5)">M</button>
+                <button type="button" class="ly-tool-pill${_inkState.width > 4.5 ? ' active' : ''}" onclick="setInkWidth(6.5)">L</button>
+                <button type="button" class="ly-tool-pill" onclick="undoLastInkStroke()" title="Undo">${isAr ? '↶ تراجع' : '↶ Undo'}</button>
+                <button type="button" class="ly-tool-pill" onclick="clearInkOnCurrentPage()" title="Clear page">${isAr ? 'مسح الصفحة' : 'Clear pg'}</button>
+                <div class="ly-swatches" style="width:100%;margin-top:3px">
+                    ${_LAYER_SWATCHES.map(hex => `<button type="button" class="ly-swatch-pick${ly.color === hex ? ' selected' : ''}" style="background:${hex};width:16px;height:16px" onclick="setActiveLayerColor('${hex}')" aria-label="Ink ${hex}"></button>`).join('')}
+                </div>
+            </div>
+        ` : '';
+
+        const aiActBtn = (isActive && ly.ai_action && ly.ai_action.label)
+            ? `<button type="button" class="ly-ai-action-btn" onclick="runLayerAiAction('${esc(ly.id)}', event)">✨ ${esc(ly.ai_action.label)}</button>`
+            : '';
+
         return `
             <div>
                 <div class="ly-row${isActive ? ' active' : ''}${ly.visible ? '' : ' hidden-layer'}" data-layer-id="${esc(ly.id)}" onclick="selectActiveLayer('${esc(ly.id)}')">
@@ -11963,7 +12557,7 @@ function renderLayersDrawer() {
                             <span>${esc(layerDisplayName(ly, isAr))}</span>
                             ${isActive ? `<span class="ly-active-pill">${isAr ? 'نشط' : 'Active'}</span>` : ''}
                         </div>
-                        <div class="ly-sub">${esc(count)}</div>
+                        <div class="ly-sub">${esc(subTxt)}</div>
                     </div>
                     <div class="ly-row-btns">
                         ${idx > 0 ? `<button type="button" class="ly-mini-btn" onclick="moveLayerOrder('${esc(ly.id)}', -1, event)" title="${isAr ? 'رفع الطبقة' : 'Move up'}" aria-label="Move layer up">↑</button>` : ''}
@@ -11971,7 +12565,7 @@ function renderLayersDrawer() {
                         ${!ly.builtin ? `<button type="button" class="ly-mini-btn" onclick="deleteCustomLayer('${esc(ly.id)}', event)" title="${isAr ? 'حذف الطبقة' : 'Delete layer'}" aria-label="Delete layer">✕</button>` : ''}
                     </div>
                 </div>
-                ${lensBar}
+                ${lensBar}${inkBar}${aiActBtn}
             </div>
         `;
     }).join('');
@@ -11992,23 +12586,59 @@ function renderLayersDrawer() {
 
     const foot = document.getElementById('lyFooterArea');
     if (foot) {
-        if (_layersState.addFormOpen) {
+        if (_layersState.addMode === 'templates') {
+            foot.innerHTML = `
+                <div class="ly-tpl-grid">
+                    <button type="button" class="ly-tpl-btn" id="lyTplInk" onclick="addLayerFromTemplate('ink')">
+                        <strong>✏️ ${isAr ? 'قلم الرسم الحر' : 'Drawing Pen'}</strong>
+                        <span>${isAr ? 'رسم ثابت على الصفحة' : 'Page-stuck freehand ink'}</span>
+                    </button>
+                    <button type="button" class="ly-tpl-btn" id="lyTplCustom" onclick="addLayerFromTemplate('custom')">
+                        <strong>📝 ${isAr ? 'تظليل وملاحظات' : 'Custom Notes'}</strong>
+                        <span>${isAr ? 'طبقة تظليل مخصصة' : 'Named highlight sheet'}</span>
+                    </button>
+                    <button type="button" class="ly-tpl-btn" id="lyTplLens" onclick="addLayerFromTemplate('critical_lens')">
+                        <strong>🔍 ${isAr ? 'العدسة النقدية' : 'Critical Lens'}</strong>
+                        <span>${isAr ? 'ادعاء · دليل · نقد · ربط' : 'Claim · Evidence · Critique'}</span>
+                    </button>
+                    <button type="button" class="ly-tpl-btn" id="lyTplBuddy" onclick="addLayerFromTemplate('study_buddy')">
+                        <strong>🐝 ${isAr ? 'رفيق الدراسة' : 'Study Buddy'}</strong>
+                        <span>${isAr ? 'تدريب سقراطي و 3 مراحل' : 'Socratic & 3-Pass coach'}</span>
+                    </button>
+                    <button type="button" class="ly-tpl-btn ai-tpl" id="lyTplAi" onclick="addLayerFromTemplate('ai')">
+                        <strong>✨ ${isAr ? 'اطلب من الذكاء الاصطناعي إنشاء طبقة' : 'Create a Layer with AI'}</strong>
+                        <span>${isAr ? 'اكتب: «أنشئ طبقة تفعل كذا وكذا…»' : 'Type: "Create a layer that does X, Y, and Z…"'}</span>
+                    </button>
+                </div>
+                <button type="button" class="m3-btn text sm" style="width:100%" onclick="setLayerAddMode('closed')">${isAr ? 'إغلاق القوالب' : 'Cancel'}</button>
+            `;
+        } else if (_layersState.addMode === 'custom') {
             foot.innerHTML = `
                 <div class="ly-add-form">
-                    <input type="text" id="lyNewNameInput" dir="auto" maxlength="34" placeholder="${isAr ? 'اسم الطبقة (مثلاً: القراءة الثانية، مراجعة)…' : 'Layer name (e.g. Pass 2: Methods, Exam)…'}" onkeydown="if(event.key==='Enter'){event.preventDefault();createCustomLayer();}" />
+                    <input type="text" id="lyNewNameInput" dir="auto" maxlength="34" value="${esc(_layersState.newName || '')}" placeholder="${isAr ? 'اسم الطبقة (مثلاً: القراءة الثانية، مراجعة)…' : 'Layer name (e.g. Pass 2: Methods, Exam)…'}" onkeydown="if(event.key==='Enter'){event.preventDefault();createCustomLayer();}" />
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                         <div class="ly-swatches">
                             ${_LAYER_SWATCHES.map(hex => `<button type="button" class="ly-swatch-pick${_layersState.newColor === hex ? ' selected' : ''}" style="background:${hex}" onclick="pickNewLayerColor('${hex}')" aria-label="Color ${hex}"></button>`).join('')}
                         </div>
                         <div style="display:flex;gap:4px">
-                            <button type="button" class="m3-btn text sm" onclick="toggleAddLayerForm(false)">${isAr ? 'إلغاء' : 'Cancel'}</button>
+                            <button type="button" class="m3-btn text sm" onclick="setLayerAddMode('templates')">${isAr ? 'رجوع' : 'Back'}</button>
                             <button type="button" class="m3-btn filled sm" id="lyCreateConfirmBtn" onclick="createCustomLayer()">${isAr ? 'إضافة' : 'Add'}</button>
                         </div>
                     </div>
                 </div>
             `;
+        } else if (_layersState.addMode === 'ai') {
+            foot.innerHTML = `
+                <div class="ly-add-form ly-ai-box">
+                    <textarea id="lyAiPromptInput" dir="auto" placeholder="${isAr ? 'مثال: أنشئ طبقة تركواز للرسم وتظليل الأرقام والمراجع واختباري في الصفحة…' : 'e.g. Create a teal exam layer so I can draw diagrams, highlight citations & percentages, and quiz me…'}">${esc(_layersState.aiPrompt || '')}</textarea>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                        <button type="button" class="m3-btn text sm" onclick="setLayerAddMode('templates')">${isAr ? 'رجوع' : 'Back'}</button>
+                        <button type="button" class="m3-btn filled sm" id="lyAiGenerateBtn" ${ _layersState.aiBusy ? 'disabled' : '' } onclick="generateAiCustomLayer()">${_layersState.aiBusy ? (isAr ? 'جارٍ البناء…' : 'Building…') : (isAr ? '✨ أنشئ الطبقة' : '✨ Build Layer')}</button>
+                    </div>
+                </div>
+            `;
         } else {
-            foot.innerHTML = `<button type="button" class="m3-btn tonal sm" id="lyAddBtn" style="width:100%" onclick="toggleAddLayerForm(true)">${isAr ? '+ إضافة طبقة جديدة' : '+ Add Layer'}</button>`;
+            foot.innerHTML = `<button type="button" class="m3-btn tonal sm" id="lyAddBtn" style="width:100%" onclick="setLayerAddMode('templates')">${isAr ? '+ إضافة طبقة جديدة' : '+ Add Layer'}</button>`;
         }
     }
     updateLayersButtonBadge();
@@ -12138,6 +12768,7 @@ syncUserStatusUI();
         </div>
         <div class="ly-hdr-actions">
             <button type="button" class="m3-btn text sm" id="lyToggleAllBtn" onclick="toggleAllOverlayLayers()" style="font-size:11.5px;padding:0 8px">Hide all</button>
+            <button type="button" class="m3-btn sm" id="lyCollapseBtn" onclick="toggleLayersCollapse(event)" title="Collapse / expand" aria-label="Collapse Layers">—</button>
             <button type="button" class="m3-btn sm" onclick="toggleLayersDrawer(false)" aria-label="Close Layers">✕</button>
         </div>
     </div>

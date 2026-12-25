@@ -580,3 +580,192 @@ def chat(
         "provider": prov,
         "model_used": used_label,
     }
+
+
+_LAYER_COLOR_KEYWORDS = [
+    (("teal", "cyan", "تركواز", "سماوي"), "#0D9488"),
+    (("purple", "violet", "بنفسجي"), "#9333EA"),
+    (("green", "emerald", "أخضر", "اخضر"), "#16A34A"),
+    (("blue", "cobalt", "navy", "أزرق", "ازرق"), "#2563EB"),
+    (("amber", "yellow", "gold", "orange", "أصفر", "اصفر", "ذهبي", "برتقالي"), "#D97706"),
+    (("red", "crimson", "pink", "أحمر", "احمر"), "#DC2626"),
+]
+
+
+def _compile_layer_offline(prompt: str, lang: str = "en") -> dict[str, Any]:
+    """Deterministic offline compiler turning 'Create a layer that does X, Y, Z' into a safe Layer Recipe."""
+    text = (prompt or "").strip()
+    low = text.lower()
+    is_ar = lang == "ar" or bool(re.search(r"[\u0600-\u06FF]", text))
+
+    # Color detection
+    color = "#0D9488"
+    for keys, hex_col in _LAYER_COLOR_KEYWORDS:
+        if any(k in low for k in keys):
+            color = hex_col
+            break
+
+    # Tools detection
+    tools: list[str] = []
+    if any(k in low for k in ("draw", "sketch", "pen", "ink", "diagram", "circle", "arrow", "ارسم", "رسم", "قلم", "مخطط")):
+        tools.append("ink")
+    if any(k in low for k in ("highlight", "mark", "flag", "color", "underline", "ظلل", "تظليل", "تمييز")):
+        tools.append("highlight")
+    if any(k in low for k in ("note", "tag", "comment", "margin", "ملاحظة", "ملاحظات", "وسم")):
+        tools.append("notes")
+    if not tools:
+        tools = ["highlight", "notes"]
+    if "highlight" not in tools and "ink" not in tools:
+        tools.append("highlight")
+
+    # Smart auto-patterns
+    auto_patterns: list[str] = []
+    if any(k in low for k in ("citation", "reference", "author", "paper", "مرجع", "مراجع", "مصدر", "اقتباس")):
+        auto_patterns.append("citations")
+    if any(k in low for k in ("number", "stat", "percent", "data", "metric", "equation", "formula", "رقم", "أرقام", "نسبة", "إحصاء", "معادلة")):
+        auto_patterns.append("numbers")
+    if any(k in low for k in ("defin", "term", "vocab", "concept", "glossary", "تعريف", "مصطلح", "مفهوم")):
+        auto_patterns.append("definitions")
+    if any(k in low for k in ("question", "hypothesis", "gap", "fallac", "assumption", "سؤال", "فرضية", "مغالطة")):
+        auto_patterns.append("questions")
+    for qm in re.findall(r'["“«]([^"”»]{2,28})["”»]', text):
+        cleaned = qm.strip()
+        if cleaned:
+            auto_patterns.append(f"custom:{cleaned}")
+
+    # Tags & layer name
+    if any(k in low for k in ("exam", "quiz", "test", "امتحان", "اختبار")):
+        name = "مراجعة الامتحان" if is_ar else "Exam Prep"
+        tags = ["معادلة", "تعريف", "سؤال متوقع"] if is_ar else ["Formula", "Definition", "Likely Exam"]
+        action_label = "اختبرني في هذه الصفحة" if is_ar else "Quiz me on this page"
+    elif any(k in low for k in ("method", "stat", "data", "experiment", "منهجية", "تجربة", "بيانات")):
+        name = "تحليل المنهجية" if is_ar else "Methods & Data"
+        tags = ["فرضية", "منهجية", "نتيجة"] if is_ar else ["Hypothesis", "Method", "Result"]
+        action_label = "حلّل منهجية هذه الصفحة" if is_ar else "Audit methods on this page"
+    elif any(k in low for k in ("vocab", "translat", "term", "glossary", "ترجمة", "مصطلحات")):
+        name = "المصطلحات والترجمة" if is_ar else "Terms & Glossary"
+        tags = ["مصطلح", "معنى", "مثال"] if is_ar else ["Term", "Meaning", "Example"]
+        action_label = "اشرح المصطلحات الصعبة" if is_ar else "Explain tough terms"
+    elif any(k in low for k in ("fallac", "critiqu", "bias", "مغالط", "نقد", "تحيز")):
+        name = "فحص المغالطات" if is_ar else "Fallacy Radar"
+        tags = ["افتراض", "انحياز", "دليل مضاد"] if is_ar else ["Assumption", "Bias", "Counter"]
+        action_label = "افحص المغالطات هنا" if is_ar else "Scan page for fallacies"
+    elif "ink" in tools and len(tools) == 1:
+        name = "طبقة الرسم" if is_ar else "Sketch & Diagrams"
+        tags = ["مخطط", "فكرة"] if is_ar else ["Diagram", "Idea"]
+        action_label = "اقترح مخططاً لهذه الصفحة" if is_ar else "Suggest diagram for page"
+    else:
+        # Derive short clean title from prompt
+        words = [w for w in re.split(r"\s+", re.sub(r"^(create|make|build|add)\s+(a\s+)?layer\s+(that|to|for)?\s*", "", text, flags=re.I).strip()) if w]
+        short = " ".join(words[:3]).strip(".,:;!?")
+        name = (short[:28] if short else ("طبقة ذكية" if is_ar else "Custom AI Layer"))
+        tags = ["فكرة رئيسية", "سؤال"] if is_ar else ["Key Idea", "Question"]
+        action_label = "طبّق تعليمات الطبقة" if is_ar else "Run layer AI action"
+
+    return {
+        "name": name[:34],
+        "color": color,
+        "description": text[:140] or name,
+        "tools": tools,
+        "tags": tags[:4],
+        "auto_patterns": auto_patterns[:5],
+        "ai_action": {
+            "label": action_label[:34],
+            "instruction": text[:400] or f"Guide me through this page using the {name} lens without spoiling the answers.",
+        },
+    }
+
+
+def _sanitize_layer_recipe(raw: dict[str, Any], fallback: dict[str, Any]) -> dict[str, Any]:
+    name = str(raw.get("name") or fallback["name"]).strip()[:34] or fallback["name"]
+    color = str(raw.get("color") or fallback["color"]).strip()
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        color = fallback["color"]
+    valid_tools = {"ink", "highlight", "notes"}
+    tools = [str(t).strip().lower() for t in (raw.get("tools") or []) if str(t).strip().lower() in valid_tools]
+    if not tools:
+        tools = fallback["tools"]
+    tags = [str(t).strip()[:18] for t in (raw.get("tags") or []) if str(t).strip()][:4] or fallback["tags"]
+    auto_patterns = []
+    for p in (raw.get("auto_patterns") or []):
+        ps = str(p).strip()
+        if ps in ("citations", "numbers", "definitions", "questions") or (ps.startswith("custom:") and len(ps) > 8):
+            auto_patterns.append(ps[:36])
+    if not auto_patterns:
+        auto_patterns = fallback["auto_patterns"]
+    ai_act_raw = raw.get("ai_action") if isinstance(raw.get("ai_action"), dict) else {}
+    ai_action = {
+        "label": str(ai_act_raw.get("label") or fallback["ai_action"]["label"]).strip()[:34] or fallback["ai_action"]["label"],
+        "instruction": str(ai_act_raw.get("instruction") or fallback["ai_action"]["instruction"]).strip()[:400],
+    }
+    return {
+        "name": name,
+        "color": color,
+        "description": str(raw.get("description") or fallback["description"]).strip()[:140],
+        "tools": tools,
+        "tags": tags,
+        "auto_patterns": auto_patterns[:5],
+        "ai_action": ai_action,
+    }
+
+
+def create_ai_layer(
+    *,
+    prompt: str,
+    provider: str = "builtin_guide",
+    tier: str = "lite",
+    model: str = "",
+    api_key: str = "",
+    base_url: str = "",
+    lang: str = "en",
+) -> dict[str, Any]:
+    """Compile a user's natural-language layer request into a safe, declarative Mnfz Layer Recipe."""
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt:
+        raise ValueError("Please describe what you want this layer to do.")
+
+    fallback = _compile_layer_offline(clean_prompt, lang)
+    prov = (provider or "builtin_guide").strip().lower()
+    if prov == "builtin_guide":
+        return {"ok": True, "layer": fallback, "model_used": "Offline Layer Compiler"}
+
+    sys_prompt = (
+        "You are Mnfz's Layer Compiler. Convert the user's request into a single JSON object (no markdown fences, no extra prose) "
+        "with exact keys: "
+        '{"name":"short 2-4 word title","color":"#0D9488","description":"1 short sentence",'
+        '"tools":["ink","highlight","notes"],'
+        '"tags":["Tag1","Tag2","Tag3"],'
+        '"auto_patterns":["citations","numbers","definitions","questions","custom:keyword"],'
+        '"ai_action":{"label":"Short button label","instruction":"Socratic coaching instruction to run on the active PDF page"}}. '
+        "Only include tools and auto_patterns relevant to the user's request. Match the user's language (Arabic or English)."
+    )
+    user_msg = [{"role": "user", "content": clean_prompt}]
+    full_msgs = [{"role": "system", "content": sys_prompt}, *user_msg]
+    try:
+        if prov == "offline":
+            tid = tier if tier in OFFLINE_TIERS else "lite"
+            raw_txt = _run_offline_llama(tid, full_msgs)
+            used_label = OFFLINE_TIERS[tid]["model_label"]
+        elif prov == "ollama":
+            raw_txt = _run_ollama(model, base_url, full_msgs)
+            used_label = f"Ollama · {model or DEFAULT_CLOUD_MODELS['ollama']}"
+        elif prov == "gemini":
+            raw_txt = _run_gemini(api_key, model, sys_prompt, user_msg)
+            used_label = f"Gemini · {model or DEFAULT_CLOUD_MODELS['gemini']}"
+        elif prov == "claude":
+            raw_txt = _run_claude(api_key, model, sys_prompt, user_msg)
+            used_label = f"Claude · {model or DEFAULT_CLOUD_MODELS['claude']}"
+        elif prov == "openai":
+            raw_txt = _run_openai(api_key, model, full_msgs)
+            used_label = f"ChatGPT · {model or DEFAULT_CLOUD_MODELS['openai']}"
+        else:
+            return {"ok": True, "layer": fallback, "model_used": "Offline Layer Compiler"}
+
+        m = re.search(r"\{[\s\S]*\}", raw_txt)
+        parsed = json.loads(m.group(0)) if m else {}
+        if isinstance(parsed, dict):
+            return {"ok": True, "layer": _sanitize_layer_recipe(parsed, fallback), "model_used": used_label}
+    except Exception:
+        pass
+    return {"ok": True, "layer": fallback, "model_used": "Offline Layer Compiler"}
+

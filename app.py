@@ -1483,6 +1483,16 @@ class StudyBuddyDownloadRequest(BaseModel):
     tier: str = "lite"
 
 
+class StudyBuddyCreateLayerRequest(BaseModel):
+    prompt: str = ""
+    provider: str = "builtin_guide"
+    tier: str = "lite"
+    model: str = ""
+    api_key: str = ""
+    base_url: str = ""
+    lang: str = "en"
+
+
 @app.get("/study-buddy/status")
 def study_buddy_status():
     return study_buddy.offline_status()
@@ -1508,6 +1518,34 @@ async def study_buddy_chat(req: StudyBuddyChatRequest, request: Request):
                 lang=req.lang,
                 history=req.history,
                 context=req.context,
+            )
+        )
+        return res
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=502)
+
+
+@app.post("/study-buddy/create-layer")
+async def study_buddy_create_layer(req: StudyBuddyCreateLayerRequest, request: Request):
+    wait = _synth_limit.take(_client_ip(request), 120)
+    if wait > 0:
+        return JSONResponse(
+            {"error": "Too many requests. Please wait a moment."},
+            status_code=429,
+            headers={"Retry-After": str(math.ceil(wait))},
+        )
+    try:
+        res = await anyio.to_thread.run_sync(
+            lambda: study_buddy.create_ai_layer(
+                prompt=req.prompt,
+                provider=req.provider,
+                tier=req.tier,
+                model=req.model,
+                api_key=req.api_key,
+                base_url=req.base_url,
+                lang=req.lang,
             )
         )
         return res
