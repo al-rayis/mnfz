@@ -11884,15 +11884,20 @@ function toggleAddLayerForm(forced) {
 }
 
 function pickNewLayerColor(hex) {
+    const inp = document.getElementById('lyNewNameInput');
+    if (inp) _layersState.newName = inp.value;
     _layersState.newColor = hex;
     renderLayersDrawer();
+    const inp2 = document.getElementById('lyNewNameInput');
+    if (inp2 && _layersState.newName) inp2.value = _layersState.newName;
 }
 
 function createCustomLayer() {
     const inp = document.getElementById('lyNewNameInput');
     const isAr = document.documentElement.lang === 'ar';
-    const name = (inp ? inp.value : '').trim().slice(0, 34);
+    const name = (inp ? inp.value : (_layersState.newName || '')).trim().slice(0, 34);
     if (!name) return;
+    _layersState.newName = '';
     const newLy = {
         id: 'layer_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
         kind: 'custom',
