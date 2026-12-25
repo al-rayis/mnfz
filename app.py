@@ -156,10 +156,11 @@ def cleanup_file(path: str) -> None:
         pass
 
 def remember_pdf_for_render(doc_id: str, pdf_bytes: bytes, owner: str, password: str = "") -> None:
+    evicted = []
     with _PDF_RENDER_CACHE_LOCK:
         entry = _PDF_RENDER_CACHE.get(doc_id)
         if entry is None:
-            entry = {"bytes": pdf_bytes, "owners": set(), "password": password}
+            entry = {"bytes": pdf_bytes, "owners": set(), "password": password, "doc": None}
             _PDF_RENDER_CACHE[doc_id] = entry
         elif password:
             entry["password"] = password
@@ -167,9 +168,19 @@ def remember_pdf_for_render(doc_id: str, pdf_bytes: bytes, owner: str, password:
             entry["owners"].add(owner)
         _PDF_RENDER_CACHE.move_to_end(doc_id)
         while len(_PDF_RENDER_CACHE) > _MAX_RENDER_CACHE_DOCS:
-            _PDF_RENDER_CACHE.popitem(last=False)
+            _, old = _PDF_RENDER_CACHE.popitem(last=False)
+            if old.get("doc") is not None:
+                evicted.append(old["doc"])
+                old["doc"] = None
+    if evicted:
+        with _fitz_lock:
+            for d in evicted:
+                try:
+                    d.close()
+                except Exception:
+                    pass
 
-def cached_pdf_for_render(doc_id: str, owner: str) -> tuple[bytes, str] | None:
+def cached_pdf_for_render(doc_id: str, owner: str) -> dict | None:
     with _PDF_RENDER_CACHE_LOCK:
         entry = _PDF_RENDER_CACHE.get(doc_id)
         if entry is None:
@@ -178,7 +189,7 @@ def cached_pdf_for_render(doc_id: str, owner: str) -> tuple[bytes, str] | None:
         if not owner or owner not in entry["owners"]:
             return None
         _PDF_RENDER_CACHE.move_to_end(doc_id)
-        return entry["bytes"], entry.get("password", "")
+        return entry
 
 def _client_sid(request: Request) -> str:
     """Return the caller's existing mnfz_sid cookie, or '' if not set."""
@@ -837,17 +848,23 @@ def _parse_and_encode(pdf_bytes: bytes, doc_id: str, password: str = "") -> tupl
     encoded = ",".join(json.dumps(page, ensure_ascii=False, separators=(",", ":")) for page in pages)
     return pages, f'{{"doc_id":"{doc_id}","total_pages":{total_pages},"word_count":{word_count},"pages":[{encoded}]}}'.encode("utf-8")
 
-def _render_page_png(pdf_bytes: bytes, page_num: int, scale: float, password: str = "") -> bytes | None:
-    doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-    try:
+def _render_page_image(entry: dict, page_num: int, scale: float, prefer_webp: bool = False) -> tuple[bytes, str] | None:
+    doc = entry.get("doc")
+    if doc is None or getattr(doc, "is_closed", False):
+        doc = fitz.open(stream=entry["bytes"], filetype="pdf")
+        password = entry.get("password", "")
         if doc.needs_pass and password:
             doc.authenticate(password)
-        if page_num < 1 or page_num > len(doc):
-            return None
-        pix = doc[page_num - 1].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
-        return pix.tobytes("png")
-    finally:
-        doc.close()
+        entry["doc"] = doc
+    if page_num < 1 or page_num > len(doc):
+        return None
+    pix = doc[page_num - 1].get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+    if prefer_webp:
+        try:
+            return pix.tobytes("webp", jpg_quality=86), "image/webp"
+        except Exception:
+            pass
+    return pix.tobytes("png"), "image/png"
 
 @app.post("/extract")
 async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
@@ -889,21 +906,22 @@ def page_image(doc_id: str, page_num: int, request: Request, scale: float = 1.6)
     cached_entry = cached_pdf_for_render(doc_id, sid)
     if cached_entry is None:
         raise HTTPException(status_code=404, detail="PDF render cache expired; reload the PDF")
-    pdf_bytes, pdf_password = cached_entry
 
     try:
         scale = float(scale or 1.6)
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="Invalid scale")
     scale = max(_MIN_RENDER_SCALE, min(scale, _MAX_RENDER_SCALE))
+    prefer_webp = "image/webp" in (request.headers.get("accept") or "").lower()
     with _fitz_lock:
-        png = _render_page_png(pdf_bytes, page_num, scale, password=pdf_password)
-    if png is None:
+        rendered = _render_page_image(cached_entry, page_num, scale, prefer_webp=prefer_webp)
+    if rendered is None:
         raise HTTPException(status_code=404, detail="Page not found")
+    img_bytes, media_type = rendered
     return Response(
-        content=png,
-        media_type="image/png",
-        headers={"Cache-Control": "private, max-age=600"},
+        content=img_bytes,
+        media_type=media_type,
+        headers={"Cache-Control": "private, max-age=600", "Vary": "Accept"},
     )
 
 class _Rejected(Exception):
