@@ -85,6 +85,35 @@ class StudyBuddyTests(unittest.TestCase):
             })
             self.assertEqual(res.status_code, 400)
 
+    def test_phd_modes_fallacy_three_pass_and_feynman(self):
+        para = "Increased ice cream sales correlate with higher sunburn rates across coastal towns."
+        r_fal = self.client.post("/study-buddy/chat", json={
+            "provider": "builtin_guide",
+            "lang": "en",
+            "history": [{"role": "user", "content": "Spot assumptions"}],
+            "context": {"mode": "fallacy", "page": 1, "total_pages": 5, "paragraph": para},
+        })
+        self.assertEqual(r_fal.status_code, 200)
+        self.assertIn("assumption", r_fal.json()["reply"].lower())
+
+        r_3p = self.client.post("/study-buddy/chat", json={
+            "provider": "builtin_guide",
+            "lang": "en",
+            "history": [{"role": "user", "content": "Guide me"}],
+            "context": {"mode": "three_pass", "page": 1, "total_pages": 8, "paragraph": para},
+        })
+        self.assertEqual(r_3p.status_code, 200)
+        self.assertTrue(any(a["type"] == "jump_page" and a["page"] == 8 for a in r_3p.json()["actions"]))
+
+        r_feyn = self.client.post("/study-buddy/chat", json={
+            "provider": "builtin_guide",
+            "lang": "en",
+            "history": [{"role": "user", "content": "Check my understanding"}],
+            "context": {"mode": "feynman", "page": 1, "total_pages": 5, "paragraph": para},
+        })
+        self.assertEqual(r_feyn.status_code, 200)
+        self.assertIn("feynman", r_feyn.json()["reply"].lower())
+
 
 if __name__ == "__main__":
     unittest.main()

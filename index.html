@@ -1967,6 +1967,150 @@
             font-size: 11px;
             color: #7A6012;
         }
+        .m3-sticky-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 2px;
+        }
+        .m3-sticky-tag {
+            border: 1px solid rgba(122, 96, 18, 0.28);
+            background: rgba(255, 255, 255, 0.42);
+            color: #5C460B;
+            border-radius: 999px;
+            padding: 1.5px 7px;
+            font-size: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.14s, color 0.14s, border-color 0.14s, transform 0.12s;
+        }
+        .m3-sticky-tag:hover { background: rgba(255, 255, 255, 0.78); }
+        .m3-sticky-tag.active[data-tag="claim"] { background: #1D4ED8; color: #FFFFFF; border-color: #1D4ED8; }
+        .m3-sticky-tag.active[data-tag="evidence"] { background: #15803D; color: #FFFFFF; border-color: #15803D; }
+        .m3-sticky-tag.active[data-tag="critique"] { background: #B91C1C; color: #FFFFFF; border-color: #B91C1C; }
+        .m3-sticky-tag.active[data-tag="link"] { background: #7E22CE; color: #FFFFFF; border-color: #7E22CE; }
+        :root[data-theme="dark"] .m3-sticky-tag {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(245, 208, 76, 0.28);
+            color: #EBD894;
+        }
+        .mm-seg {
+            display: inline-flex;
+            align-items: center;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 999px;
+            padding: 2px;
+            gap: 2px;
+            margin-inline-end: 6px;
+        }
+        .mm-seg button {
+            border: none;
+            background: transparent;
+            color: var(--m3-sub);
+            font-size: 11.5px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.14s, color 0.14s;
+        }
+        .mm-seg button.active {
+            background: var(--m3-primary);
+            color: var(--m3-on-primary);
+        }
+        .stats-tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid var(--m3-outline-variant);
+            padding-bottom: 8px;
+        }
+        .stats-tab {
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+            color: var(--m3-sub);
+            border-radius: 999px;
+            padding: 5px 13px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.14s, color 0.14s, border-color 0.14s;
+        }
+        .stats-tab.active {
+            background: var(--m3-primary);
+            color: var(--m3-on-primary);
+            border-color: var(--m3-primary);
+        }
+        .hist-section {
+            margin-bottom: 16px;
+        }
+        .hist-title {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--m3-text);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .hist-row {
+            margin-bottom: 9px;
+        }
+        .hist-row-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            font-size: 12px;
+            margin-bottom: 3px;
+        }
+        .hist-label {
+            font-weight: 600;
+            color: var(--m3-text);
+        }
+        .hist-val {
+            font-size: 11.5px;
+            color: var(--m3-sub);
+            font-variant-numeric: tabular-nums;
+        }
+        .hist-track {
+            height: 9px;
+            border-radius: 999px;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            overflow: hidden;
+        }
+        .hist-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            min-width: 3px;
+        }
+        .hist-tip {
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--m3-on-primary-container);
+            background: var(--m3-primary-container);
+            border-radius: 10px;
+            padding: 8px 11px;
+            margin-top: 8px;
+        }
+        .stats-topic-inp {
+            width: 112px;
+            max-width: 40%;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            font-size: 11px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        .stats-topic-inp:focus {
+            outline: none;
+            border-color: var(--m3-primary);
+        }
         :root[data-theme="dark"] .m3-sticky-meta {
             color: #DFC878;
         }
@@ -2303,10 +2447,36 @@
             color: var(--m3-text);
             border-bottom-left-radius: 4px;
         }
+        .sb-msg-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 6px;
+        }
         .sb-msg-meta {
             font-size: 10.5px;
             color: var(--m3-sub);
-            margin-top: 5px;
+        }
+        .sb-speak-btn {
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: background 0.14s, border-color 0.14s, color 0.14s;
+        }
+        .sb-speak-btn:hover,
+        .sb-speak-btn.playing {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            border-color: var(--m3-primary);
         }
         .sb-msg-actions {
             display: flex;
@@ -8787,7 +8957,11 @@ function applyAppLang(lang) {
     setTxt('stickyExportBtn', isAr ? 'تصدير' : 'Export');
     setTxt('stickyMindMapBtn', isAr ? 'خريطة ذهنية' : 'Mind Map');
     setTxt('mmModalTitle', isAr ? 'الخريطة الذهنية للملاحظات' : 'Notes Mind Map');
+    setTxt('mmGroupPageBtn', isAr ? 'حسب الصفحة' : 'By Page');
+    setTxt('mmGroupLensBtn', isAr ? 'حسب العدسة' : 'By Lens');
     setTxt('mmExportSvgBtn', isAr ? 'تصدير SVG' : 'Export SVG');
+    setTxt('statsTabOverview', isAr ? 'نظرة عامة' : 'Overview');
+    setTxt('statsTabSkills', isAr ? 'المهارات والمجالات' : 'Skills & Fields');
     setTxt('stickyUndoBtn', isAr ? 'تراجع' : 'Undo');
     setTxt('vcConsentLbl', isAr
         ? 'أؤكد أن هذا صوتي الشخصي أو لدي إذن صريح من صاحبه. تُحفظ التسجيلات بخصوصية لجلستك فقط (أو على جهازك في تطبيق سطح المكتب) ويمكن حذفها في أي وقت.'
@@ -9453,12 +9627,32 @@ window.addEventListener('resize', () => {
     }, 200);
 });
 
+const STICKY_LENSES = ['claim', 'evidence', 'critique', 'link'];
+
+function stickyLensLabel(tag, isAr) {
+    const map = isAr
+        ? { claim: 'ادعاء', evidence: 'دليل', critique: 'نقد', link: 'ربط', general: 'ملاحظات عامة' }
+        : { claim: 'Claim', evidence: 'Evidence', critique: 'Critique', link: 'Link', general: 'General Notes' };
+    return map[tag] || '';
+}
+
+function setStickyNoteTag(noteId, tag) {
+    const item = stickyNotes.find(x => x.id === noteId);
+    if (!item) return;
+    item.tag = item.tag === tag ? '' : tag;
+    saveStickyNotes();
+    renderStickyNotesRail();
+    const mm = document.getElementById('mindMapModalOverlay');
+    if (mm && mm.classList.contains('open')) renderMindMapSvg();
+}
+
 function formatStickyNotesMarkdown() {
     const title = currentFileName || 'Mnfz Document';
     const sorted = [...stickyNotes].sort((a, b) => (a.page || 0) - (b.page || 0));
     const lines = [`# Notes — ${title}`, ''];
     for (const n of sorted) {
-        lines.push(`## Page ${n.page}`);
+        const tagBadge = n.tag ? ` [${stickyLensLabel(n.tag, false)}]` : '';
+        lines.push(`## Page ${n.page}${tagBadge}`);
         if (n.quote) lines.push(`> ${n.quote}`);
         if (n.text) lines.push(n.text);
         lines.push('');
@@ -9503,6 +9697,16 @@ function exportStickyNotes() {
    Interactive Notes Mind Map (Book → Pages → Yellow Sticky Notes)
 ═══════════════════════════════════════════════════════ */
 var _mmZoom = 1.0;
+var _mmGroupMode = 'page';
+
+function setMindMapGroupMode(mode) {
+    _mmGroupMode = mode === 'lens' ? 'lens' : 'page';
+    const pBtn = document.getElementById('mmGroupPageBtn');
+    const lBtn = document.getElementById('mmGroupLensBtn');
+    if (pBtn) pBtn.classList.toggle('active', _mmGroupMode === 'page');
+    if (lBtn) lBtn.classList.toggle('active', _mmGroupMode === 'lens');
+    renderMindMapSvg();
+}
 
 function _mmWrapLines(text, maxChars, maxLines) {
     const words = String(text || '').trim().split(/\s+/).filter(Boolean);
@@ -9544,22 +9748,51 @@ function renderMindMapSvg() {
         return;
     }
 
-    // Group notes by page number (ascending)
-    const byPage = new Map();
-    for (const n of notes) {
-        const pg = Number(n.page) || 1;
-        if (!byPage.has(pg)) byPage.set(pg, []);
-        byPage.get(pg).push(n);
+    // Build groups either by page number or by PhD lens
+    const groups = [];
+    if (_mmGroupMode === 'lens') {
+        const lensOrder = ['claim', 'evidence', 'critique', 'link', 'general'];
+        const lensColors = isDark
+            ? { claim: ['#1E3A8A', '#DBEAFE', '#60A5FA'], evidence: ['#14532D', '#DCFCE7', '#4ADE80'], critique: ['#7F1D1D', '#FEE2E2', '#F87171'], link: ['#581C87', '#F3E8FF', '#C084FC'], general: ['#282A2C', '#E3E3E3', '#5F6368'] }
+            : { claim: ['#EFF6FF', '#1E40AF', '#3B82F6'], evidence: ['#F0FDF4', '#166534', '#22C55E'], critique: ['#FEF2F2', '#991B1B', '#EF4444'], link: ['#FAF5FF', '#6B21A8', '#A855F7'], general: ['#FFFEFA', '#1F1F1F', '#D0CEC7'] };
+        for (const key of lensOrder) {
+            const list = notes.filter(n => (n.tag || 'general') === key);
+            if (!list.length) continue;
+            const c = lensColors[key];
+            groups.push({
+                key,
+                label: stickyLensLabel(key, isAr),
+                clickablePage: null,
+                bg: c[0], fg: c[1], stroke: c[2],
+                notes: list,
+            });
+        }
+    } else {
+        const byPage = new Map();
+        for (const n of notes) {
+            const pg = Number(n.page) || 1;
+            if (!byPage.has(pg)) byPage.set(pg, []);
+            byPage.get(pg).push(n);
+        }
+        const pages = Array.from(byPage.keys()).sort((a, b) => a - b);
+        for (const pg of pages) {
+            groups.push({
+                key: String(pg),
+                label: isAr ? `صفحة ${pg}` : `Page ${pg}`,
+                clickablePage: pg,
+                bg: null, fg: null, stroke: null,
+                notes: byPage.get(pg),
+            });
+        }
     }
-    const pages = Array.from(byPage.keys()).sort((a, b) => a - b);
 
     const colRootX = 40;
     const rootW = 200;
-    const colPageX = 300;
-    const pageW = 116;
-    const colNoteX = 476;
+    const colPageX = 296;
+    const pageW = 132;
+    const colNoteX = 486;
     const noteW = 300;
-    const noteH = 74;
+    const noteH = 76;
     const noteGap = 16;
     const pageGap = 24;
 
@@ -9569,17 +9802,16 @@ function renderMindMapSvg() {
 
     let curY = 32;
     const pageLayouts = [];
-    for (const pg of pages) {
-        const list = byPage.get(pg);
+    for (const grp of groups) {
         const startY = curY;
         const noteNodes = [];
-        for (const n of list) {
+        for (const n of grp.notes) {
             noteNodes.push({ note: n, x: colNoteX, y: curY, w: noteW, h: noteH });
             curY += noteH + noteGap;
         }
         const blockH = Math.max(noteH, curY - startY - noteGap);
         const pageY = startY + (blockH - 40) / 2;
-        pageLayouts.push({ pg, x: colPageX, y: pageY, w: pageW, h: 40, notes: noteNodes });
+        pageLayouts.push({ grp, x: colPageX, y: pageY, w: pageW, h: 40, notes: noteNodes });
         curY += pageGap;
     }
 
@@ -9594,14 +9826,14 @@ function renderMindMapSvg() {
     const parts = [];
     parts.push(`<svg id="mmSvgCanvas" class="mm-svg" xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" style="transform:scale(${_mmZoom})">`);
 
-    // Connectors: Root → Pages → Notes
+    // Connectors: Root → Groups → Notes
     for (const pl of pageLayouts) {
         const x1 = colRootX + rootW;
         const y1 = rootY + rootH / 2;
         const x2 = pl.x;
         const y2 = pl.y + pl.h / 2;
         const mx = (x1 + x2) / 2;
-        parts.push(`<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${palette.line}" stroke-width="2" />`);
+        parts.push(`<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" fill="none" stroke="${pl.grp.stroke || palette.line}" stroke-width="2" />`);
 
         for (const nn of pl.notes) {
             const nx1 = pl.x + pl.w;
@@ -9609,7 +9841,7 @@ function renderMindMapSvg() {
             const nx2 = nn.x;
             const ny2 = nn.y + nn.h / 2;
             const nmx = (nx1 + nx2) / 2;
-            parts.push(`<path d="M ${nx1} ${ny1} C ${nmx} ${ny1}, ${nmx} ${ny2}, ${nx2} ${ny2}" fill="none" stroke="${palette.lineAccent}" stroke-width="1.8" stroke-dasharray="none" />`);
+            parts.push(`<path d="M ${nx1} ${ny1} C ${nmx} ${ny1}, ${nmx} ${ny2}, ${nx2} ${ny2}" fill="none" stroke="${palette.lineAccent}" stroke-width="1.8" />`);
         }
     }
 
@@ -9619,20 +9851,25 @@ function renderMindMapSvg() {
         ${titleLines.map((ln, idx) => `<text x="${colRootX + rootW / 2}" y="${rootY + (titleLines.length === 1 ? 38 : 29 + idx * 18)}" text-anchor="middle" fill="${palette.rootFg}" font-family="system-ui,-apple-system,sans-serif" font-size="13.5" font-weight="700">${_mmSvgEsc(ln)}</text>`).join('')}
     </g>`);
 
-    // Page Nodes + Yellow Sticky Note Leaf Nodes
+    // Group Nodes (Pages or PhD Lenses) + Yellow Sticky Note Leaf Nodes
     for (const pl of pageLayouts) {
-        const pgLbl = isAr ? `صفحة ${pl.pg}` : `Page ${pl.pg}`;
-        parts.push(`<g class="mm-node-clickable" onclick="mindMapJumpToPage(${pl.pg})">
-            <rect x="${pl.x}" y="${pl.y}" width="${pl.w}" height="${pl.h}" rx="20" fill="${palette.pageBg}" stroke="${palette.pageStroke}" stroke-width="1.5" />
-            <text x="${pl.x + pl.w / 2}" y="${pl.y + 24}" text-anchor="middle" fill="${palette.pageFg}" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="700">${_mmSvgEsc(pgLbl)}</text>
+        const g = pl.grp;
+        const clickAttr = g.clickablePage ? `class="mm-node-clickable" onclick="mindMapJumpToPage(${g.clickablePage})"` : '';
+        parts.push(`<g ${clickAttr}>
+            <rect x="${pl.x}" y="${pl.y}" width="${pl.w}" height="${pl.h}" rx="20" fill="${g.bg || palette.pageBg}" stroke="${g.stroke || palette.pageStroke}" stroke-width="1.6" />
+            <text x="${pl.x + pl.w / 2}" y="${pl.y + 24}" text-anchor="middle" fill="${g.fg || palette.pageFg}" font-family="system-ui,-apple-system,sans-serif" font-size="12.5" font-weight="700">${_mmSvgEsc(g.label)}</text>
         </g>`);
 
         for (const nn of pl.notes) {
             const n = nn.note;
             const primaryTxt = (n.text || '').trim() || (n.quote || '').trim() || (isAr ? 'ملاحظة بدون نص' : 'Empty note');
+            const badgeTxt = _mmGroupMode === 'lens'
+                ? (isAr ? `ص ${n.page}` : `p.${n.page}`)
+                : (n.tag ? stickyLensLabel(n.tag, isAr) : '');
             const quoteTxt = (n.text && n.quote) ? `“${n.quote}”` : '';
-            const bodyLines = _mmWrapLines(primaryTxt, 38, quoteTxt ? 2 : 3);
-            const qLine = quoteTxt ? _mmWrapLines(quoteTxt, 42, 1)[0] : '';
+            const metaLine = [badgeTxt, quoteTxt].filter(Boolean).join(' · ');
+            const bodyLines = _mmWrapLines(primaryTxt, 38, metaLine ? 2 : 3);
+            const qLine = metaLine ? _mmWrapLines(metaLine, 42, 1)[0] : '';
             parts.push(`<g class="mm-node-clickable" onclick="mindMapJumpToNote('${_mmSvgEsc(n.id)}')">
                 <rect x="${nn.x}" y="${nn.y}" width="${nn.w}" height="${nn.h}" rx="8" fill="${palette.noteBg}" stroke="${palette.noteStroke}" stroke-width="1.2" />
                 <rect x="${nn.x}" y="${nn.y}" width="${nn.w}" height="10" rx="4" fill="rgba(180,140,16,0.18)" />
@@ -9652,6 +9889,13 @@ function openMindMapModal() {
     _mmZoom = 1.0;
     const overlay = document.getElementById('mindMapModalOverlay');
     if (!overlay) return;
+    if (Array.isArray(stickyNotes) && stickyNotes.length > 0 && typeof recordStatIncrement === 'function') {
+        recordStatIncrement('mindMapsOpened');
+    }
+    const pBtn = document.getElementById('mmGroupPageBtn');
+    const lBtn = document.getElementById('mmGroupLensBtn');
+    if (pBtn) pBtn.classList.toggle('active', _mmGroupMode === 'page');
+    if (lBtn) lBtn.classList.toggle('active', _mmGroupMode === 'lens');
     renderMindMapSvg();
     overlay.classList.add('open');
 }
@@ -9916,6 +10160,9 @@ function renderStickyNotesRail(focusNoteId = null) {
             </div>
             ${n.quote ? `<div class="m3-sticky-quote" dir="auto" onclick="jumpToStickyNote('${esc(n.id)}')">“${esc(n.quote)}”</div>` : ''}
             <textarea class="m3-sticky-ta" dir="auto" rows="2" placeholder="${isAr ? 'اكتب ملاحظتك هنا…' : 'Write a sticky note…'}">${esc(n.text)}</textarea>
+            <div class="m3-sticky-tags" role="group" aria-label="${isAr ? 'عدسة الملاحظة' : 'Note lens'}">
+                ${STICKY_LENSES.map(tag => `<button type="button" class="m3-sticky-tag${n.tag === tag ? ' active' : ''}" data-tag="${tag}" onclick="setStickyNoteTag('${esc(n.id)}','${tag}')">${esc(stickyLensLabel(tag, isAr))}</button>`).join('')}
+            </div>
         </div>
     `).join('');
 
@@ -10220,13 +10467,21 @@ function statsStorageKey() {
 }
 
 function loadReadingStats() {
-    const base = { listeningSec: 0, pagesRead: 0, seenPages: [], seenDocs: [], streakDays: 0, lastDate: '' };
+    const base = { listeningSec: 0, pagesRead: 0, seenPages: [], seenDocs: [], streakDays: 0, lastDate: '', critiqueSessions: 0, feynmanSessions: 0, mindMapsOpened: 0 };
     try {
         const raw = JSON.parse(localStorage.getItem(statsStorageKey()) || 'null');
         return raw && typeof raw === 'object' ? { ...base, ...raw } : base;
     } catch (_) {
         return base;
     }
+}
+
+function recordStatIncrement(field) {
+    if (!field) return;
+    const s = loadReadingStats();
+    touchReadingStreak(s);
+    s[field] = Number(s[field] || 0) + 1;
+    saveReadingStats(s);
 }
 
 function saveReadingStats(s) {
@@ -10290,20 +10545,197 @@ function fmtListeningTime(sec, isAr) {
     return isAr ? `${r} ث` : `${r}s`;
 }
 
-function countAllStoredStickyNotes() {
-    let total = 0;
+function collectAllStoredStickyNotes() {
+    const all = [];
+    const byDoc = {};
     const owner = (typeof currentLibraryOwner === 'function' ? currentLibraryOwner() : null) || 'guest';
     const prefix = 'mnfz-sticky-notes:' + owner + ':';
     try {
         for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
             if (k && k.startsWith(prefix)) {
+                const docId = k.slice(prefix.length);
                 const arr = JSON.parse(localStorage.getItem(k) || '[]');
-                if (Array.isArray(arr)) total += arr.length;
+                if (Array.isArray(arr)) {
+                    byDoc[docId] = arr.length;
+                    for (const n of arr) all.push(n);
+                }
             }
         }
     } catch (_) {}
-    return total;
+    return { all, byDoc };
+}
+
+function countAllStoredStickyNotes() {
+    return collectAllStoredStickyNotes().all.length;
+}
+
+function bookTopicsStorageKey() {
+    const owner = (typeof currentLibraryOwner === 'function' ? currentLibraryOwner() : null) || 'guest';
+    return 'mnfz-book-topics:' + owner;
+}
+
+function loadBookTopics() {
+    try {
+        const raw = JSON.parse(localStorage.getItem(bookTopicsStorageKey()) || '{}');
+        return raw && typeof raw === 'object' ? raw : {};
+    } catch (_) { return {}; }
+}
+
+function setBookTopic(docId, topic) {
+    if (!docId) return;
+    const map = loadBookTopics();
+    const clean = String(topic || '').trim().slice(0, 32);
+    if (clean) map[docId] = clean;
+    else delete map[docId];
+    try { localStorage.setItem(bookTopicsStorageKey(), JSON.stringify(map)); } catch (_) {}
+    renderSkillsHistogram();
+}
+
+var _statsActiveTab = 'overview';
+var _statsCachedBooks = [];
+
+function switchStatsTab(tab) {
+    _statsActiveTab = tab === 'skills' ? 'skills' : 'overview';
+    const ovBtn = document.getElementById('statsTabOverview');
+    const skBtn = document.getElementById('statsTabSkills');
+    const ovPanel = document.getElementById('statsPanelOverview');
+    const skPanel = document.getElementById('statsPanelSkills');
+    if (ovBtn) ovBtn.classList.toggle('active', _statsActiveTab === 'overview');
+    if (skBtn) skBtn.classList.toggle('active', _statsActiveTab === 'skills');
+    if (ovPanel) ovPanel.style.display = _statsActiveTab === 'overview' ? 'block' : 'none';
+    if (skPanel) skPanel.style.display = _statsActiveTab === 'skills' ? 'block' : 'none';
+    if (_statsActiveTab === 'skills') renderSkillsHistogram();
+}
+
+function renderSkillsHistogram() {
+    const el = document.getElementById('statsSkillsHistogram');
+    const fieldsEl = document.getElementById('statsFieldsHistogram');
+    if (!el || !fieldsEl) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const s = loadReadingStats();
+    const { all: allNotes, byDoc: notesByDoc } = collectAllStoredStickyNotes();
+    const pagesRead = Math.max(0, Number(s.pagesRead || 0));
+    const critiqueTags = allNotes.filter(n => n.tag === 'critique').length;
+    const linkTags = allNotes.filter(n => n.tag === 'link').length;
+
+    const consistency = Math.min(100, Math.round(((Number(s.streakDays || 0) * 14) + Math.min(60, (Number(s.listeningSec || 0) / 60) * 1.5))));
+    const activeReading = pagesRead > 0
+        ? Math.min(100, Math.round((allNotes.length / Math.max(1, pagesRead)) * 85 + Math.min(35, allNotes.length * 5)))
+        : Math.min(100, allNotes.length * 15);
+    const criticalEye = Math.min(100, (critiqueTags * 18) + (Number(s.critiqueSessions || 0) * 20));
+    const synthesis = Math.min(100, (linkTags * 18) + (Number(s.feynmanSessions || 0) * 18) + (Number(s.mindMapsOpened || 0) * 15));
+
+    const skills = [
+        {
+            id: 'consistency',
+            label: isAr ? 'الاستمرارية' : 'Consistency',
+            val: consistency,
+            color: '#0B57D0',
+            tip: isAr
+                ? 'استمع أو اقرأ 10 دقائق يومياً لبناء سلسلة قراءة ثابتة.'
+                : 'Read or listen for 10 minutes a day to build a steady streak.',
+        },
+        {
+            id: 'active',
+            label: isAr ? 'القراءة النشطة' : 'Active Reading',
+            val: activeReading,
+            color: '#15803D',
+            tip: isAr
+                ? 'ظلّل فقرة مهمة بالقلم الأحمر وأضف ملاحظة لاصقة بلغتك الخاصة.'
+                : 'Highlight a key passage with the Red Pen and write a sticky note in your own words.',
+        },
+        {
+            id: 'critical',
+            label: isAr ? 'العين النقدية' : 'Critical Eye',
+            val: criticalEye,
+            color: '#B91C1C',
+            tip: isAr
+                ? 'وسم ملاحظة بـ «نقد» أو اطلب من رفيق الدراسة كشف الافتراضات والمغالطات.'
+                : 'Tag a sticky note as "Critique" or tap "Spot assumptions & fallacies" in Study Buddy.',
+        },
+        {
+            id: 'synthesis',
+            label: isAr ? 'الربط والتركيب' : 'Synthesis',
+            val: synthesis,
+            color: '#7E22CE',
+            tip: isAr
+                ? 'وسم ملاحظة بـ «ربط» أو افتح الخريطة الذهنية «حسب العدسة» لربط الأفكار.'
+                : 'Tag a note as "Link", run a Feynman check, or view your Mind Map by Lens.',
+        },
+    ];
+    const lowest = [...skills].sort((a, b) => a.val - b.val)[0];
+
+    el.innerHTML = `
+        <div class="hist-title">
+            <span>${isAr ? 'مخطط مهارات القراءة النقدية' : 'Critical Reading Skills'}</span>
+            <span style="font-size:11px;font-weight:500;color:var(--m3-sub)">0–100%</span>
+        </div>
+        ${skills.map(sk => `
+            <div class="hist-row">
+                <div class="hist-row-head">
+                    <span class="hist-label">${esc(sk.label)}</span>
+                    <span class="hist-val">${sk.val}%</span>
+                </div>
+                <div class="hist-track"><div class="hist-fill" style="width:${sk.val}%;background:${sk.color}"></div></div>
+            </div>
+        `).join('')}
+        <div class="hist-tip">
+            <strong>${isAr ? 'الخطوة المقترحة:' : 'Next growth step:'}</strong> ${esc(lowest.tip)}
+        </div>
+    `;
+
+    // Knowledge Fields Histogram from user-tagged books
+    const topics = loadBookTopics();
+    const fieldMap = new Map();
+    const allDocs = [..._statsCachedBooks];
+    if (currentDocId && !allDocs.some(b => b.id === currentDocId)) {
+        allDocs.unshift({ id: currentDocId, fileName: currentFileName || 'Current PDF', lastPage: currentPage || 1, numPages: pdfPages.length || 1 });
+    }
+    for (const b of allDocs) {
+        const t = (topics[b.id] || '').trim();
+        if (!t) continue;
+        const cur = fieldMap.get(t) || { pages: 0, notes: 0, books: 0 };
+        cur.pages += Math.max(1, Number(b.lastPage || 1));
+        cur.notes += Number(notesByDoc[b.id] || 0);
+        cur.books += 1;
+        fieldMap.set(t, cur);
+    }
+    const entries = Array.from(fieldMap.entries())
+        .map(([name, d]) => ({ name, ...d, score: d.pages + d.notes * 3 }))
+        .sort((a, b) => b.score - a.score);
+
+    if (!entries.length) {
+        fieldsEl.innerHTML = `
+            <div class="hist-title"><span>${isAr ? 'تطوّر المعرفة حسب المجال' : 'Knowledge Fields'}</span></div>
+            <div style="font-size:12px;color:var(--m3-sub);line-height:1.55">
+                ${isAr
+                    ? 'أضف وسم مجال (مثل: ذكاء اصطناعي، أحياء، فلسفة) بجانب أي كتاب في تبويب «نظرة عامة» ليتتبع منفذ نمو خبرتك في كل مجال.'
+                    : 'Add a short field tag (e.g. AI, Biology, Philosophy) next to any book in Overview to track your expertise growth by topic.'}
+            </div>
+        `;
+        return;
+    }
+    const maxScore = Math.max(1, entries[0].score);
+    const barColors = ['#0B57D0', '#0F766E', '#7E22CE', '#B45309', '#BE123C'];
+    fieldsEl.innerHTML = `
+        <div class="hist-title"><span>${isAr ? 'تطوّر المعرفة حسب المجال' : 'Knowledge Fields'}</span></div>
+        ${entries.slice(0, 6).map((e, idx) => {
+            const pct = Math.max(8, Math.round((e.score / maxScore) * 100));
+            const detail = isAr
+                ? `${e.books} كتاب · ${e.pages} ص · ${e.notes} ملاحظة`
+                : `${e.books} ${e.books === 1 ? 'doc' : 'docs'} · ${e.pages}p · ${e.notes} ${e.notes === 1 ? 'note' : 'notes'}`;
+            return `
+                <div class="hist-row">
+                    <div class="hist-row-head">
+                        <span class="hist-label">${esc(e.name)}</span>
+                        <span class="hist-val">${esc(detail)}</span>
+                    </div>
+                    <div class="hist-track"><div class="hist-fill" style="width:${pct}%;background:${barColors[idx % barColors.length]}"></div></div>
+                </div>
+            `;
+        }).join('')}
+    `;
 }
 
 async function openStatsModal() {
@@ -10316,8 +10748,13 @@ async function openStatsModal() {
     const s = loadReadingStats();
     let books = [];
     try { books = await listLibraryMeta(); } catch (_) {}
+    _statsCachedBooks = books;
     const totalBooks = Math.max(books.length, (s.seenDocs || []).length);
     const totalNotes = countAllStoredStickyNotes();
+    const topics = loadBookTopics();
+
+    setTxt('statsTabOverview', isAr ? 'نظرة عامة' : 'Overview');
+    setTxt('statsTabSkills', isAr ? 'المهارات والمجالات' : 'Skills & Fields');
 
     const grid = document.getElementById('statsCardsGrid');
     if (grid) {
@@ -10344,18 +10781,24 @@ async function openStatsModal() {
     const listWrap = document.getElementById('statsBooksSection');
     const listEl = document.getElementById('statsBooksList');
     const listHdr = document.getElementById('statsBooksHdr');
-    if (listHdr) listHdr.textContent = isAr ? 'الكتب في مكتبتك' : 'Recent books in your library';
+    if (listHdr) listHdr.textContent = isAr ? 'الكتب والمجالات (أضف وسم المجال اختيارياً)' : 'Books & field tags (optional)';
+    const displayBooks = [...books.slice(0, 6)];
+    if (currentDocId && !displayBooks.some(b => b.id === currentDocId)) {
+        displayBooks.unshift({ id: currentDocId, fileName: currentFileName || 'Current PDF', lastPage: currentPage || 1, numPages: pdfPages.length || 1 });
+    }
     if (listEl && listWrap) {
-        if (!books.length) {
+        if (!displayBooks.length) {
             listEl.innerHTML = `<div style="font-size:12.5px;color:var(--m3-sub);padding:8px 2px">${isAr ? 'لا توجد كتب محفوظة في المكتبة بعد.' : 'No saved library books yet.'}</div>`;
         } else {
-            listEl.innerHTML = books.slice(0, 5).map(b => {
+            listEl.innerHTML = displayBooks.map(b => {
                 const pct = docProgressPct(b);
                 const name = (b.fileName || 'Document').replace(/\.pdf$/i, '');
+                const curTopic = topics[b.id] || '';
                 return `
                     <div class="stats-book-row">
                         <div class="stats-book-top">
                             <span class="stats-book-name">${esc(name)}</span>
+                            <input type="text" class="stats-topic-inp" dir="auto" value="${esc(curTopic)}" placeholder="${isAr ? 'المجال…' : 'Field tag…'}" aria-label="${isAr ? 'وسم المجال' : 'Field tag'}" onchange="setBookTopic('${esc(b.id)}', this.value)" />
                             <span style="color:var(--m3-sub);flex-shrink:0">${pct}%</span>
                         </div>
                         <div class="stats-book-bar"><div class="stats-book-fill" style="width:${pct}%"></div></div>
@@ -10364,6 +10807,7 @@ async function openStatsModal() {
             }).join('');
         }
     }
+    switchStatsTab(_statsActiveTab);
     overlay.classList.add('open');
 }
 
@@ -10437,7 +10881,8 @@ function syncStudyBuddyLang() {
     const isAr = document.documentElement.lang === 'ar';
     setTxt('sbTitleTxt', isAr ? 'رفيق الدراسة' : 'Study Buddy');
     setTxt('sbChipUnderstand', isAr ? 'اختبر فهمي' : 'Check my understanding');
-    setTxt('sbChipBrainstorm', isAr ? 'عصف ذهني للفقرة' : 'Brainstorm this paragraph');
+    setTxt('sbChipFallacy', isAr ? 'اكشف الافتراضات والمغالطات' : 'Spot assumptions & fallacies');
+    setTxt('sbChipThreePass', isAr ? 'دليل القراءة بـ 3 مراحل' : '3-Pass PhD guide');
     setTxt('sbChipHint', isAr ? 'أعطني تلميحاً فقط' : 'Give me a hint');
     setTxt('sbSendBtn', isAr ? 'إرسال' : 'Send');
     setTxt('sbProvLbl', isAr ? 'المحرك / المزود' : 'AI Provider / Mode');
@@ -10605,7 +11050,7 @@ function gatherStudyBuddyContext(queryText) {
     const pd = pdfPages[pg - 1];
     const paragraph = pd ? (pd.text || '').slice(0, 2600) : '';
     const notes = (Array.isArray(stickyNotes) ? stickyNotes : []).slice(0, 10).map(n => ({
-        page: n.page, quote: n.quote || '', text: n.text || ''
+        page: n.page, quote: n.quote || '', text: n.text || '', tag: n.tag || ''
     }));
     // Cross-page keyword search across the PDF so the Study Buddy can reference earlier pages
     const searchMatches = [];
@@ -10631,6 +11076,7 @@ function gatherStudyBuddyContext(queryText) {
         sticky_notes: notes,
         search_matches: searchMatches,
         hint_level: _sbState.hintLevel,
+        mode: _sbState.mode || 'socratic',
     };
 }
 
@@ -10659,6 +11105,60 @@ function acceptBuddyNoteAction(quote, text) {
     renderStickyNotesRail(note.id);
 }
 
+var _sbAudio = null;
+var _sbAudioUrl = null;
+var _sbSpeakingIdx = -1;
+
+function stopStudyBuddySpeech() {
+    if (_sbAudio) {
+        try { _sbAudio.pause(); } catch (_) {}
+        _sbAudio = null;
+    }
+    if (_sbAudioUrl) {
+        try { URL.revokeObjectURL(_sbAudioUrl); } catch (_) {}
+        _sbAudioUrl = null;
+    }
+    _sbSpeakingIdx = -1;
+    const pane = document.getElementById('studyBuddyPane');
+    if (pane && !_sbState.busy) pane.classList.remove('thinking');
+    renderStudyBuddyMessages();
+}
+
+async function speakStudyBuddyReply(msgIdx) {
+    if (_sbSpeakingIdx === msgIdx) {
+        stopStudyBuddySpeech();
+        return;
+    }
+    const m = _sbState.history[msgIdx];
+    if (!m || !m.content) return;
+    stopStudyBuddySpeech();
+    _sbSpeakingIdx = msgIdx;
+    const pane = document.getElementById('studyBuddyPane');
+    if (pane) pane.classList.add('thinking');
+    renderStudyBuddyMessages();
+
+    const clean = String(m.content).replace(/\[\[[^\]]+\]\]/g, '').trim().slice(0, 900);
+    const hasAr = /[\u0600-\u06FF]/.test(clean);
+    const voice = hasAr ? 'ar_JO-kareem-medium' : 'en_US-lessac-medium';
+    try {
+        const res = await fetch('/synthesize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: clean, voice, speed: 1.0 }),
+        });
+        if (!res.ok) throw new Error('TTS unavailable');
+        const blob = await res.blob();
+        if (_sbSpeakingIdx !== msgIdx) return;
+        _sbAudioUrl = URL.createObjectURL(blob);
+        _sbAudio = new Audio(_sbAudioUrl);
+        _sbAudio.onended = () => stopStudyBuddySpeech();
+        _sbAudio.onerror = () => stopStudyBuddySpeech();
+        await _sbAudio.play();
+    } catch (_) {
+        stopStudyBuddySpeech();
+    }
+}
+
 function renderStudyBuddyMessages() {
     const box = document.getElementById('sbMessages');
     if (!box) return;
@@ -10666,8 +11166,8 @@ function renderStudyBuddyMessages() {
     if (!_sbState.history.length) {
         box.innerHTML = `<div class="sb-msg assistant">
             ${isAr
-                ? 'أهلاً بك! أنا رفيق الدراسة النقدي داخل القارئ. أقرأ معك الفقرة الحالية وملاحظاتك الصفراء وأساعدك على الفهم والعصف الذهني بأسئلة ذكية — دون أن أفسد عليك التعلّم بإعطاء الإجابة المباشرة.'
-                : 'Hi! I am your in-reader Socratic Study Buddy. I can see your active paragraph and yellow sticky notes, and I will help you brainstorm and test your understanding with guiding questions—without spoiling the answer.'}
+                ? 'أهلاً بك! أنا رفيق الدراسة النقدي داخل القارئ. أقرأ معك الفقرة الحالية وملاحظاتك الصفراء وأساعدك على الفهم وكشف الافتراضات والقراءة بـ 3 مراحل — دون أن أفسد عليك التعلّم بإعطاء الإجابة المباشرة.'
+                : 'Hi! I am your in-reader Socratic Study Buddy. I can see your active paragraph and yellow sticky notes, and I can coach you with Feynman checks, fallacy spotting, and 3-pass PhD reading—without spoiling the answer.'}
         </div>`;
         return;
     }
@@ -10681,7 +11181,13 @@ function renderStudyBuddyMessages() {
             }
             return '';
         }).join('')}</div>` : '';
-        const meta = m.modelUsed ? `<div class="sb-msg-meta">${esc(m.modelUsed)}</div>` : '';
+        const isSpeaking = _sbSpeakingIdx === idx;
+        const speakBtn = m.role === 'assistant'
+            ? `<button type="button" class="sb-speak-btn${isSpeaking ? ' playing' : ''}" onclick="speakStudyBuddyReply(${idx})" aria-label="${isAr ? 'استمع للرد' : 'Speak reply'}">${isSpeaking ? (isAr ? '■ إيقاف' : '■ Stop') : (isAr ? '🔊 استمع' : '🔊 Speak')}</button>`
+            : '';
+        const meta = (m.modelUsed || speakBtn)
+            ? `<div class="sb-msg-foot"><span class="sb-msg-meta">${esc(m.modelUsed || '')}</span>${speakBtn}</div>`
+            : '';
         return `<div class="sb-msg ${m.role}">${esc(m.content)}${actionsHtml}${meta}</div>`;
     }).join('');
     box.scrollTop = box.scrollHeight;
@@ -10696,25 +11202,37 @@ function saveBuddyDraftByIdx(msgIdx, actIdx) {
 function sendStudyBuddyPrompt(kind) {
     const isAr = document.documentElement.lang === 'ar';
     let text = '';
-    if (kind === 'understand') {
+    if (kind === 'feynman' || kind === 'understand') {
         _sbState.hintLevel = 0;
-        text = isAr ? 'اختبر فهمي للفقرة الحالية بسؤال نقدي دون إعطاء الإجابة.' : 'Test my understanding of this paragraph with a critical-thinking question, without giving the answer.';
+        _sbState.mode = 'feynman';
+        text = isAr ? 'اختبر فهمي للفقرة الحالية بأسلوب فاينمان دون إعطاء الإجابة.' : 'Check my understanding of this paragraph (Feynman style) without giving away the answer.';
+    } else if (kind === 'fallacy') {
+        _sbState.hintLevel = 0;
+        _sbState.mode = 'fallacy';
+        text = isAr ? 'ساعدني على كشف الافتراضات الخفية والمغالطات المنطقية المحتملة في هذه الفقرة.' : 'Help me spot hidden assumptions, weak evidence, or logical fallacies in this paragraph.';
+    } else if (kind === 'three_pass') {
+        _sbState.hintLevel = 0;
+        _sbState.mode = 'three_pass';
+        text = isAr ? 'وجّهني لقراءة هذه الورقة بطريقة القراءة الأكاديمية بـ 3 مراحل.' : 'Guide me through reading this paper using the 3-Pass PhD reading method.';
     } else if (kind === 'brainstorm') {
         _sbState.hintLevel = 0;
+        _sbState.mode = 'socratic';
         text = isAr ? 'ساعدني على العصف الذهني وربط هذه الفقرة بملاحظاتي.' : 'Help me brainstorm ideas from this paragraph and connect them to my notes.';
     } else if (kind === 'hint') {
         _sbState.hintLevel = Math.min(3, (_sbState.hintLevel || 0) + 1);
+        _sbState.mode = 'socratic';
         text = isAr ? `أعطني تلميحاً (المستوى ${_sbState.hintLevel}) دون إعطاء الإجابة النهائية.` : `Give me a Hint (Level ${_sbState.hintLevel}) without giving away the final answer.`;
     }
-    if (text) submitStudyBuddyMessage(text);
+    if (text) submitStudyBuddyMessage(text, _sbState.mode);
 }
 
-async function submitStudyBuddyMessage(forcedText) {
+async function submitStudyBuddyMessage(forcedText, forcedMode) {
     if (_sbState.busy) return;
     const inp = document.getElementById('sbInput');
     const text = (forcedText != null ? forcedText : (inp ? inp.value : '')).trim();
     if (!text) return;
     if (inp && forcedText == null) inp.value = '';
+    _sbState.mode = forcedMode || 'socratic';
 
     _sbState.history.push({ role: 'user', content: text });
     _sbState.busy = true;
@@ -10742,6 +11260,8 @@ async function submitStudyBuddyMessage(forcedText) {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Study Buddy error');
+        if (_sbState.mode === 'fallacy' && typeof recordStatIncrement === 'function') recordStatIncrement('critiqueSessions');
+        if (_sbState.mode === 'feynman' && typeof recordStatIncrement === 'function') recordStatIncrement('feynmanSessions');
         _sbState.history.push({
             role: 'assistant',
             content: data.reply || '',
@@ -10756,7 +11276,7 @@ async function submitStudyBuddyMessage(forcedText) {
     } finally {
         _sbState.busy = false;
         const pane = document.getElementById('studyBuddyPane');
-        if (pane) pane.classList.remove('thinking');
+        if (pane && _sbSpeakingIdx < 0) pane.classList.remove('thinking');
         if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = isAr ? 'إرسال' : 'Send'; }
         renderStudyBuddyMessages();
     }
@@ -10873,8 +11393,9 @@ syncUserStatusUI();
     </div>
 
     <div class="sb-chips">
-        <button type="button" class="sb-chip" id="sbChipUnderstand" onclick="sendStudyBuddyPrompt('understand')">Check my understanding</button>
-        <button type="button" class="sb-chip" id="sbChipBrainstorm" onclick="sendStudyBuddyPrompt('brainstorm')">Brainstorm this paragraph</button>
+        <button type="button" class="sb-chip" id="sbChipUnderstand" onclick="sendStudyBuddyPrompt('feynman')">Check my understanding</button>
+        <button type="button" class="sb-chip" id="sbChipFallacy" onclick="sendStudyBuddyPrompt('fallacy')">Spot assumptions &amp; fallacies</button>
+        <button type="button" class="sb-chip" id="sbChipThreePass" onclick="sendStudyBuddyPrompt('three_pass')">3-Pass PhD guide</button>
         <button type="button" class="sb-chip" id="sbChipHint" onclick="sendStudyBuddyPrompt('hint')">Give me a hint</button>
     </div>
 
@@ -10892,6 +11413,10 @@ syncUserStatusUI();
         <div class="mm-hdr">
             <h2 id="mmModalTitle">Notes Mind Map</h2>
             <div class="mm-tools">
+                <div class="mm-seg" role="group" aria-label="Group notes by">
+                    <button type="button" id="mmGroupPageBtn" class="active" onclick="setMindMapGroupMode('page')">By Page</button>
+                    <button type="button" id="mmGroupLensBtn" onclick="setMindMapGroupMode('lens')">By Lens</button>
+                </div>
                 <button type="button" class="m3-btn text sm" onclick="adjustMindMapZoom(-0.15)" aria-label="Zoom out">−</button>
                 <span id="mmZoomLbl" style="font-size:12px;font-weight:600;color:var(--m3-sub);min-width:40px;text-align:center">100%</span>
                 <button type="button" class="m3-btn text sm" onclick="adjustMindMapZoom(0.15)" aria-label="Zoom in">+</button>
@@ -10914,10 +11439,20 @@ syncUserStatusUI();
             </div>
             <button type="button" class="m3-btn sm" onclick="closeStatsModal()" aria-label="Close">✕</button>
         </div>
-        <div class="stats-grid" id="statsCardsGrid"></div>
-        <div id="statsBooksSection" style="margin-bottom:16px">
-            <div id="statsBooksHdr" style="font-size:12.5px;font-weight:700;color:var(--m3-sub);margin-bottom:6px">Recent books in your library</div>
-            <div class="stats-books-list" id="statsBooksList"></div>
+        <div class="stats-tabs" role="tablist">
+            <button type="button" class="stats-tab active" id="statsTabOverview" role="tab" onclick="switchStatsTab('overview')">Overview</button>
+            <button type="button" class="stats-tab" id="statsTabSkills" role="tab" onclick="switchStatsTab('skills')">Skills &amp; Fields</button>
+        </div>
+        <div id="statsPanelOverview">
+            <div class="stats-grid" id="statsCardsGrid"></div>
+            <div id="statsBooksSection" style="margin-bottom:16px">
+                <div id="statsBooksHdr" style="font-size:12.5px;font-weight:700;color:var(--m3-sub);margin-bottom:6px">Books &amp; field tags (optional)</div>
+                <div class="stats-books-list" id="statsBooksList"></div>
+            </div>
+        </div>
+        <div id="statsPanelSkills" style="display:none;margin-bottom:16px">
+            <div class="hist-section" id="statsSkillsHistogram"></div>
+            <div class="hist-section" id="statsFieldsHistogram"></div>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--m3-outline-variant)">
             <button type="button" class="m3-btn text sm" id="statsResetBtn" onclick="resetReadingStats()">Reset stats</button>

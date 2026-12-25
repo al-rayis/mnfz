@@ -213,8 +213,29 @@ def delete_offline_model(tier_id: str) -> None:
         _download_state.pop(tier_id, None)
 
 
+MODE_INSTRUCTIONS = {
+    "fallacy": (
+        "ACTIVE LENS — ASSUMPTIONS & LOGICAL FALLACIES: Focus on helping the student spot hidden assumptions, "
+        "correlation-vs-causation leaps, sample/scope limits, cherry-picking, or overclaimed conclusions in this paragraph. "
+        "Point to one specific claim in the text and ask what assumption or counter-explanation the author left out."
+    ),
+    "three_pass": (
+        "ACTIVE LENS — PHD THREE-PASS READING GUIDE: Teach the student how to read a paper in passes by doing it on THIS document. "
+        "Pass 1 (Bird's-eye): title, abstract, headings, conclusion. Pass 2 (Deep read): tag Claims, Evidence, and Critiques. "
+        "Pass 3 (Synthesis): challenge the method and summarize in 2 sentences. Guide them through ONE concrete step right now."
+    ),
+    "feynman": (
+        "ACTIVE LENS — FEYNMAN EXPLAIN-IT-BACK CHECK: Ask the student to explain the core idea of this paragraph in 1–2 simple sentences "
+        "of their own words. If they already gave an explanation, praise what they got right and ask one targeted question about a missing nuance."
+    ),
+}
+
+
 def _build_context_block(context: dict[str, Any]) -> str:
     parts = []
+    mode = str(context.get("mode") or "").strip().lower()
+    if mode in MODE_INSTRUCTIONS:
+        parts.append(MODE_INSTRUCTIONS[mode])
     title = str(context.get("doc_title") or "").strip()
     page = context.get("page")
     total_pages = context.get("total_pages")
@@ -228,11 +249,13 @@ def _build_context_block(context: dict[str, Any]) -> str:
         note_lines = []
         for n in notes[:10]:
             pg = n.get("page", "?")
+            tag = str(n.get("tag") or "").strip().upper()
+            tag_part = f"[{tag}] " if tag else ""
             q = str(n.get("quote") or "").strip()[:120]
             t = str(n.get("text") or "").strip()[:220]
             if q or t:
                 q_part = f'Quote: "{q}" ' if q else ""
-                note_lines.append(f"- Page {pg}: {q_part}{t}")
+                note_lines.append(f"- Page {pg} {tag_part}: {q_part}{t}")
         if note_lines:
             parts.append("Student's sticky notes:\n" + "\n".join(note_lines))
     matches = context.get("search_matches") or []
@@ -398,28 +421,54 @@ def _run_openai(api_key: str, model: str, messages: list[dict[str, str]]) -> str
 
 def _run_builtin_socratic_coach(user_msg: str, context: dict[str, Any], lang: str) -> str:
     """Zero-download, 100% offline critical-thinking coach grounded in the active
-    paragraph and sticky notes so Study Buddy works out of the box on any device."""
+    paragraph, PhD reading mode, and sticky notes so Study Buddy works out of the box."""
     is_ar = lang == "ar" or bool(re.search(r"[\u0600-\u06FF]", user_msg or ""))
+    mode = str(context.get("mode") or "").strip().lower()
     para = str(context.get("paragraph") or "").strip()
     notes = context.get("sticky_notes") or []
     matches = context.get("search_matches") or []
     sentences = [s.strip() for s in re.split(r"(?<=[.!?؟])\s+", para) if len(s.strip()) > 12]
     key_sentence = sentences[0][:160] if sentences else para[:160]
     hint_level = int(context.get("hint_level") or 0)
+    page = context.get("page") or 1
+    total_pages = context.get("total_pages") or 1
 
     jump_tag = ""
     if matches:
         other_pg = matches[0].get("page")
-        if other_pg and other_pg != context.get("page"):
+        if other_pg and other_pg != page:
             jump_tag = f" [[JUMP_PAGE:{other_pg}]]"
 
     if is_ar:
         if not para:
             return "افتح ملف PDF أولاً وسأساعدك على التفكير النقدي وفهم كل فقرة خطوة بخطوة. ما الفكرة التي تريد استكشافها؟"
+        if mode == "fallacy":
+            return (
+                f"عدسة النقد والمغالطات: انظر إلى هذه العبارة: «{key_sentence}». "
+                f"ما الافتراض الخفي الذي يبني عليه الكاتب كلامه هنا دون دليل كافٍ، وهل يوجد تفسير بديل يضعف هذه النتيجة؟{jump_tag}"
+            )
+        if mode == "three_pass":
+            end_jump = f" [[JUMP_PAGE:{total_pages}]]" if total_pages > 1 and page != total_pages else ""
+            return (
+                f"دليل القراءة البحثية (المرحلة ١ — النظرة الشاملة): لا تبدأ بالتفاصيل الدقيقة بعد. "
+                f"انظر للعنوان والخلاصة أولاً ثم أجب بجملة واحدة: ما المشكلة الأساسية التي يحاول هذا النص حلّها؟{end_jump}"
+            )
+        if mode == "feynman":
+            return (
+                f"اختبار فينمان (اشرحها بأسلوبك): اقرأ: «{key_sentence}». "
+                f"لو أردت شرح هذه الفكرة لصديق غير متخصص في جملتين فقط من كلماتك، فماذا ستقول؟{jump_tag}"
+            )
         if hint_level >= 2:
             return (
                 f"تلميح أعمق: ركّز على الجملة المحورية في هذه الفقرة: «{key_sentence}». "
                 f"اسأل نفسك: ما السبب أو النتيجة التي يربطها الكاتب هنا؟ اكتب استنتاجك بكلماتك الخاصة.{jump_tag}"
+            )
+        critique_note = next((n for n in notes if str(n.get("tag") or "").lower() == "critique"), None)
+        if critique_note:
+            latest = str(critique_note.get("text") or critique_note.get("quote") or "").strip()[:90]
+            return (
+                f"أرى أنك وضعت وسم «نقد» على: «{latest}». "
+                f"هل تجد في الفقرة الحالية دليلاً يردّ على نقدك أم أن الفجوة المنطقية ما زالت قائمة؟{jump_tag}"
             )
         if notes:
             latest = str(notes[0].get("text") or notes[0].get("quote") or "").strip()[:90]
@@ -434,10 +483,33 @@ def _run_builtin_socratic_coach(user_msg: str, context: dict[str, Any], lang: st
 
     if not para:
         return "Open a PDF first and I will help you think through each paragraph step by step. What concept would you like to explore?"
+    if mode == "fallacy":
+        return (
+            f"Critical Eye lens: look closely at \"{key_sentence}\". "
+            f"What hidden assumption is the author relying on here without proving it, and what alternative explanation could challenge this claim?{jump_tag}"
+        )
+    if mode == "three_pass":
+        end_jump = f" [[JUMP_PAGE:{total_pages}]]" if total_pages > 1 and page != total_pages else ""
+        return (
+            f"PhD 3-Pass Guide (Pass 1 — Bird's-Eye): Before diving into every detail, scan the headings and conclusion first. "
+            f"In one sentence, what core problem is this document trying to solve?{end_jump}"
+        )
+    if mode == "feynman":
+        return (
+            f"Feynman check: after reading \"{key_sentence}\", try explaining the core idea in 2 plain sentences "
+            f"as if teaching a friend who hasn't read this paper. I will help you spot any missing nuance.{jump_tag}"
+        )
     if hint_level >= 2:
         return (
             f"Closer hint: look at the anchor sentence here: \"{key_sentence}\". "
             f"What cause, claim, or contrast is the author setting up—and how would you explain it in your own words?{jump_tag}"
+        )
+    critique_note = next((n for n in notes if str(n.get("tag") or "").lower() == "critique"), None)
+    if critique_note:
+        latest = str(critique_note.get("text") or critique_note.get("quote") or "").strip()[:90]
+        return (
+            f"I see you tagged a Critique note: \"{latest}\". "
+            f"Does this paragraph resolve that logical gap, or does it weaken the author's conclusion even further?{jump_tag}"
         )
     if notes:
         latest = str(notes[0].get("text") or notes[0].get("quote") or "").strip()[:90]
