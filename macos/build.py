@@ -92,7 +92,7 @@ def web_assets(res, out):
 
     copy_files(ROOT, res, ["LICENSE", "app.py", "auth.py", "azure_voice.py", "kokoro_voice.py",
                            "tinyvoca_voice.py", "voice_clone.py", "voice_clone_worker.py",
-                           "synth_pipeline.py", "index.html", "voice_studio.html"])
+                           "study_buddy.py", "synth_pipeline.py", "index.html", "voice_studio.html"])
     copy_files(ROOT / "desktop_runtime", res, ["server.py", "THIRD_PARTY.md"])
     copy_files(ROOT / "static", res / "static", [p.name for p in (ROOT / "static").glob("mnfz-logo*.png")])
     copy_files(ROOT, res, subprocess.check_output(["git", "ls-files", "third_party"],

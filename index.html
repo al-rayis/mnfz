@@ -1960,6 +1960,233 @@
             color: #D93025;
             background: rgba(217, 48, 37, 0.12);
         }
+
+        /* In-Reader Socratic Study Buddy Side Panel */
+        .sb-pane {
+            display: none;
+            position: fixed;
+            top: 70px;
+            bottom: 84px;
+            left: 16px;
+            width: min(360px, calc(100vw - 32px));
+            z-index: 66;
+            flex-direction: column;
+            background: var(--m3-surface);
+            border: 1px solid var(--m3-outline-variant);
+            border-radius: 18px;
+            box-shadow: var(--m3-shadow-pop);
+            overflow: hidden;
+        }
+        html[dir="rtl"] .sb-pane {
+            left: auto;
+            right: 16px;
+        }
+        .sb-pane.open {
+            display: flex;
+        }
+        @media (max-width: 900px) {
+            .sb-pane.open {
+                top: auto;
+                left: 8px !important;
+                right: 8px !important;
+                bottom: 82px;
+                width: auto;
+                height: 62dvh;
+                border-radius: 20px;
+            }
+        }
+        .sb-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 12px 14px;
+            background: var(--m3-surface-low);
+            border-bottom: 1px solid var(--m3-outline-variant);
+            flex-shrink: 0;
+        }
+        .sb-hdr-title {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--m3-text);
+        }
+        .sb-model-pill {
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-primary);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            max-width: 170px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .sb-model-pill:hover {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            border-color: var(--m3-primary);
+        }
+        .sb-config {
+            display: none;
+            padding: 12px 14px;
+            background: var(--m3-surface-low);
+            border-bottom: 1px solid var(--m3-outline-variant);
+            flex-direction: column;
+            gap: 9px;
+            max-height: 50%;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+        .sb-config.open { display: flex; }
+        .sb-config label {
+            display: block;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--m3-sub);
+            margin-bottom: 4px;
+        }
+        .sb-config select, .sb-config input {
+            width: 100%;
+            border: 1px solid var(--m3-outline);
+            border-radius: 9px;
+            padding: 7px 10px;
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            font: inherit;
+            font-size: 12.5px;
+        }
+        .sb-tiers {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .sb-tier-card {
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            cursor: pointer;
+        }
+        .sb-tier-card.selected {
+            border-color: var(--m3-primary);
+            box-shadow: 0 0 0 1px var(--m3-primary);
+        }
+        .sb-tier-info strong { display: block; font-size: 12px; color: var(--m3-text); }
+        .sb-tier-info span { display: block; font-size: 11px; color: var(--m3-sub); }
+        .sb-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+            flex-shrink: 0;
+        }
+        .sb-chip {
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.14s, border-color 0.14s;
+        }
+        .sb-chip:hover {
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            border-color: var(--m3-primary);
+        }
+        .sb-messages {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .sb-msg {
+            max-width: 92%;
+            padding: 9px 12px;
+            border-radius: 14px;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .sb-msg.user {
+            align-self: flex-end;
+            background: var(--m3-primary);
+            color: var(--m3-on-primary);
+            border-bottom-right-radius: 4px;
+        }
+        .sb-msg.assistant {
+            align-self: flex-start;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            color: var(--m3-text);
+            border-bottom-left-radius: 4px;
+        }
+        .sb-msg-meta {
+            font-size: 10.5px;
+            color: var(--m3-sub);
+            margin-top: 5px;
+        }
+        .sb-msg-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 7px;
+        }
+        .sb-act-btn {
+            border: 1px solid var(--m3-primary);
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .sb-input-row {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            padding: 10px 12px;
+            border-top: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+            flex-shrink: 0;
+        }
+        .sb-input-row textarea {
+            flex: 1;
+            min-height: 38px;
+            max-height: 100px;
+            resize: none;
+            border: 1px solid var(--m3-outline);
+            border-radius: 12px;
+            padding: 8px 11px;
+            background: var(--m3-surface);
+            color: var(--m3-text);
+            font: inherit;
+            font-size: 13px;
+            line-height: 1.4;
+            outline: none;
+        }
+        .sb-input-row textarea:focus {
+            border-color: var(--m3-primary);
+        }
         .m3-sticky-empty {
             background: var(--m3-surface);
             border: 1px dashed var(--m3-outline);
@@ -4029,6 +4256,9 @@
         <button class="sp-t-btn m3-pen-btn" id="penModeBtn" type="button" onclick="togglePenMode()" title="Red Highlighting Pen &amp; Sticky Notes (H)" aria-label="Red Highlighting Pen" aria-pressed="false">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
             <span class="m3-pen-badge" id="penNoteCount"></span>
+        </button>
+        <button class="sp-t-btn" id="studyBuddyBtn" type="button" onclick="toggleStudyBuddy()" title="Study Buddy — Critical Thinking Coach (B)" aria-label="Study Buddy" aria-pressed="false">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.5L18.5 9l-4.6 1.5L12 15l-1.9-4.5L5.5 9l4.6-1.5L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>
         </button>
         <button class="sp-t-btn" id="transcriptToggleBtn" type="button" onclick="toggleAccessPref('readable')" title="Readable Transcript" aria-label="Readable Transcript">
             <svg class="rtl-flip" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
@@ -7129,6 +7359,9 @@ window.addEventListener('keydown', e => {
         case 'h': case 'H':
             if (pdfPages.length && typeof togglePenMode === 'function') togglePenMode();
             break;
+        case 'b': case 'B':
+            if (typeof toggleStudyBuddy === 'function') toggleStudyBuddy();
+            break;
         case '/':
             e.preventDefault();
             focusReaderSearch();
@@ -8299,6 +8532,9 @@ function applyAppLang(lang) {
     setAttr('footerSearchBtn', 'aria-label', isAr ? 'البحث داخل الملف' : 'Search inside PDF');
     setAttr('penModeBtn', 'title', isAr ? 'قلم التظليل الأحمر والملاحظات اللاصقة (H)' : 'Red Highlighting Pen & Sticky Notes (H)');
     setAttr('penModeBtn', 'aria-label', isAr ? 'قلم التظليل الأحمر' : 'Red Highlighting Pen');
+    setAttr('studyBuddyBtn', 'title', isAr ? 'رفيق الدراسة الذكي (B)' : 'Study Buddy — Critical Thinking Coach (B)');
+    setAttr('studyBuddyBtn', 'aria-label', isAr ? 'رفيق الدراسة' : 'Study Buddy');
+    if (typeof syncStudyBuddyLang === 'function') syncStudyBuddyLang();
     setTxt('stickyHdrTitle', isAr ? 'ملاحظات لاصقة' : 'Sticky Notes');
     setTxt('stickyAddBtn', isAr ? '+ ملاحظة' : '+ Note');
     setTxt('stickyCopyBtn', isAr ? 'نسخ' : 'Copy');
@@ -9687,6 +9923,385 @@ function resetReadingStats() {
     openStatsModal();
 }
 
+/* ═══════════════════════════════════════════════════════
+   Offline-First Socratic Study Buddy Harness
+═══════════════════════════════════════════════════════ */
+var _sbState = {
+    open: false,
+    configOpen: false,
+    provider: 'builtin_guide',
+    tier: 'lite',
+    model: '',
+    baseUrl: 'http://127.0.0.1:11434',
+    keys: { gemini: '', claude: '', openai: '' },
+    history: [],
+    hintLevel: 0,
+    busy: false,
+    serverStatus: null,
+};
+try {
+    const saved = JSON.parse(localStorage.getItem('mnfz-study-buddy-cfg') || 'null');
+    if (saved && typeof saved === 'object') {
+        _sbState.provider = saved.provider || 'builtin_guide';
+        _sbState.tier = saved.tier || 'lite';
+        _sbState.model = saved.model || '';
+        _sbState.baseUrl = saved.baseUrl || 'http://127.0.0.1:11434';
+        if (saved.keys && typeof saved.keys === 'object') _sbState.keys = { ..._sbState.keys, ...saved.keys };
+    }
+} catch (_) {}
+
+function saveStudyBuddyCfg() {
+    try {
+        localStorage.setItem('mnfz-study-buddy-cfg', JSON.stringify({
+            provider: _sbState.provider,
+            tier: _sbState.tier,
+            model: _sbState.model,
+            baseUrl: _sbState.baseUrl,
+            keys: _sbState.keys,
+        }));
+    } catch (_) {}
+}
+
+function sbProviderDisplayLabel() {
+    const isAr = document.documentElement.lang === 'ar';
+    const p = _sbState.provider;
+    if (p === 'builtin_guide') return isAr ? 'مدرّب دون اتصال' : 'Offline Coach';
+    if (p === 'offline') {
+        const map = { lite: 'Lite 1.7B', smart: 'Smart 4B', pro: 'Pro 8B' };
+        return (isAr ? 'محلي · ' : 'Offline · ') + (map[_sbState.tier] || 'Lite 1.7B');
+    }
+    if (p === 'ollama') return 'Ollama';
+    if (p === 'gemini') return 'Gemini';
+    if (p === 'claude') return 'Claude';
+    if (p === 'openai') return 'ChatGPT';
+    return p;
+}
+
+function syncStudyBuddyLang() {
+    const isAr = document.documentElement.lang === 'ar';
+    setTxt('sbTitleTxt', isAr ? 'رفيق الدراسة' : 'Study Buddy');
+    setTxt('sbChipUnderstand', isAr ? 'اختبر فهمي' : 'Check my understanding');
+    setTxt('sbChipBrainstorm', isAr ? 'عصف ذهني للفقرة' : 'Brainstorm this paragraph');
+    setTxt('sbChipHint', isAr ? 'أعطني تلميحاً فقط' : 'Give me a hint');
+    setTxt('sbSendBtn', isAr ? 'إرسال' : 'Send');
+    setTxt('sbProvLbl', isAr ? 'المحرك / المزود' : 'AI Provider / Mode');
+    setTxt('sbKeyNote', isAr
+        ? 'مفاتيح API تبقى في متصفحك فقط ولا تُحفظ على خوادم منفذ.'
+        : 'API keys stay in your browser only and are never saved on Mnfz servers.');
+    setAttr('sbInput', 'placeholder', isAr
+        ? 'اسأل عن هذه الفقرة أو شارك فهمك (لن أعطيك الإجابة المباشرة)…'
+        : 'Ask about this paragraph or share your thinking (I guide, not spoil)…');
+    const pill = document.getElementById('sbModelPill');
+    if (pill) pill.textContent = sbProviderDisplayLabel() + ' ▾';
+    renderStudyBuddyTiers();
+}
+
+async function refreshStudyBuddyStatus() {
+    try {
+        const res = await fetch('/study-buddy/status');
+        if (res.ok) _sbState.serverStatus = await res.json();
+    } catch (_) {}
+    renderStudyBuddyTiers();
+}
+
+function toggleStudyBuddy(forced) {
+    const pane = document.getElementById('studyBuddyPane');
+    const btn = document.getElementById('studyBuddyBtn');
+    if (!pane) return;
+    _sbState.open = typeof forced === 'boolean' ? forced : !_sbState.open;
+    pane.classList.toggle('open', _sbState.open);
+    if (btn) {
+        btn.classList.toggle('active', _sbState.open);
+        btn.setAttribute('aria-pressed', _sbState.open ? 'true' : 'false');
+    }
+    if (_sbState.open) {
+        syncStudyBuddyLang();
+        refreshStudyBuddyStatus();
+        if (!_sbState.history.length) renderStudyBuddyMessages();
+        const inp = document.getElementById('sbInput');
+        if (inp) setTimeout(() => inp.focus(), 60);
+    }
+}
+
+function toggleStudyBuddyConfig() {
+    const cfg = document.getElementById('sbConfigDrawer');
+    if (!cfg) return;
+    _sbState.configOpen = !_sbState.configOpen;
+    cfg.classList.toggle('open', _sbState.configOpen);
+    if (_sbState.configOpen) {
+        syncSbConfigInputs();
+        refreshStudyBuddyStatus();
+    }
+}
+
+function syncSbConfigInputs() {
+    const sel = document.getElementById('sbProviderSelect');
+    const keyRow = document.getElementById('sbApiKeyRow');
+    const urlRow = document.getElementById('sbBaseUrlRow');
+    const mdlRow = document.getElementById('sbModelNameRow');
+    const tiersRow = document.getElementById('sbOfflineTiersRow');
+    if (sel) sel.value = _sbState.provider;
+    const isCloud = ['gemini', 'claude', 'openai'].includes(_sbState.provider);
+    if (keyRow) keyRow.style.display = isCloud ? 'block' : 'none';
+    if (urlRow) urlRow.style.display = _sbState.provider === 'ollama' ? 'block' : 'none';
+    if (mdlRow) mdlRow.style.display = (isCloud || _sbState.provider === 'ollama') ? 'block' : 'none';
+    if (tiersRow) tiersRow.style.display = _sbState.provider === 'offline' ? 'block' : 'none';
+    const keyInp = document.getElementById('sbApiKeyInput');
+    if (keyInp && isCloud) keyInp.value = _sbState.keys[_sbState.provider] || '';
+    const urlInp = document.getElementById('sbBaseUrlInput');
+    if (urlInp) urlInp.value = _sbState.baseUrl || 'http://127.0.0.1:11434';
+    const mdlInp = document.getElementById('sbModelNameInput');
+    const defaults = (_sbState.serverStatus && _sbState.serverStatus.cloud_defaults) || {
+        gemini: 'gemini-2.5-flash', claude: 'claude-sonnet-4-20250514', openai: 'gpt-4o-mini', ollama: 'qwen3:1.7b'
+    };
+    if (mdlInp) {
+        mdlInp.placeholder = defaults[_sbState.provider] || '';
+        mdlInp.value = _sbState.model || '';
+    }
+    const pill = document.getElementById('sbModelPill');
+    if (pill) pill.textContent = sbProviderDisplayLabel() + ' ▾';
+    renderStudyBuddyTiers();
+}
+
+function onSbProviderChange(val) {
+    _sbState.provider = val || 'builtin_guide';
+    _sbState.model = '';
+    saveStudyBuddyCfg();
+    syncSbConfigInputs();
+}
+
+function onSbConfigFieldChange() {
+    const isCloud = ['gemini', 'claude', 'openai'].includes(_sbState.provider);
+    const keyInp = document.getElementById('sbApiKeyInput');
+    const urlInp = document.getElementById('sbBaseUrlInput');
+    const mdlInp = document.getElementById('sbModelNameInput');
+    if (isCloud && keyInp) _sbState.keys[_sbState.provider] = keyInp.value.trim();
+    if (urlInp) _sbState.baseUrl = urlInp.value.trim() || 'http://127.0.0.1:11434';
+    if (mdlInp) _sbState.model = mdlInp.value.trim();
+    saveStudyBuddyCfg();
+}
+
+function selectOfflineTier(tid) {
+    _sbState.tier = tid;
+    saveStudyBuddyCfg();
+    const pill = document.getElementById('sbModelPill');
+    if (pill) pill.textContent = sbProviderDisplayLabel() + ' ▾';
+    renderStudyBuddyTiers();
+}
+
+async function downloadOfflineTier(tid, ev) {
+    if (ev) ev.stopPropagation();
+    const isAr = document.documentElement.lang === 'ar';
+    try {
+        const res = await fetch('/study-buddy/offline/download', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tier: tid }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Download failed');
+        refreshStudyBuddyStatus();
+        setTimeout(refreshStudyBuddyStatus, 2500);
+    } catch (e) {
+        setStatus(e.message || (isAr ? 'تعذّر تنزيل النموذج.' : 'Could not download offline model.'), 'err');
+    }
+}
+
+async function deleteOfflineTier(tid, ev) {
+    if (ev) ev.stopPropagation();
+    try {
+        await fetch('/study-buddy/offline/models/' + encodeURIComponent(tid), { method: 'DELETE' });
+        refreshStudyBuddyStatus();
+    } catch (_) {}
+}
+
+function renderStudyBuddyTiers() {
+    const wrap = document.getElementById('sbOfflineTiersList');
+    if (!wrap) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const st = _sbState.serverStatus;
+    const tiers = (st && st.tiers) || [
+        { id: 'lite', name_en: 'Lite (Default · Fast & Smart)', name_ar: 'خفيف (افتراضي · سريع وذكي)', model_label: 'Qwen3-1.7B (Q4)', size_gb: 1.1, installed: false },
+        { id: 'smart', name_en: 'Smart (Upgraded Reasoning)', name_ar: 'ذكي (تحليل أعمق)', model_label: 'Qwen3-4B (Q4)', size_gb: 2.5, installed: false },
+        { id: 'pro', name_en: 'Pro (Highest Offline Intelligence)', name_ar: 'احترافي (أعلى ذكاء محلي)', model_label: 'Qwen3-8B (Q4)', size_gb: 4.9, installed: false },
+    ];
+    wrap.innerHTML = tiers.map(t => {
+        const sel = _sbState.tier === t.id ? ' selected' : '';
+        const actionHtml = t.installed
+            ? `<button type="button" class="m3-btn text sm" onclick="deleteOfflineTier('${esc(t.id)}', event)">${isAr ? 'حذف' : 'Remove'}</button>`
+            : t.downloading
+            ? `<span style="font-size:11px;color:var(--m3-primary);font-weight:700">${Math.round((t.progress || 0) * 100)}%</span>`
+            : `<button type="button" class="m3-btn tonal sm" onclick="downloadOfflineTier('${esc(t.id)}', event)">${isAr ? 'تنزيل' : 'Download'}</button>`;
+        return `
+            <div class="sb-tier-card${sel}" onclick="selectOfflineTier('${esc(t.id)}')">
+                <div class="sb-tier-info">
+                    <strong>${esc(isAr ? t.name_ar : t.name_en)}</strong>
+                    <span>${esc(t.model_label)} · ${t.size_gb} GB${t.installed ? (isAr ? ' · جاهز دون اتصال' : ' · Ready offline') : ''}</span>
+                </div>
+                ${actionHtml}
+            </div>
+        `;
+    }).join('');
+}
+
+function gatherStudyBuddyContext(queryText) {
+    const pg = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length || 1));
+    const pd = pdfPages[pg - 1];
+    const paragraph = pd ? (pd.text || '').slice(0, 2600) : '';
+    const notes = (Array.isArray(stickyNotes) ? stickyNotes : []).slice(0, 10).map(n => ({
+        page: n.page, quote: n.quote || '', text: n.text || ''
+    }));
+    // Cross-page keyword search across the PDF so the Study Buddy can reference earlier pages
+    const searchMatches = [];
+    const tokens = (queryText || '').toLowerCase().split(/\s+/).filter(w => w.length >= 4).slice(0, 4);
+    if (tokens.length && pdfPages.length > 1) {
+        for (let i = 0; i < pdfPages.length && searchMatches.length < 3; i++) {
+            if (i + 1 === pg) continue;
+            const txt = pdfPages[i].text || '';
+            const low = txt.toLowerCase();
+            const hit = tokens.find(t => low.includes(t));
+            if (hit) {
+                const pos = low.indexOf(hit);
+                const snippet = txt.slice(Math.max(0, pos - 60), pos + 140).trim();
+                searchMatches.push({ page: i + 1, snippet });
+            }
+        }
+    }
+    return {
+        doc_title: currentFileName || '',
+        page: pdfPages.length ? pg : null,
+        total_pages: pdfPages.length || 0,
+        paragraph,
+        sticky_notes: notes,
+        search_matches: searchMatches,
+        hint_level: _sbState.hintLevel,
+    };
+}
+
+function clearStudyBuddyChat() {
+    _sbState.history = [];
+    _sbState.hintLevel = 0;
+    renderStudyBuddyMessages();
+}
+
+function acceptBuddyNoteAction(quote, text) {
+    if (!pdfPages.length) return;
+    const pageNum = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length));
+    const note = {
+        id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        page: pageNum,
+        startIdx: null,
+        endIdx: null,
+        quote: (quote || '').slice(0, 140),
+        text: text || '',
+        ts: Date.now(),
+    };
+    stickyNotes.unshift(note);
+    saveStickyNotes();
+    const rail = document.getElementById('stickyMarginRail');
+    if (rail) rail.classList.add('open');
+    renderStickyNotesRail(note.id);
+}
+
+function renderStudyBuddyMessages() {
+    const box = document.getElementById('sbMessages');
+    if (!box) return;
+    const isAr = document.documentElement.lang === 'ar';
+    if (!_sbState.history.length) {
+        box.innerHTML = `<div class="sb-msg assistant">
+            ${isAr
+                ? 'أهلاً بك! أنا رفيق الدراسة النقدي داخل القارئ. أقرأ معك الفقرة الحالية وملاحظاتك الصفراء وأساعدك على الفهم والعصف الذهني بأسئلة ذكية — دون أن أفسد عليك التعلّم بإعطاء الإجابة المباشرة.'
+                : 'Hi! I am your in-reader Socratic Study Buddy. I can see your active paragraph and yellow sticky notes, and I will help you brainstorm and test your understanding with guiding questions—without spoiling the answer.'}
+        </div>`;
+        return;
+    }
+    box.innerHTML = _sbState.history.map((m, idx) => {
+        const actionsHtml = (m.actions && m.actions.length) ? `<div class="sb-msg-actions">${m.actions.map((a, ai) => {
+            if (a.type === 'jump_page') {
+                return `<button type="button" class="sb-act-btn" onclick="goToPage(${Number(a.page)})">${isAr ? `انتقل إلى صفحة ${a.page}` : `Jump to Page ${a.page}`}</button>`;
+            }
+            if (a.type === 'draft_note') {
+                return `<button type="button" class="sb-act-btn" data-sb-note="${idx}:${ai}" onclick="saveBuddyDraftByIdx(${idx}, ${ai})">${isAr ? '+ حفظ كملاحظة صفراء' : '+ Save as Sticky Note'}</button>`;
+            }
+            return '';
+        }).join('')}</div>` : '';
+        const meta = m.modelUsed ? `<div class="sb-msg-meta">${esc(m.modelUsed)}</div>` : '';
+        return `<div class="sb-msg ${m.role}">${esc(m.content)}${actionsHtml}${meta}</div>`;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+}
+
+function saveBuddyDraftByIdx(msgIdx, actIdx) {
+    const m = _sbState.history[msgIdx];
+    const a = m && m.actions && m.actions[actIdx];
+    if (a && a.type === 'draft_note') acceptBuddyNoteAction(a.quote, a.text);
+}
+
+function sendStudyBuddyPrompt(kind) {
+    const isAr = document.documentElement.lang === 'ar';
+    let text = '';
+    if (kind === 'understand') {
+        _sbState.hintLevel = 0;
+        text = isAr ? 'اختبر فهمي للفقرة الحالية بسؤال نقدي دون إعطاء الإجابة.' : 'Test my understanding of this paragraph with a critical-thinking question, without giving the answer.';
+    } else if (kind === 'brainstorm') {
+        _sbState.hintLevel = 0;
+        text = isAr ? 'ساعدني على العصف الذهني وربط هذه الفقرة بملاحظاتي.' : 'Help me brainstorm ideas from this paragraph and connect them to my notes.';
+    } else if (kind === 'hint') {
+        _sbState.hintLevel = Math.min(3, (_sbState.hintLevel || 0) + 1);
+        text = isAr ? `أعطني تلميحاً (المستوى ${_sbState.hintLevel}) دون إعطاء الإجابة النهائية.` : `Give me a Hint (Level ${_sbState.hintLevel}) without giving away the final answer.`;
+    }
+    if (text) submitStudyBuddyMessage(text);
+}
+
+async function submitStudyBuddyMessage(forcedText) {
+    if (_sbState.busy) return;
+    const inp = document.getElementById('sbInput');
+    const text = (forcedText != null ? forcedText : (inp ? inp.value : '')).trim();
+    if (!text) return;
+    if (inp && forcedText == null) inp.value = '';
+
+    _sbState.history.push({ role: 'user', content: text });
+    _sbState.busy = true;
+    const sendBtn = document.getElementById('sbSendBtn');
+    const isAr = document.documentElement.lang === 'ar';
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = isAr ? '…' : '…'; }
+    renderStudyBuddyMessages();
+
+    try {
+        const res = await fetch('/study-buddy/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                provider: _sbState.provider,
+                tier: _sbState.tier,
+                model: _sbState.model,
+                api_key: _sbState.keys[_sbState.provider] || '',
+                base_url: _sbState.baseUrl,
+                lang: isAr ? 'ar' : 'en',
+                history: _sbState.history.map(m => ({ role: m.role, content: m.content })),
+                context: gatherStudyBuddyContext(text),
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Study Buddy error');
+        _sbState.history.push({
+            role: 'assistant',
+            content: data.reply || '',
+            actions: data.actions || [],
+            modelUsed: data.model_used || sbProviderDisplayLabel(),
+        });
+    } catch (err) {
+        _sbState.history.push({
+            role: 'assistant',
+            content: (isAr ? 'ملاحظة: ' : 'Note: ') + (err.message || 'Could not reach Study Buddy.'),
+        });
+    } finally {
+        _sbState.busy = false;
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = isAr ? 'إرسال' : 'Send'; }
+        renderStudyBuddyMessages();
+    }
+}
+
 if (viewer) {
     viewer.addEventListener('scroll', () => {
         requestAnimationFrame(updateReaderScrollProgress);
@@ -9739,6 +10354,64 @@ syncUserStatusUI();
     </div>
 </div>
 <div class="rp-dismiss-zone" id="rpDismissZone" aria-hidden="true">✕</div>
+
+<!-- In-Reader Socratic Study Buddy Side Panel -->
+<aside class="sb-pane" id="studyBuddyPane" aria-label="Study Buddy">
+    <div class="sb-hdr">
+        <div class="sb-hdr-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.9 4.5L18.5 9l-4.6 1.5L12 15l-1.9-4.5L5.5 9l4.6-1.5L12 3z"/></svg>
+            <span id="sbTitleTxt">Study Buddy</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px">
+            <button type="button" class="sb-model-pill" id="sbModelPill" onclick="toggleStudyBuddyConfig()" title="Switch offline model or AI provider">Offline Coach ▾</button>
+            <button type="button" class="sp-search-step" onclick="clearStudyBuddyChat()" title="New session" aria-label="Clear chat">↺</button>
+            <button type="button" class="sp-search-step" onclick="toggleStudyBuddy(false)" title="Close Study Buddy" aria-label="Close Study Buddy">✕</button>
+        </div>
+    </div>
+
+    <div class="sb-config" id="sbConfigDrawer">
+        <div>
+            <label for="sbProviderSelect" id="sbProvLbl">AI Provider / Mode</label>
+            <select id="sbProviderSelect" onchange="onSbProviderChange(this.value)">
+                <option value="builtin_guide">Offline Socratic Coach (Instant · 0 MB)</option>
+                <option value="offline">Offline AI Model (Desktop · Qwen3 GGUF)</option>
+                <option value="ollama">Local Ollama / LM Studio (localhost)</option>
+                <option value="gemini">Google Gemini (Free Tier / API Key)</option>
+                <option value="claude">Anthropic Claude (API Key)</option>
+                <option value="openai">OpenAI ChatGPT (API Key)</option>
+            </select>
+        </div>
+        <div id="sbOfflineTiersRow" style="display:none">
+            <div class="sb-tiers" id="sbOfflineTiersList"></div>
+        </div>
+        <div id="sbBaseUrlRow" style="display:none">
+            <label for="sbBaseUrlInput">Local Server URL</label>
+            <input type="url" id="sbBaseUrlInput" value="http://127.0.0.1:11434" oninput="onSbConfigFieldChange()" />
+        </div>
+        <div id="sbModelNameRow" style="display:none">
+            <label for="sbModelNameInput">Model</label>
+            <input type="text" id="sbModelNameInput" oninput="onSbConfigFieldChange()" />
+        </div>
+        <div id="sbApiKeyRow" style="display:none">
+            <label for="sbApiKeyInput">API Key (stored locally in browser)</label>
+            <input type="password" id="sbApiKeyInput" autocomplete="off" placeholder="Paste your API key…" oninput="onSbConfigFieldChange()" />
+            <div id="sbKeyNote" style="font-size:11px;color:var(--m3-sub);margin-top:4px">API keys stay in your browser only and are never saved on Mnfz servers.</div>
+        </div>
+    </div>
+
+    <div class="sb-chips">
+        <button type="button" class="sb-chip" id="sbChipUnderstand" onclick="sendStudyBuddyPrompt('understand')">Check my understanding</button>
+        <button type="button" class="sb-chip" id="sbChipBrainstorm" onclick="sendStudyBuddyPrompt('brainstorm')">Brainstorm this paragraph</button>
+        <button type="button" class="sb-chip" id="sbChipHint" onclick="sendStudyBuddyPrompt('hint')">Give me a hint</button>
+    </div>
+
+    <div class="sb-messages" id="sbMessages"></div>
+
+    <div class="sb-input-row">
+        <textarea id="sbInput" dir="auto" rows="1" placeholder="Ask about this paragraph or share your thinking (I guide, not spoil)…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitStudyBuddyMessage();}"></textarea>
+        <button type="button" class="m3-btn filled sm" id="sbSendBtn" onclick="submitStudyBuddyMessage()">Send</button>
+    </div>
+</aside>
 
 <!-- Reading Statistics Modal -->
 <div class="vc-modal-overlay" id="statsModalOverlay" onclick="if(event.target===this)closeStatsModal()">

@@ -44,6 +44,7 @@ import azure_voice
 import kokoro_voice
 import tinyvoca_voice
 import voice_clone
+import study_buddy
 import auth
 import synth_pipeline as pipeline
 
@@ -1462,4 +1463,80 @@ def serve_voice_clone_preview(filename: str, request: Request, authorization: st
     if not target.is_file():
         raise HTTPException(status_code=404, detail="Preview not found")
     return FileResponse(str(target), media_type="audio/wav", headers={"Cache-Control": "no-cache"})
+
+
+# ── Offline-First Socratic Study Buddy Routes ─────────────────────────────────
+
+
+class StudyBuddyChatRequest(BaseModel):
+    provider: str = "builtin_guide"
+    tier: str = "lite"
+    model: str = ""
+    api_key: str = ""
+    base_url: str = ""
+    lang: str = "en"
+    history: list[dict] = []
+    context: dict = {}
+
+
+class StudyBuddyDownloadRequest(BaseModel):
+    tier: str = "lite"
+
+
+@app.get("/study-buddy/status")
+def study_buddy_status():
+    return study_buddy.offline_status()
+
+
+@app.post("/study-buddy/chat")
+async def study_buddy_chat(req: StudyBuddyChatRequest, request: Request):
+    wait = _synth_limit.take(_client_ip(request), 250)
+    if wait > 0:
+        return JSONResponse(
+            {"error": "Too many Study Buddy requests. Please wait a moment."},
+            status_code=429,
+            headers={"Retry-After": str(math.ceil(wait))},
+        )
+    try:
+        res = await anyio.to_thread.run_sync(
+            lambda: study_buddy.chat(
+                provider=req.provider,
+                tier=req.tier,
+                model=req.model,
+                api_key=req.api_key,
+                base_url=req.base_url,
+                lang=req.lang,
+                history=req.history,
+                context=req.context,
+            )
+        )
+        return res
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=502)
+
+
+@app.post("/study-buddy/offline/download")
+def study_buddy_offline_download(req: StudyBuddyDownloadRequest):
+    if os.environ.get("MNFZ_MODAL_GPU_VOICE") == "1":
+        return JSONResponse(
+            {"error": "Offline GGUF downloads are available in the Mnfz Desktop app (Mac & Windows)."},
+            status_code=400,
+        )
+    try:
+        return study_buddy.start_offline_download(req.tier)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@app.delete("/study-buddy/offline/models/{tier_id}")
+def study_buddy_offline_delete(tier_id: str):
+    if os.environ.get("MNFZ_MODAL_GPU_VOICE") == "1":
+        return JSONResponse({"error": "Not available on cloud server."}, status_code=400)
+    try:
+        study_buddy.delete_offline_model(tier_id)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"ok": True, "status": study_buddy.offline_status()}
 

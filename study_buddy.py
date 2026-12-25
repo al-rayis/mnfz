@@ -1,0 +1,510 @@
+"""
+Mnfz Offline-First Socratic Study Buddy Harness.
+
+Provides a unified, distraction-free critical-thinking tutor harness inside the
+PDF reader with:
+  1. Selectable offline GGUF model tiers (Lite default ~1.1 GB, Smart ~2.5 GB,
+     Pro ~4.9 GB) downloaded on demand to MNFZ_DATA_DIR/study_models/ and run
+     locally via llama-cpp-python (or llama-server) with zero internet needed.
+  2. External / BYOK providers through the exact same Socratic harness:
+     - Local Ollama / LM Studio (OpenAI-compatible localhost endpoint)
+     - Google Gemini API (user's own API key, never persisted on server)
+     - Anthropic Claude API (user's own API key, never persisted on server)
+     - OpenAI ChatGPT API (user's own API key, never persisted on server)
+  3. Zero-download Socratic Prompt Coach fallback so students always get
+     critical-thinking questions grounded in their active paragraph and sticky
+     notes even before downloading a model or adding an API key.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+log = logging.getLogger("uvicorn.error")
+
+DESKTOP = os.environ.get("MNFZ_DESKTOP") == "1"
+_DATA_DIR = Path(os.environ.get("MNFZ_DATA_DIR") or (Path.home() / ".local/share/mnfz"))
+MODELS_DIR = _DATA_DIR / "study_models"
+
+# Selectable offline model tiers: Default = lowest footprint that is still
+# genuinely intelligent in both English and Arabic, with 1-click upgrades.
+OFFLINE_TIERS: dict[str, dict[str, Any]] = {
+    "lite": {
+        "id": "lite",
+        "name_en": "Lite (Default · Fast & Smart)",
+        "name_ar": "خفيف (افتراضي · سريع وذكي)",
+        "model_label": "Qwen3-1.7B (Q4)",
+        "size_gb": 1.1,
+        "ram_gb": 8,
+        "filename": "Qwen3-1.7B-Q4_K_M.gguf",
+        "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+        "desc_en": "Runs smoothly on low-capability 8 GB laptops. Strong English & Arabic.",
+        "desc_ar": "يعمل بسلاسة على الأجهزة البسيطة (8 غيغابايت رام). قوي بالعربية والإنجليزية.",
+    },
+    "smart": {
+        "id": "smart",
+        "name_en": "Smart (Upgraded Reasoning)",
+        "name_ar": "ذكي (تحليل أعمق)",
+        "model_label": "Qwen3-4B (Q4)",
+        "size_gb": 2.5,
+        "ram_gb": 16,
+        "filename": "Qwen3-4B-Q4_K_M.gguf",
+        "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+        "desc_en": "Deeper critical reasoning and brainstorming for 16 GB devices.",
+        "desc_ar": "تفكير نقدي وعصف ذهني أعمق لأجهزة 16 غيغابايت رام.",
+    },
+    "pro": {
+        "id": "pro",
+        "name_en": "Pro (Highest Offline Intelligence)",
+        "name_ar": "احترافي (أعلى ذكاء محلي)",
+        "model_label": "Qwen3-8B (Q4)",
+        "size_gb": 4.9,
+        "ram_gb": 16,
+        "filename": "Qwen3-8B-Q4_K_M.gguf",
+        "url": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf",
+        "desc_en": "Maximum offline intelligence for Apple Silicon or high-RAM computers.",
+        "desc_ar": "أقصى ذكاء دون إنترنت لمعالجات Apple Silicon والأجهزة القوية.",
+    },
+}
+
+DEFAULT_CLOUD_MODELS = {
+    "gemini": "gemini-2.5-flash",
+    "claude": "claude-sonnet-4-20250514",
+    "openai": "gpt-4o-mini",
+    "ollama": "qwen3:1.7b",
+}
+
+SOCRATIC_SYSTEM_PROMPT = """You are Mnfz Study Buddy, a calm, Socratic reading companion embedded inside a PDF reader.
+
+CORE RULES (NEVER BREAK THESE):
+1. NEVER give direct homework, quiz, or exam answers. Your job is to train the student to think critically and discover the understanding themselves.
+2. Always ground your response in the active PDF paragraph, any cross-page search excerpts provided, and the student's sticky notes.
+3. Keep responses concise (2–5 short sentences) so you never distract from reading.
+4. End with ONE sharp, open-ended guiding question (not a list of 5 questions).
+5. If the student asks for a hint or is stuck, use a progressive hint ladder:
+   - Hint 1: Point them to the key phrase or contrast in the paragraph.
+   - Hint 2: Give a structural clue or analogy.
+   - Hint 3: Walk through the first step and ask them to complete the conclusion.
+6. Reply in the same language the student uses (Arabic or English).
+7. Optional reader actions (use sparingly when genuinely helpful):
+   - To suggest jumping to another page mentioned in the excerpts, include: [[JUMP_PAGE:12]]
+   - To suggest saving a short sticky note on the current page, include: [[DRAFT_NOTE:short quote|concise note idea]]
+"""
+
+_download_lock = threading.Lock()
+_download_state: dict[str, dict[str, Any]] = {}
+_llama_lock = threading.Lock()
+_llama_cache: dict[str, Any] = {"tier": None, "llm": None}
+
+
+def _has_llama_cpp() -> bool:
+    try:
+        import llama_cpp  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def _model_path(tier_id: str) -> Path:
+    tier = OFFLINE_TIERS.get(tier_id)
+    if not tier:
+        raise ValueError(f"Unknown offline tier: {tier_id}")
+    return MODELS_DIR / tier["filename"]
+
+
+def offline_status() -> dict[str, Any]:
+    """Return availability of offline runtime and each downloadable model tier."""
+    has_runtime = _has_llama_cpp()
+    tiers_out = []
+    for tid, info in OFFLINE_TIERS.items():
+        path = MODELS_DIR / info["filename"]
+        installed = path.is_file() and path.stat().st_size > 10_000_000
+        with _download_lock:
+            dl = dict(_download_state.get(tid) or {})
+        tiers_out.append({
+            "id": tid,
+            "name_en": info["name_en"],
+            "name_ar": info["name_ar"],
+            "model_label": info["model_label"],
+            "size_gb": info["size_gb"],
+            "ram_gb": info["ram_gb"],
+            "desc_en": info["desc_en"],
+            "desc_ar": info["desc_ar"],
+            "installed": installed,
+            "downloading": dl.get("status") == "downloading",
+            "progress": dl.get("progress", 0.0),
+            "error": dl.get("error", ""),
+        })
+    return {
+        "desktop": os.environ.get("MNFZ_DESKTOP") == "1",
+        "llama_cpp_available": has_runtime,
+        "models_dir": str(MODELS_DIR),
+        "default_tier": "lite",
+        "tiers": tiers_out,
+        "cloud_defaults": DEFAULT_CLOUD_MODELS,
+    }
+
+
+def start_offline_download(tier_id: str) -> dict[str, Any]:
+    """Download an offline GGUF model tier in the background with progress tracking."""
+    if tier_id not in OFFLINE_TIERS:
+        raise ValueError(f"Unknown model tier: {tier_id}")
+    info = OFFLINE_TIERS[tier_id]
+    dest = _model_path(tier_id)
+    if dest.is_file() and dest.stat().st_size > 10_000_000:
+        return {"ok": True, "status": "already_installed", "tier": tier_id}
+
+    with _download_lock:
+        cur = _download_state.get(tier_id)
+        if cur and cur.get("status") == "downloading":
+            return {"ok": True, "status": "downloading", "tier": tier_id}
+        _download_state[tier_id] = {"status": "downloading", "progress": 0.0, "error": ""}
+
+    def _worker():
+        tmp = dest.with_suffix(".gguf.part")
+        try:
+            MODELS_DIR.mkdir(parents=True, exist_ok=True)
+            req = urllib.request.Request(info["url"], headers={"User-Agent": "Mnfz-StudyBuddy/1.0"})
+            with urllib.request.urlopen(req, timeout=60) as resp, open(tmp, "wb") as out:
+                total = int(resp.headers.get("Content-Length") or 0)
+                read = 0
+                while True:
+                    chunk = resp.read(1024 * 256)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    read += len(chunk)
+                    if total > 0:
+                        with _download_lock:
+                            _download_state[tier_id]["progress"] = round(min(0.99, read / total), 3)
+            tmp.replace(dest)
+            with _download_lock:
+                _download_state[tier_id] = {"status": "done", "progress": 1.0, "error": ""}
+        except Exception as exc:
+            try:
+                tmp.unlink(missing_ok=True)
+            except Exception:
+                pass
+            with _download_lock:
+                _download_state[tier_id] = {"status": "error", "progress": 0.0, "error": str(exc)[:220]}
+
+    threading.Thread(target=_worker, daemon=True, name=f"study-dl-{tier_id}").start()
+    return {"ok": True, "status": "downloading", "tier": tier_id}
+
+
+def delete_offline_model(tier_id: str) -> None:
+    if tier_id not in OFFLINE_TIERS:
+        raise ValueError(f"Unknown model tier: {tier_id}")
+    with _llama_lock:
+        if _llama_cache.get("tier") == tier_id:
+            _llama_cache["tier"] = None
+            _llama_cache["llm"] = None
+    dest = _model_path(tier_id)
+    dest.unlink(missing_ok=True)
+    with _download_lock:
+        _download_state.pop(tier_id, None)
+
+
+def _build_context_block(context: dict[str, Any]) -> str:
+    parts = []
+    title = str(context.get("doc_title") or "").strip()
+    page = context.get("page")
+    total_pages = context.get("total_pages")
+    if title:
+        parts.append(f"Document: {title}" + (f" (Page {page} of {total_pages})" if page and total_pages else ""))
+    para = str(context.get("paragraph") or "").strip()
+    if para:
+        parts.append(f"Active paragraph / page excerpt:\n\"\"\"\n{para[:2800]}\n\"\"\"")
+    notes = context.get("sticky_notes") or []
+    if notes:
+        note_lines = []
+        for n in notes[:10]:
+            pg = n.get("page", "?")
+            q = str(n.get("quote") or "").strip()[:120]
+            t = str(n.get("text") or "").strip()[:220]
+            if q or t:
+                q_part = f'Quote: "{q}" ' if q else ""
+                note_lines.append(f"- Page {pg}: {q_part}{t}")
+        if note_lines:
+            parts.append("Student's sticky notes:\n" + "\n".join(note_lines))
+    matches = context.get("search_matches") or []
+    if matches:
+        match_lines = [f"- Page {m.get('page', '?')}: {str(m.get('snippet') or '')[:220]}" for m in matches[:4]]
+        parts.append("Related excerpts from elsewhere in this PDF:\n" + "\n".join(match_lines))
+    hint_level = int(context.get("hint_level") or 0)
+    if hint_level > 0:
+        parts.append(f"Student requested Hint Level {min(3, hint_level)} (still do NOT give the final answer).")
+    return "\n\n".join(parts)
+
+
+def parse_buddy_actions(reply: str) -> tuple[str, list[dict[str, Any]]]:
+    """Extract optional [[JUMP_PAGE:N]] and [[DRAFT_NOTE:quote|text]] action tags."""
+    actions: list[dict[str, Any]] = []
+
+    def _jump_sub(m: re.Match) -> str:
+        try:
+            pg = int(m.group(1))
+            if pg >= 1:
+                actions.append({"type": "jump_page", "page": pg})
+        except Exception:
+            pass
+        return ""
+
+    def _note_sub(m: re.Match) -> str:
+        raw = m.group(1).strip()
+        if "|" in raw:
+            q, txt = raw.split("|", 1)
+        else:
+            q, txt = "", raw
+        if txt.strip():
+            actions.append({"type": "draft_note", "quote": q.strip()[:140], "text": txt.strip()[:300]})
+        return ""
+
+    cleaned = re.sub(r"\[\[JUMP_PAGE:(\d+)\]\]", _jump_sub, reply or "")
+    cleaned = re.sub(r"\[\[DRAFT_NOTE:([^\]]+)\]\]", _note_sub, cleaned)
+    # Strip any Qwen3 <think>...</think> reasoning block so the student sees clean coaching
+    cleaned = re.sub(r"<think>[\s\S]*?</think>\s*", "", cleaned).strip()
+    return cleaned, actions
+
+
+def _http_json(url: str, payload: dict[str, Any], headers: dict[str, str], timeout: int = 45) -> dict[str, Any]:
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", **headers}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        body = ""
+        try:
+            body = e.read().decode("utf-8", errors="replace")[:260]
+        except Exception:
+            pass
+        raise RuntimeError(f"Provider returned HTTP {e.code}: {body or e.reason}") from e
+    except Exception as e:
+        raise RuntimeError(f"Could not reach AI provider: {e}") from e
+
+
+def _run_offline_llama(tier_id: str, messages: list[dict[str, str]]) -> str:
+    if not _has_llama_cpp():
+        raise RuntimeError(
+            "Offline AI runtime (llama-cpp-python) is not installed on this server. "
+            "Use the Offline Coach, connect Ollama locally, or add a Gemini / Claude / OpenAI API key."
+        )
+    path = _model_path(tier_id)
+    if not path.is_file():
+        raise RuntimeError(
+            f"Offline model '{OFFLINE_TIERS[tier_id]['model_label']}' is not downloaded yet. "
+            "Click Download in the Study Buddy model picker first."
+        )
+    with _llama_lock:
+        if _llama_cache.get("tier") != tier_id or _llama_cache.get("llm") is None:
+            from llama_cpp import Llama
+            _llama_cache["llm"] = Llama(
+                model_path=str(path),
+                n_ctx=4096,
+                n_threads=max(2, (os.cpu_count() or 4) - 1),
+                verbose=False,
+            )
+            _llama_cache["tier"] = tier_id
+        llm = _llama_cache["llm"]
+        out = llm.create_chat_completion(
+            messages=messages,
+            max_tokens=360,
+            temperature=0.65,
+        )
+    return (out["choices"][0]["message"]["content"] or "").strip()
+
+
+def _run_ollama(model: str, base_url: str, messages: list[dict[str, str]]) -> str:
+    clean_base = (base_url or "http://127.0.0.1:11434").strip().rstrip("/")
+    parsed = urllib.parse.urlparse(clean_base)
+    if parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+        raise ValueError("Local Ollama/LM Studio URL must point to localhost or 127.0.0.1.")
+    url = f"{clean_base}/v1/chat/completions"
+    res = _http_json(
+        url,
+        {"model": model or DEFAULT_CLOUD_MODELS["ollama"], "messages": messages, "temperature": 0.65, "max_tokens": 420},
+        headers={},
+        timeout=60,
+    )
+    return (res["choices"][0]["message"]["content"] or "").strip()
+
+
+def _run_gemini(api_key: str, model: str, system_text: str, history: list[dict[str, str]]) -> str:
+    if not api_key:
+        raise ValueError("Enter your Google Gemini API key in Study Buddy settings.")
+    mdl = (model or DEFAULT_CLOUD_MODELS["gemini"]).strip()
+    if not re.fullmatch(r"[a-zA-Z0-9._-]+", mdl):
+        raise ValueError("Invalid Gemini model name.")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{mdl}:generateContent?key={urllib.parse.quote(api_key)}"
+    contents = []
+    for m in history:
+        role = "model" if m["role"] == "assistant" else "user"
+        contents.append({"role": role, "parts": [{"text": m["content"]}]})
+    res = _http_json(
+        url,
+        {
+            "system_instruction": {"parts": [{"text": system_text}]},
+            "contents": contents,
+            "generationConfig": {"temperature": 0.65, "maxOutputTokens": 450},
+        },
+        headers={},
+    )
+    candidates = res.get("candidates") or []
+    parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+    return "".join(p.get("text", "") for p in parts).strip()
+
+
+def _run_claude(api_key: str, model: str, system_text: str, history: list[dict[str, str]]) -> str:
+    if not api_key:
+        raise ValueError("Enter your Anthropic Claude API key in Study Buddy settings.")
+    mdl = (model or DEFAULT_CLOUD_MODELS["claude"]).strip()
+    url = "https://api.anthropic.com/v1/messages"
+    res = _http_json(
+        url,
+        {
+            "model": mdl,
+            "max_tokens": 450,
+            "temperature": 0.65,
+            "system": system_text,
+            "messages": [{"role": m["role"], "content": m["content"]} for m in history],
+        },
+        headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
+    )
+    blocks = res.get("content") or []
+    return "".join(b.get("text", "") for b in blocks if b.get("type") == "text").strip()
+
+
+def _run_openai(api_key: str, model: str, messages: list[dict[str, str]]) -> str:
+    if not api_key:
+        raise ValueError("Enter your OpenAI API key in Study Buddy settings.")
+    mdl = (model or DEFAULT_CLOUD_MODELS["openai"]).strip()
+    url = "https://api.openai.com/v1/chat/completions"
+    res = _http_json(
+        url,
+        {"model": mdl, "messages": messages, "temperature": 0.65, "max_tokens": 450},
+        headers={"Authorization": f"Bearer {api_key}"},
+    )
+    return (res["choices"][0]["message"]["content"] or "").strip()
+
+
+def _run_builtin_socratic_coach(user_msg: str, context: dict[str, Any], lang: str) -> str:
+    """Zero-download, 100% offline critical-thinking coach grounded in the active
+    paragraph and sticky notes so Study Buddy works out of the box on any device."""
+    is_ar = lang == "ar" or bool(re.search(r"[\u0600-\u06FF]", user_msg or ""))
+    para = str(context.get("paragraph") or "").strip()
+    notes = context.get("sticky_notes") or []
+    matches = context.get("search_matches") or []
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?؟])\s+", para) if len(s.strip()) > 12]
+    key_sentence = sentences[0][:160] if sentences else para[:160]
+    hint_level = int(context.get("hint_level") or 0)
+
+    jump_tag = ""
+    if matches:
+        other_pg = matches[0].get("page")
+        if other_pg and other_pg != context.get("page"):
+            jump_tag = f" [[JUMP_PAGE:{other_pg}]]"
+
+    if is_ar:
+        if not para:
+            return "افتح ملف PDF أولاً وسأساعدك على التفكير النقدي وفهم كل فقرة خطوة بخطوة. ما الفكرة التي تريد استكشافها؟"
+        if hint_level >= 2:
+            return (
+                f"تلميح أعمق: ركّز على الجملة المحورية في هذه الفقرة: «{key_sentence}». "
+                f"اسأل نفسك: ما السبب أو النتيجة التي يربطها الكاتب هنا؟ اكتب استنتاجك بكلماتك الخاصة.{jump_tag}"
+            )
+        if notes:
+            latest = str(notes[0].get("text") or notes[0].get("quote") or "").strip()[:90]
+            return (
+                f"أرى أنك سجّلت ملاحظة حول: «{latest}». "
+                f"كيف ترتبط هذه الملاحظة بالفكرة الرئيسية في الفقرة الحالية، وهل هناك دليل في النص يدعمها أو يناقضها؟{jump_tag}"
+            )
+        return (
+            f"دعنا نفكر معاً دون القفز إلى الإجابة مباشرة. تبدأ الفقرة بـ: «{key_sentence}». "
+            f"لو طلبت منك تلخيص ما يريد الكاتب إثباته هنا في جملة واحدة من أسلوبك، فماذا ستقول؟{jump_tag}"
+        )
+
+    if not para:
+        return "Open a PDF first and I will help you think through each paragraph step by step. What concept would you like to explore?"
+    if hint_level >= 2:
+        return (
+            f"Closer hint: look at the anchor sentence here: \"{key_sentence}\". "
+            f"What cause, claim, or contrast is the author setting up—and how would you explain it in your own words?{jump_tag}"
+        )
+    if notes:
+        latest = str(notes[0].get("text") or notes[0].get("quote") or "").strip()[:90]
+        return (
+            f"I see your sticky note: \"{latest}\". "
+            f"How does that connect to the main claim in this paragraph, and what evidence here supports or challenges it?{jump_tag}"
+        )
+    return (
+        f"Let's think through this together rather than jumping straight to an answer. "
+        f"Look closely at: \"{key_sentence}\". "
+        f"In one sentence of your own words, what is the main point the author wants you to take away here?{jump_tag}"
+    )
+
+
+def chat(
+    *,
+    provider: str,
+    tier: str = "lite",
+    model: str = "",
+    api_key: str = "",
+    base_url: str = "",
+    lang: str = "en",
+    history: list[dict[str, str]] | None = None,
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run one Socratic Study Buddy turn across offline or external providers."""
+    prov = (provider or "builtin_guide").strip().lower()
+    ctx = context or {}
+    hist = [
+        {"role": ("assistant" if m.get("role") == "assistant" else "user"), "content": str(m.get("content") or "").strip()[:3000]}
+        for m in (history or [])[-12:]
+        if str(m.get("content") or "").strip()
+    ]
+    if not hist:
+        raise ValueError("Enter a question or thought to start brainstorming.")
+
+    ctx_block = _build_context_block(ctx)
+    system_text = SOCRATIC_SYSTEM_PROMPT + ("\n\nCURRENT READER CONTEXT:\n" + ctx_block if ctx_block else "")
+    full_messages = [{"role": "system", "content": system_text}, *hist]
+
+    if prov == "builtin_guide":
+        raw_reply = _run_builtin_socratic_coach(hist[-1]["content"], ctx, lang)
+        used_label = "Offline Socratic Coach"
+    elif prov == "offline":
+        tid = tier if tier in OFFLINE_TIERS else "lite"
+        raw_reply = _run_offline_llama(tid, full_messages)
+        used_label = OFFLINE_TIERS[tid]["model_label"]
+    elif prov == "ollama":
+        raw_reply = _run_ollama(model, base_url, full_messages)
+        used_label = f"Ollama · {model or DEFAULT_CLOUD_MODELS['ollama']}"
+    elif prov == "gemini":
+        raw_reply = _run_gemini(api_key, model, system_text, hist)
+        used_label = f"Gemini · {model or DEFAULT_CLOUD_MODELS['gemini']}"
+    elif prov == "claude":
+        raw_reply = _run_claude(api_key, model, system_text, hist)
+        used_label = f"Claude · {model or DEFAULT_CLOUD_MODELS['claude']}"
+    elif prov == "openai":
+        raw_reply = _run_openai(api_key, model, full_messages)
+        used_label = f"ChatGPT · {model or DEFAULT_CLOUD_MODELS['openai']}"
+    else:
+        raise ValueError(f"Unknown Study Buddy provider: {prov}")
+
+    reply, actions = parse_buddy_actions(raw_reply)
+    return {
+        "ok": True,
+        "reply": reply,
+        "actions": actions,
+        "provider": prov,
+        "model_used": used_label,
+    }

@@ -15,7 +15,7 @@ import os
 import modal
 
 # Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
-BUILD_ID = "2026-12-25-realistic-yellow-sticky-notes"
+BUILD_ID = "2026-12-25-socratic-study-buddy"
 RELEASE = "https://github.com/al-rayis/mnfz/releases/download/desktop-v1.0.0-preview.1"
 APP_DIR = "/app"
 DATA_DIR = "/data"
@@ -57,6 +57,7 @@ web_image = (
     .add_local_file("tinyvoca_voice.py", remote_path=f"{APP_DIR}/tinyvoca_voice.py")
     .add_local_file("synth_pipeline.py", remote_path=f"{APP_DIR}/synth_pipeline.py")
     .add_local_file("voice_clone.py", remote_path=f"{APP_DIR}/voice_clone.py")
+    .add_local_file("study_buddy.py", remote_path=f"{APP_DIR}/study_buddy.py")
     .add_local_file("voice_clone_worker.py", remote_path=f"{APP_DIR}/voice_clone_worker.py")
     .add_local_file("index.html", remote_path=f"{APP_DIR}/index.html")
     .add_local_file("voice_studio.html", remote_path=f"{APP_DIR}/voice_studio.html")
