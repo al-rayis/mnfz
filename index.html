@@ -1537,6 +1537,125 @@
             gap: 5px;
         }
         .ly-ai-action-btn:hover { filter: brightness(0.96); }
+        /* OpenUI-Inspired Study Widgets (QuizCard, Checklist, Matrix) */
+        .genui-card {
+            margin-top: 8px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            border-radius: 12px;
+            padding: 9px 10px;
+            color: var(--m3-text);
+            white-space: normal;
+        }
+        .ly-drawer .genui-card {
+            margin: 6px 4px 4px 32px;
+            padding: 8px 9px;
+        }
+        .genui-hdr {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: var(--m3-text);
+        }
+        .genui-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: var(--m3-surface-low);
+            border: 1px solid var(--m3-outline-variant);
+            color: var(--m3-sub);
+            font-variant-numeric: tabular-nums;
+        }
+        .genui-check-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .genui-check-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+            font-size: 12px;
+            line-height: 1.4;
+            cursor: pointer;
+            padding: 3px 4px;
+            border-radius: 7px;
+            transition: background 0.12s;
+        }
+        .genui-check-item:hover { background: var(--m3-surface-low); }
+        .genui-check-item input {
+            margin-top: 2px;
+            accent-color: var(--m3-primary);
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .genui-check-item.done span {
+            text-decoration: line-through;
+            color: var(--m3-sub);
+        }
+        .genui-quiz-q {
+            font-size: 12.2px;
+            line-height: 1.45;
+            margin-bottom: 7px;
+        }
+        .genui-quiz-hint {
+            font-size: 11.5px;
+            line-height: 1.4;
+            color: var(--m3-on-primary-container);
+            background: var(--m3-primary-container);
+            border-radius: 8px;
+            padding: 6px 8px;
+            margin-bottom: 7px;
+        }
+        .genui-quiz-btns {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .genui-btn {
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+            color: var(--m3-text);
+            border-radius: 999px;
+            padding: 3px 9px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .genui-btn:hover { border-color: var(--m3-primary); }
+        .genui-btn.ok { background: #15803D; color: #FFFFFF; border-color: #15803D; }
+        .genui-btn.review { background: #D97706; color: #FFFFFF; border-color: #D97706; }
+        .genui-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11.5px;
+        }
+        .genui-table th, .genui-table td {
+            text-align: start;
+            padding: 4px 6px;
+            border-bottom: 1px solid var(--m3-outline-variant);
+            vertical-align: top;
+        }
+        .genui-table th {
+            font-weight: 700;
+            color: var(--m3-sub);
+            font-size: 10.5px;
+        }
+        .genui-pg-link {
+            border: none;
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            border-radius: 999px;
+            padding: 1px 6px;
+            font-size: 10.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
         .ly-hdr-title {
             display: flex;
             align-items: center;
@@ -11664,6 +11783,106 @@ async function speakStudyBuddyReply(msgIdx) {
     }
 }
 
+/* ═══════════════════════════════════════════════════════
+   OpenUI-Inspired Study Widget Renderer
+═══════════════════════════════════════════════════════ */
+var _genUiState = {};
+
+function renderStudyWidgetHtml(w, wid, isAr) {
+    if (!w || !w.type) return '';
+    const st = _genUiState[wid] || {};
+    if (w.type === 'checklist' && Array.isArray(w.items)) {
+        const checked = st.checked || {};
+        const doneCount = w.items.filter((_, i) => !!checked[i]).length;
+        return `
+            <div class="genui-card" data-genui-type="checklist" data-genui-id="${esc(wid)}" onclick="event.stopPropagation()">
+                <div class="genui-hdr">
+                    <span>✓ ${esc(w.title || (isAr ? 'قائمة المهام' : 'Checklist'))}</span>
+                    <span class="genui-badge">${doneCount}/${w.items.length}</span>
+                </div>
+                <div class="genui-check-list">
+                    ${w.items.map((item, idx) => `
+                        <label class="genui-check-item${checked[idx] ? ' done' : ''}">
+                            <input type="checkbox" ${checked[idx] ? 'checked' : ''} onchange="toggleGenUiCheck('${esc(wid)}', ${idx}, this.checked)" />
+                            <span>${esc(item)}</span>
+                        </label>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+    if (w.type === 'quiz_card') {
+        const hintOpen = !!st.hintOpen;
+        const result = st.result || '';
+        const statusBadge = result === 'ok'
+            ? `<span class="genui-badge" style="background:#15803D;color:#fff;border-color:#15803D">${isAr ? 'مُتقَن ✓' : 'Mastered ✓'}</span>`
+            : (result === 'review'
+                ? `<span class="genui-badge" style="background:#D97706;color:#fff;border-color:#D97706">${isAr ? 'للمراجعة ↻' : 'Review ↻'}</span>`
+                : `<span class="genui-badge">${isAr ? 'تذكّر نشط' : 'Active Recall'}</span>`);
+        return `
+            <div class="genui-card" data-genui-type="quiz_card" data-genui-id="${esc(wid)}" onclick="event.stopPropagation()">
+                <div class="genui-hdr">
+                    <span>⚡ ${esc(w.title || (isAr ? 'اختبار فهم' : 'Recall Check'))}</span>
+                    ${statusBadge}
+                </div>
+                <div class="genui-quiz-q">${esc(w.question || '')}</div>
+                ${(hintOpen && w.hint) ? `<div class="genui-quiz-hint">${esc(w.hint)}</div>` : ''}
+                <div class="genui-quiz-btns">
+                    ${w.hint ? `<button type="button" class="genui-btn" onclick="toggleGenUiQuizHint('${esc(wid)}')">${hintOpen ? (isAr ? 'إخفاء التلميح' : 'Hide hint') : (isAr ? 'تلميح' : 'Show hint')}</button>` : ''}
+                    <button type="button" class="genui-btn${result === 'ok' ? ' ok' : ''}" onclick="markGenUiQuiz('${esc(wid)}', 'ok')">${isAr ? 'فهمتها ✓' : 'Got it ✓'}</button>
+                    <button type="button" class="genui-btn${result === 'review' ? ' review' : ''}" onclick="markGenUiQuiz('${esc(wid)}', 'review')">${isAr ? 'أحتاج مراجعة ↻' : 'Need review ↻'}</button>
+                </div>
+            </div>
+        `;
+    }
+    if (w.type === 'matrix' && Array.isArray(w.headers) && Array.isArray(w.rows)) {
+        return `
+            <div class="genui-card" data-genui-type="matrix" data-genui-id="${esc(wid)}" onclick="event.stopPropagation()">
+                <div class="genui-hdr"><span>▦ ${esc(w.title || (isAr ? 'مصفوفة مقارنة' : 'Comparison Matrix'))}</span></div>
+                <table class="genui-table">
+                    <thead><tr>${w.headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+                    <tbody>
+                        ${w.rows.map(row => `<tr>${row.map(cell => {
+                            const pm = String(cell || '').match(/^p\.(\d+)$/i);
+                            if (pm) return `<td><button type="button" class="genui-pg-link" onclick="goToPage(${Number(pm[1])})">p.${pm[1]}</button></td>`;
+                            return `<td>${esc(cell)}</td>`;
+                        }).join('')}</tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    }
+    return '';
+}
+
+function _rerenderGenUiSurfaces() {
+    if (typeof renderStudyBuddyMessages === 'function') renderStudyBuddyMessages();
+    if (typeof renderLayersDrawer === 'function') renderLayersDrawer();
+}
+
+function toggleGenUiCheck(wid, idx, val) {
+    if (!_genUiState[wid]) _genUiState[wid] = { checked: {} };
+    if (!_genUiState[wid].checked) _genUiState[wid].checked = {};
+    _genUiState[wid].checked[idx] = !!val;
+    _rerenderGenUiSurfaces();
+}
+
+function toggleGenUiQuizHint(wid) {
+    if (!_genUiState[wid]) _genUiState[wid] = {};
+    _genUiState[wid].hintOpen = !_genUiState[wid].hintOpen;
+    _rerenderGenUiSurfaces();
+}
+
+function markGenUiQuiz(wid, status) {
+    if (!_genUiState[wid]) _genUiState[wid] = {};
+    const prev = _genUiState[wid].result;
+    _genUiState[wid].result = status;
+    if (status === 'ok' && prev !== 'ok' && typeof recordStatIncrement === 'function') {
+        recordStatIncrement('feynmanSessions');
+    }
+    _rerenderGenUiSurfaces();
+}
+
 function renderStudyBuddyMessages() {
     const box = document.getElementById('sbMessages');
     if (!box) return;
@@ -11690,10 +11909,13 @@ function renderStudyBuddyMessages() {
         const speakBtn = m.role === 'assistant'
             ? `<button type="button" class="sb-speak-btn${isSpeaking ? ' playing' : ''}" onclick="speakStudyBuddyReply(${idx})" aria-label="${isAr ? 'استمع للرد' : 'Speak reply'}">${isSpeaking ? (isAr ? '■ إيقاف' : '■ Stop') : (isAr ? '🔊 استمع' : '🔊 Speak')}</button>`
             : '';
+        const widgetsHtml = (m.widgets && m.widgets.length)
+            ? m.widgets.map((w, wi) => renderStudyWidgetHtml(w, `sb_${idx}_${wi}`, isAr)).join('')
+            : '';
         const meta = (m.modelUsed || speakBtn)
             ? `<div class="sb-msg-foot"><span class="sb-msg-meta">${esc(m.modelUsed || '')}</span>${speakBtn}</div>`
             : '';
-        return `<div class="sb-msg ${m.role}">${esc(m.content)}${actionsHtml}${meta}</div>`;
+        return `<div class="sb-msg ${m.role}">${esc(m.content)}${widgetsHtml}${actionsHtml}${meta}</div>`;
     }).join('');
     box.scrollTop = box.scrollHeight;
 }
@@ -11771,6 +11993,7 @@ async function submitStudyBuddyMessage(forcedText, forcedMode) {
             role: 'assistant',
             content: data.reply || '',
             actions: data.actions || [],
+            widgets: data.widgets || [],
             modelUsed: data.model_used || sbProviderDisplayLabel(),
         });
     } catch (err) {
@@ -12452,6 +12675,7 @@ async function generateAiCustomLayer() {
             tags: Array.isArray(spec.tags) ? spec.tags : [],
             auto_patterns: Array.isArray(spec.auto_patterns) ? spec.auto_patterns : [],
             ai_action: spec.ai_action || null,
+            widget: spec.widget || null,
             visible: true,
             opacity: 85,
             builtin: false,
@@ -12545,6 +12769,10 @@ function renderLayersDrawer() {
             ? `<button type="button" class="ly-ai-action-btn" onclick="runLayerAiAction('${esc(ly.id)}', event)">✨ ${esc(ly.ai_action.label)}</button>`
             : '';
 
+        const layerWidgetHtml = (isActive && ly.visible && ly.widget && typeof renderStudyWidgetHtml === 'function')
+            ? renderStudyWidgetHtml(ly.widget, 'ly_' + ly.id, isAr)
+            : '';
+
         return `
             <div>
                 <div class="ly-row${isActive ? ' active' : ''}${ly.visible ? '' : ' hidden-layer'}" data-layer-id="${esc(ly.id)}" onclick="selectActiveLayer('${esc(ly.id)}')">
@@ -12565,7 +12793,7 @@ function renderLayersDrawer() {
                         ${!ly.builtin ? `<button type="button" class="ly-mini-btn" onclick="deleteCustomLayer('${esc(ly.id)}', event)" title="${isAr ? 'حذف الطبقة' : 'Delete layer'}" aria-label="Delete layer">✕</button>` : ''}
                     </div>
                 </div>
-                ${lensBar}${inkBar}${aiActBtn}
+                ${lensBar}${inkBar}${aiActBtn}${layerWidgetHtml}
             </div>
         `;
     }).join('');
