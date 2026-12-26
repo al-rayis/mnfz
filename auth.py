@@ -167,6 +167,53 @@ def init_db():
             updated_at   REAL NOT NULL DEFAULT (unixepoch())
         );
 
+        CREATE TABLE IF NOT EXISTS kg_ontology_rules (
+            owner_key           TEXT NOT NULL,
+            space_id            TEXT NOT NULL DEFAULT '',
+            custom_entities     TEXT NOT NULL DEFAULT '[]',
+            custom_relations    TEXT NOT NULL DEFAULT '[]',
+            governance_note     TEXT NOT NULL DEFAULT '',
+            updated_at          REAL NOT NULL DEFAULT (unixepoch()),
+            PRIMARY KEY (owner_key, space_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS kg_entities (
+            id             TEXT PRIMARY KEY,
+            owner_key      TEXT NOT NULL,
+            space_id       TEXT NOT NULL DEFAULT '',
+            entity_type    TEXT NOT NULL,
+            canonical_key  TEXT NOT NULL,
+            name           TEXT NOT NULL,
+            summary        TEXT NOT NULL DEFAULT '',
+            aliases_json   TEXT NOT NULL DEFAULT '[]',
+            doc_id         TEXT NOT NULL DEFAULT '',
+            page_num       INTEGER,
+            quote          TEXT NOT NULL DEFAULT '',
+            source_agent   TEXT NOT NULL DEFAULT 'user',
+            confidence     REAL NOT NULL DEFAULT 0.9,
+            status         TEXT NOT NULL DEFAULT 'proposed',
+            created_at     REAL NOT NULL DEFAULT (unixepoch()),
+            updated_at     REAL NOT NULL DEFAULT (unixepoch())
+        );
+
+        CREATE TABLE IF NOT EXISTS kg_edges (
+            id             TEXT PRIMARY KEY,
+            owner_key      TEXT NOT NULL,
+            space_id       TEXT NOT NULL DEFAULT '',
+            from_id        TEXT NOT NULL REFERENCES kg_entities(id) ON DELETE CASCADE,
+            to_id          TEXT NOT NULL REFERENCES kg_entities(id) ON DELETE CASCADE,
+            relation_type  TEXT NOT NULL,
+            evidence_text  TEXT NOT NULL DEFAULT '',
+            doc_id         TEXT NOT NULL DEFAULT '',
+            page_num       INTEGER,
+            quote          TEXT NOT NULL DEFAULT '',
+            source_agent   TEXT NOT NULL DEFAULT 'user',
+            confidence     REAL NOT NULL DEFAULT 0.9,
+            status         TEXT NOT NULL DEFAULT 'proposed',
+            created_at     REAL NOT NULL DEFAULT (unixepoch()),
+            updated_at     REAL NOT NULL DEFAULT (unixepoch())
+        );
+
         CREATE INDEX IF NOT EXISTS idx_spaces_owner ON spaces(owner_key);
         CREATE INDEX IF NOT EXISTS idx_space_docs_doc ON space_docs(doc_id);
         CREATE INDEX IF NOT EXISTS idx_doc_chapters_lookup ON doc_chapters(owner_key, doc_id);
@@ -175,6 +222,11 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_agent_tokens_owner ON agent_tokens(owner_key);
         CREATE INDEX IF NOT EXISTS idx_doc_pages_lookup ON doc_pages(owner_key, doc_id);
         CREATE INDEX IF NOT EXISTS idx_whatsapp_phone ON whatsapp_links(phone_e164);
+        CREATE INDEX IF NOT EXISTS idx_kg_entities_owner ON kg_entities(owner_key, space_id);
+        CREATE INDEX IF NOT EXISTS idx_kg_entities_key ON kg_entities(owner_key, canonical_key);
+        CREATE INDEX IF NOT EXISTS idx_kg_edges_owner ON kg_edges(owner_key, space_id);
+        CREATE INDEX IF NOT EXISTS idx_kg_edges_from ON kg_edges(from_id);
+        CREATE INDEX IF NOT EXISTS idx_kg_edges_to ON kg_edges(to_id);
     """)
     conn.commit()
     conn.close()
@@ -1221,5 +1273,569 @@ def list_owner_docs_summary(owner_key: str) -> list[dict]:
                     "filename": r["doc_id"], "total_pages": int(r["pages"]), "space_id": "",
                 }
         return list(by_id.values())
+    finally:
+        conn.close()
+
+
+# ── Ontology-Governed Knowledge Graph (Shared Multi-Agent Source of Truth) ───
+
+CORE_KG_ENTITY_TYPES = (
+    "Document",
+    "Concept",
+    "Claim",
+    "Evidence",
+    "Method",
+    "Question",
+    "Note",
+)
+
+CORE_KG_RELATION_TYPES = (
+    "DEFINES",
+    "SUPPORTS",
+    "CONTRADICTS",
+    "EXTENDS",
+    "USES_METHOD",
+    "ANSWERS",
+    "CRITIQUES",
+    "MENTIONED_IN",
+)
+
+
+def _kg_canonical_key(name: str) -> str:
+    txt = (name or "").translate(_AR_DIGITS).strip().lower()
+    txt = re.sub(r"[\u064b-\u065f\u0670]", "", txt)
+    txt = re.sub(r"[^\w\u0600-\u06FF]+", "-", txt).strip("-")
+    return txt[:120]
+
+
+def get_kg_ontology(owner_key: str, space_id: str = "") -> dict:
+    """Return the active bridging ontology (core + user custom types & governance rules)."""
+    conn = get_db()
+    try:
+        custom_e: list[str] = []
+        custom_r: list[str] = []
+        gov_notes: list[str] = []
+        scopes = [""] + ([space_id] if space_id else [])
+        for sc in scopes:
+            row = conn.execute(
+                "SELECT * FROM kg_ontology_rules WHERE owner_key = ? AND space_id = ?",
+                (owner_key, sc),
+            ).fetchone()
+            if not row:
+                continue
+            try:
+                for x in json.loads(row["custom_entities"] or "[]"):
+                    if isinstance(x, str) and x.strip() and x.strip() not in custom_e:
+                        custom_e.append(x.strip()[:40])
+            except Exception:
+                pass
+            try:
+                for x in json.loads(row["custom_relations"] or "[]"):
+                    if isinstance(x, str) and x.strip() and x.strip().upper() not in custom_r:
+                        custom_r.append(x.strip().upper()[:40])
+            except Exception:
+                pass
+            if (row["governance_note"] or "").strip():
+                gov_notes.append(row["governance_note"].strip())
+
+        entity_types = list(CORE_KG_ENTITY_TYPES) + [x for x in custom_e if x not in CORE_KG_ENTITY_TYPES]
+        relation_types = list(CORE_KG_RELATION_TYPES) + [x for x in custom_r if x not in CORE_KG_RELATION_TYPES]
+        return {
+            "space_id": space_id or "",
+            "core_entity_types": list(CORE_KG_ENTITY_TYPES),
+            "core_relation_types": list(CORE_KG_RELATION_TYPES),
+            "custom_entity_types": custom_e,
+            "custom_relation_types": custom_r,
+            "entity_types": entity_types,
+            "relation_types": relation_types,
+            "governance_note": " | ".join(gov_notes) if gov_notes else (
+                "Always ground entities and edges with doc_id + page_num when derived from a PDF, "
+                "reuse existing canonical entities via aliases instead of duplicating, and mark source_agent honestly."
+            ),
+        }
+    finally:
+        conn.close()
+
+
+def save_kg_ontology(
+    owner_key: str,
+    space_id: str = "",
+    custom_entity_types: list[str] | None = None,
+    custom_relation_types: list[str] | None = None,
+    governance_note: str | None = None,
+) -> dict:
+    clean_e = []
+    for x in (custom_entity_types or [])[:30]:
+        s = re.sub(r"[^A-Za-z0-9_\u0600-\u06FF -]", "", str(x or "")).strip()[:40]
+        if s and s not in CORE_KG_ENTITY_TYPES and s not in clean_e:
+            clean_e.append(s)
+    clean_r = []
+    for x in (custom_relation_types or [])[:30]:
+        s = re.sub(r"[^A-Za-z0-9_]", "_", str(x or "").strip().upper()).strip("_")[:40]
+        if s and s not in CORE_KG_RELATION_TYPES and s not in clean_r:
+            clean_r.append(s)
+    note_str = (governance_note or "").strip()[:600]
+    conn = get_db()
+    try:
+        conn.execute(
+            """INSERT INTO kg_ontology_rules (owner_key, space_id, custom_entities, custom_relations, governance_note, updated_at)
+               VALUES (?, ?, ?, ?, ?, unixepoch())
+               ON CONFLICT(owner_key, space_id) DO UPDATE SET
+                 custom_entities = excluded.custom_entities,
+                 custom_relations = excluded.custom_relations,
+                 governance_note = excluded.governance_note,
+                 updated_at = unixepoch()""",
+            (owner_key, (space_id or "").strip()[:64], json.dumps(clean_e, ensure_ascii=False),
+             json.dumps(clean_r, ensure_ascii=False), note_str),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return get_kg_ontology(owner_key, space_id=space_id)
+
+
+def _serialize_kg_entity(row: dict) -> dict:
+    d = dict(row)
+    try:
+        aliases = json.loads(d.get("aliases_json") or "[]")
+        if not isinstance(aliases, list):
+            aliases = []
+    except Exception:
+        aliases = []
+    doc_id = d.get("doc_id") or ""
+    page_num = d.get("page_num")
+    deep_link = build_note_deep_link(doc_id, int(page_num or 1), space_id=d.get("space_id") or "") if doc_id else ""
+    return {
+        "id": d["id"],
+        "space_id": d.get("space_id") or "",
+        "type": d["entity_type"],
+        "canonical_key": d["canonical_key"],
+        "name": d["name"],
+        "summary": d.get("summary") or "",
+        "aliases": aliases,
+        "doc_id": doc_id,
+        "page": int(page_num) if page_num is not None else None,
+        "quote": d.get("quote") or "",
+        "source_agent": d.get("source_agent") or "user",
+        "confidence": round(float(d.get("confidence") if d.get("confidence") is not None else 0.9), 2),
+        "status": d.get("status") or "proposed",
+        "deep_link": deep_link,
+        "updated_at": d.get("updated_at"),
+    }
+
+
+def _serialize_kg_edge(row: dict) -> dict:
+    d = dict(row)
+    doc_id = d.get("doc_id") or ""
+    page_num = d.get("page_num")
+    deep_link = build_note_deep_link(doc_id, int(page_num or 1), space_id=d.get("space_id") or "") if doc_id else ""
+    return {
+        "id": d["id"],
+        "space_id": d.get("space_id") or "",
+        "from_id": d["from_id"],
+        "to_id": d["to_id"],
+        "relation": d["relation_type"],
+        "evidence": d.get("evidence_text") or "",
+        "doc_id": doc_id,
+        "page": int(page_num) if page_num is not None else None,
+        "quote": d.get("quote") or "",
+        "source_agent": d.get("source_agent") or "user",
+        "confidence": round(float(d.get("confidence") if d.get("confidence") is not None else 0.9), 2),
+        "status": d.get("status") or "proposed",
+        "deep_link": deep_link,
+        "updated_at": d.get("updated_at"),
+    }
+
+
+def _resolve_valid_entity_type(ontology: dict, raw_type: str) -> str | None:
+    cand = (raw_type or "").strip()
+    if not cand:
+        return None
+    for allowed in ontology["entity_types"]:
+        if allowed.lower() == cand.lower():
+            return allowed
+    return None
+
+
+def _resolve_valid_relation_type(ontology: dict, raw_rel: str) -> str | None:
+    cand = re.sub(r"[\s-]+", "_", (raw_rel or "").strip().upper())
+    if not cand:
+        return None
+    for allowed in ontology["relation_types"]:
+        if allowed.upper() == cand:
+            return allowed
+    return None
+
+
+def _find_matching_kg_entity(conn: sqlite3.Connection, owner_key: str, name_or_id: str,
+                             aliases: list[str] | None = None) -> sqlite3.Row | None:
+    raw = (name_or_id or "").strip()
+    if not raw:
+        return None
+    # 1. Direct ID lookup
+    if raw.startswith("kge_"):
+        row = conn.execute(
+            "SELECT * FROM kg_entities WHERE id = ? AND owner_key = ?", (raw, owner_key)
+        ).fetchone()
+        if row:
+            return row
+    # 2. Canonical key match (name or any supplied alias)
+    cand_keys = {_kg_canonical_key(raw)}
+    for a in (aliases or []):
+        k = _kg_canonical_key(a)
+        if k:
+            cand_keys.add(k)
+    cand_keys.discard("")
+    if not cand_keys:
+        return None
+    placeholders = ",".join("?" for _ in cand_keys)
+    row = conn.execute(
+        f"SELECT * FROM kg_entities WHERE owner_key = ? AND canonical_key IN ({placeholders}) ORDER BY updated_at DESC LIMIT 1",
+        (owner_key, *cand_keys),
+    ).fetchone()
+    if row:
+        return row
+    # 3. Check existing aliases_json for cross-agent deduplication
+    for r in conn.execute(
+        "SELECT * FROM kg_entities WHERE owner_key = ? ORDER BY updated_at DESC LIMIT 500",
+        (owner_key,),
+    ).fetchall():
+        try:
+            existing_aliases = json.loads(r["aliases_json"] or "[]")
+        except Exception:
+            existing_aliases = []
+        existing_keys = {_kg_canonical_key(a) for a in existing_aliases if isinstance(a, str)}
+        if cand_keys & existing_keys:
+            return r
+    return None
+
+
+def upsert_kg_entity(
+    owner_key: str,
+    name: str,
+    entity_type: str = "Concept",
+    summary: str = "",
+    aliases: list[str] | None = None,
+    space_id: str = "",
+    doc_id: str = "",
+    page: int | None = None,
+    quote: str = "",
+    source_agent: str = "user",
+    confidence: float = 0.9,
+    status: str = "",
+) -> tuple[dict, bool]:
+    """Ontology-validated canonical entity upsert with alias deduplication. Returns (entity, merged)."""
+    clean_name = (name or "").strip()[:180]
+    if not clean_name:
+        raise ValueError("Entity name is required.")
+    ont = get_kg_ontology(owner_key, space_id=space_id)
+    valid_type = _resolve_valid_entity_type(ont, entity_type)
+    if not valid_type:
+        raise ValueError(
+            f"Unknown entity_type '{entity_type}'. Allowed by ontology: {', '.join(ont['entity_types'])}"
+        )
+    ckey = _kg_canonical_key(clean_name)
+    if not ckey:
+        raise ValueError("Entity name must contain letters or digits.")
+    clean_aliases = []
+    for a in (aliases or [])[:20]:
+        as_str = str(a or "").strip()[:120]
+        if as_str and as_str.lower() != clean_name.lower() and as_str not in clean_aliases:
+            clean_aliases.append(as_str)
+    clean_agent = re.sub(r"[^A-Za-z0-9_ .-]", "", (source_agent or "user").strip())[:40] or "user"
+    clean_conf = max(0.0, min(1.0, float(confidence if confidence is not None else 0.9)))
+    clean_status = status if status in ("verified", "proposed") else ("verified" if clean_agent == "user" else "proposed")
+    clean_page = int(page) if page is not None and str(page).strip() != "" and int(page) >= 1 else None
+    now = time.time()
+
+    conn = get_db()
+    try:
+        existing = _find_matching_kg_entity(conn, owner_key, clean_name, clean_aliases)
+        if existing:
+            try:
+                old_aliases = json.loads(existing["aliases_json"] or "[]")
+            except Exception:
+                old_aliases = []
+            merged_aliases = list(old_aliases)
+            # If collaborating agent used a variant name, record it as an alias on the canonical node
+            if clean_name.lower() != existing["name"].lower() and clean_name not in merged_aliases:
+                merged_aliases.append(clean_name)
+            for a in clean_aliases:
+                if a.lower() != existing["name"].lower() and a not in merged_aliases:
+                    merged_aliases.append(a)
+            old_sum = (existing["summary"] or "").strip()
+            new_sum = (summary or "").strip()
+            if new_sum and new_sum.lower() not in old_sum.lower():
+                merged_sum = f"{old_sum} | {new_sum}"[:1200] if old_sum else new_sum[:1200]
+            else:
+                merged_sum = old_sum
+            merged_status = "verified" if (existing["status"] == "verified" or clean_status == "verified") else "proposed"
+            merged_conf = max(float(existing["confidence"] or 0.5), clean_conf)
+            merged_doc = existing["doc_id"] or (doc_id or "").strip()[:160]
+            merged_page = existing["page_num"] if existing["page_num"] is not None else clean_page
+            merged_quote = existing["quote"] or (quote or "").strip()[:400]
+            merged_space = existing["space_id"] or (space_id or "").strip()[:64]
+            conn.execute(
+                """UPDATE kg_entities
+                   SET summary = ?, aliases_json = ?, space_id = ?, doc_id = ?, page_num = ?,
+                       quote = ?, confidence = ?, status = ?, updated_at = ?
+                   WHERE id = ? AND owner_key = ?""",
+                (
+                    merged_sum, json.dumps(merged_aliases[:25], ensure_ascii=False), merged_space,
+                    merged_doc, merged_page, merged_quote, merged_conf, merged_status, now,
+                    existing["id"], owner_key,
+                ),
+            )
+            conn.commit()
+            row = conn.execute("SELECT * FROM kg_entities WHERE id = ?", (existing["id"],)).fetchone()
+            return _serialize_kg_entity(row), True
+
+        eid = "kge_" + uuid.uuid4().hex[:12]
+        conn.execute(
+            """INSERT INTO kg_entities
+               (id, owner_key, space_id, entity_type, canonical_key, name, summary, aliases_json,
+                doc_id, page_num, quote, source_agent, confidence, status, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                eid, owner_key, (space_id or "").strip()[:64], valid_type, ckey, clean_name,
+                (summary or "").strip()[:1200], json.dumps(clean_aliases, ensure_ascii=False),
+                (doc_id or "").strip()[:160], clean_page, (quote or "").strip()[:400],
+                clean_agent, clean_conf, clean_status, now, now,
+            ),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM kg_entities WHERE id = ?", (eid,)).fetchone()
+        return _serialize_kg_entity(row), False
+    finally:
+        conn.close()
+
+
+def add_kg_edge(
+    owner_key: str,
+    from_entity: str,
+    relation_type: str,
+    to_entity: str,
+    evidence_text: str = "",
+    space_id: str = "",
+    doc_id: str = "",
+    page: int | None = None,
+    quote: str = "",
+    source_agent: str = "user",
+    confidence: float = 0.9,
+    from_type: str = "Concept",
+    to_type: str = "Concept",
+) -> dict:
+    """Create an ontology-validated directed edge between two canonical entities (auto-resolving names/aliases)."""
+    ont = get_kg_ontology(owner_key, space_id=space_id)
+    valid_rel = _resolve_valid_relation_type(ont, relation_type)
+    if not valid_rel:
+        raise ValueError(
+            f"Unknown relation_type '{relation_type}'. Allowed by ontology: {', '.join(ont['relation_types'])}"
+        )
+    conn = get_db()
+    try:
+        from_row = _find_matching_kg_entity(conn, owner_key, from_entity)
+        to_row = _find_matching_kg_entity(conn, owner_key, to_entity)
+    finally:
+        conn.close()
+
+    if from_row is None:
+        from_ent, _ = upsert_kg_entity(
+            owner_key, from_entity, entity_type=from_type, space_id=space_id,
+            doc_id=doc_id, page=page, source_agent=source_agent, confidence=confidence,
+        )
+        from_id = from_ent["id"]
+    else:
+        from_id = from_row["id"]
+
+    if to_row is None:
+        to_ent, _ = upsert_kg_entity(
+            owner_key, to_entity, entity_type=to_type, space_id=space_id,
+            doc_id=doc_id, page=page, source_agent=source_agent, confidence=confidence,
+        )
+        to_id = to_ent["id"]
+    else:
+        to_id = to_row["id"]
+
+    if from_id == to_id:
+        raise ValueError("Cannot connect an entity to itself.")
+
+    clean_agent = re.sub(r"[^A-Za-z0-9_ .-]", "", (source_agent or "user").strip())[:40] or "user"
+    clean_conf = max(0.0, min(1.0, float(confidence if confidence is not None else 0.9)))
+    clean_status = "verified" if clean_agent == "user" else "proposed"
+    clean_page = int(page) if page is not None and str(page).strip() != "" and int(page) >= 1 else None
+    now = time.time()
+
+    conn = get_db()
+    try:
+        existing = conn.execute(
+            """SELECT * FROM kg_edges
+               WHERE owner_key = ? AND from_id = ? AND to_id = ? AND relation_type = ?""",
+            (owner_key, from_id, to_id, valid_rel),
+        ).fetchone()
+        if existing:
+            old_ev = (existing["evidence_text"] or "").strip()
+            new_ev = (evidence_text or "").strip()
+            merged_ev = f"{old_ev} | {new_ev}"[:800] if (old_ev and new_ev and new_ev.lower() not in old_ev.lower()) else (old_ev or new_ev[:800])
+            conn.execute(
+                """UPDATE kg_edges
+                   SET evidence_text = ?, doc_id = CASE WHEN doc_id = '' THEN ? ELSE doc_id END,
+                       page_num = COALESCE(page_num, ?), quote = CASE WHEN quote = '' THEN ? ELSE quote END,
+                       confidence = MAX(confidence, ?), updated_at = ?
+                   WHERE id = ?""",
+                (merged_ev, (doc_id or "").strip()[:160], clean_page, (quote or "").strip()[:400], clean_conf, now, existing["id"]),
+            )
+            conn.commit()
+            row = conn.execute("SELECT * FROM kg_edges WHERE id = ?", (existing["id"],)).fetchone()
+            return _serialize_kg_edge(row)
+
+        edge_id = "kgr_" + uuid.uuid4().hex[:12]
+        conn.execute(
+            """INSERT INTO kg_edges
+               (id, owner_key, space_id, from_id, to_id, relation_type, evidence_text,
+                doc_id, page_num, quote, source_agent, confidence, status, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                edge_id, owner_key, (space_id or "").strip()[:64], from_id, to_id, valid_rel,
+                (evidence_text or "").strip()[:800], (doc_id or "").strip()[:160], clean_page,
+                (quote or "").strip()[:400], clean_agent, clean_conf, clean_status, now, now,
+            ),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM kg_edges WHERE id = ?", (edge_id,)).fetchone()
+        return _serialize_kg_edge(row)
+    finally:
+        conn.close()
+
+
+def query_kg_subgraph(
+    owner_key: str,
+    query: str = "",
+    space_id: str = "",
+    doc_id: str = "",
+    entity_id: str = "",
+    hops: int = 2,
+    limit: int = 40,
+) -> dict:
+    """Return a compact, token-efficient 1-2 hop subgraph around matching entities/docs."""
+    max_hops = max(1, min(2, int(hops or 2)))
+    max_nodes = max(5, min(100, int(limit or 40)))
+    conn = get_db()
+    try:
+        if space_id:
+            all_ent_rows = conn.execute(
+                "SELECT * FROM kg_entities WHERE owner_key = ? AND (space_id = ? OR space_id = '') ORDER BY updated_at DESC LIMIT 300",
+                (owner_key, space_id),
+            ).fetchall()
+            all_edge_rows = conn.execute(
+                "SELECT * FROM kg_edges WHERE owner_key = ? AND (space_id = ? OR space_id = '') ORDER BY updated_at DESC LIMIT 600",
+                (owner_key, space_id),
+            ).fetchall()
+        else:
+            all_ent_rows = conn.execute(
+                "SELECT * FROM kg_entities WHERE owner_key = ? ORDER BY updated_at DESC LIMIT 300",
+                (owner_key,),
+            ).fetchall()
+            all_edge_rows = conn.execute(
+                "SELECT * FROM kg_edges WHERE owner_key = ? ORDER BY updated_at DESC LIMIT 600",
+                (owner_key,),
+            ).fetchall()
+
+        ents_by_id = {r["id"]: _serialize_kg_entity(r) for r in all_ent_rows}
+        edges_all = [_serialize_kg_edge(r) for r in all_edge_rows if r["from_id"] in ents_by_id and r["to_id"] in ents_by_id]
+
+        # No filter -> return most recent compact graph slice
+        if not (query or doc_id or entity_id):
+            selected_ids = list(ents_by_id.keys())[:max_nodes]
+            sel_set = set(selected_ids)
+            sel_edges = [e for e in edges_all if e["from_id"] in sel_set and e["to_id"] in sel_set]
+            return {
+                "entities": [ents_by_id[i] for i in selected_ids],
+                "edges": sel_edges,
+                "total_entities": len(ents_by_id),
+                "total_edges": len(edges_all),
+            }
+
+        # Find seed entities
+        seeds: set[str] = set()
+        if entity_id and entity_id in ents_by_id:
+            seeds.add(entity_id)
+        if doc_id:
+            for eid, ent in ents_by_id.items():
+                if ent["doc_id"] == doc_id:
+                    seeds.add(eid)
+            for ed in edges_all:
+                if ed["doc_id"] == doc_id:
+                    seeds.add(ed["from_id"])
+                    seeds.add(ed["to_id"])
+        if query:
+            ql = query.strip().lower()
+            qkey = _kg_canonical_key(query)
+            terms = [t for t in re.split(r"\s+", ql) if len(t) >= 2] or [ql]
+            for eid, ent in ents_by_id.items():
+                hay = f"{ent['name']} {ent['summary']} {' '.join(ent['aliases'])} {ent['type']}".lower()
+                if (qkey and qkey == ent["canonical_key"]) or any(t in hay for t in terms):
+                    seeds.add(eid)
+
+        # Expand 1..2 hops
+        visited = set(seeds)
+        frontier = set(seeds)
+        for _ in range(max_hops):
+            nxt: set[str] = set()
+            for ed in edges_all:
+                if ed["from_id"] in frontier and ed["to_id"] not in visited:
+                    nxt.add(ed["to_id"])
+                elif ed["to_id"] in frontier and ed["from_id"] not in visited:
+                    nxt.add(ed["from_id"])
+            visited.update(nxt)
+            frontier = nxt
+            if len(visited) >= max_nodes:
+                break
+
+        sel_ids = list(visited)[:max_nodes]
+        sel_set = set(sel_ids)
+        sel_edges = [e for e in edges_all if e["from_id"] in sel_set and e["to_id"] in sel_set]
+        return {
+            "entities": [ents_by_id[i] for i in sel_ids],
+            "edges": sel_edges,
+            "seed_ids": list(seeds),
+            "total_entities": len(ents_by_id),
+            "total_edges": len(edges_all),
+        }
+    finally:
+        conn.close()
+
+
+def set_kg_entity_status(owner_key: str, entity_id: str, status: str) -> bool:
+    if status not in ("verified", "proposed"):
+        return False
+    conn = get_db()
+    try:
+        cur = conn.execute(
+            "UPDATE kg_entities SET status = ?, updated_at = unixepoch() WHERE id = ? AND owner_key = ?",
+            (status, entity_id, owner_key),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_kg_entity(owner_key: str, entity_id: str) -> bool:
+    conn = get_db()
+    try:
+        cur = conn.execute("DELETE FROM kg_entities WHERE id = ? AND owner_key = ?", (entity_id, owner_key))
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_kg_edge(owner_key: str, edge_id: str) -> bool:
+    conn = get_db()
+    try:
+        cur = conn.execute("DELETE FROM kg_edges WHERE id = ? AND owner_key = ?", (edge_id, owner_key))
+        conn.commit()
+        return cur.rowcount > 0
     finally:
         conn.close()

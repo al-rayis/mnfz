@@ -1,0 +1,324 @@
+"""Tests for Ontology-Governed Knowledge Graph v1 (SQLite + MCP Tools + REST API + UI hooks)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import fitz  # PyMuPDF
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import auth  # noqa: E402
+import app as mnfz_app  # noqa: E402
+
+
+def _make_sample_thesis_pdf() -> bytes:
+    doc = fitz.open()
+    for pno, heading, body in [
+        (1, "Chapter 1: Bridging Ontology", "A reusable bridging ontology aligns entities across agents."),
+        (2, "Chapter 2: ORAFT Loop", "ORAFT grounds answers in the shared knowledge graph."),
+        (3, "Chapter 3: Evaluation", "Token usage drops significantly when agents query compact subgraphs."),
+    ]:
+        page = doc.new_page(width=595, height=842)
+        page.insert_text((60, 80), heading, fontsize=16)
+        page.insert_text((60, 140), body, fontsize=11)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+class TestKnowledgeGraphAndOntology(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old_db = auth.DB_PATH
+        auth.DB_PATH = os.path.join(self._tmp.name, "test_kg.db")
+        auth.init_db()
+        self.client = TestClient(mnfz_app.app)
+        self.other_client = TestClient(mnfz_app.app)
+
+    def tearDown(self):
+        auth.DB_PATH = self._old_db
+        self._tmp.cleanup()
+
+    def test_ontology_defaults_custom_rules_and_strict_validation(self):
+        # 1. Default core ontology
+        res = self.client.get("/api/kg/ontology")
+        self.assertEqual(res.status_code, 200)
+        ont = res.json()["ontology"]
+        for et in ("Document", "Concept", "Claim", "Evidence", "Method", "Question", "Note"):
+            self.assertIn(et, ont["entity_types"])
+        for rt in ("DEFINES", "SUPPORTS", "CONTRADICTS", "EXTENDS", "USES_METHOD", "ANSWERS", "CRITIQUES", "MENTIONED_IN"):
+            self.assertIn(rt, ont["relation_types"])
+
+        # 2. Strict ontology validation rejects unknown entity_type and relation_type
+        bad_e = self.client.post("/api/kg/entities", json={"name": "MNIST", "entity_type": "Dataset"})
+        self.assertEqual(bad_e.status_code, 400)
+        self.assertIn("Unknown entity_type", bad_e.json()["error"])
+
+        bad_r = self.client.post(
+            "/api/kg/edges",
+            json={"from_entity": "ORAFT", "relation_type": "EVALUATES", "to_entity": "MNIST"},
+        )
+        self.assertEqual(bad_r.status_code, 400)
+        self.assertIn("Unknown relation_type", bad_r.json()["error"])
+
+        # 3. User extends ontology with custom Dataset + EVALUATES + governance note
+        save = self.client.put(
+            "/api/kg/ontology",
+            json={
+                "custom_entity_types": ["Dataset"],
+                "custom_relation_types": ["EVALUATES"],
+                "governance_note": "Require page numbers for every Dataset and Claim.",
+            },
+        )
+        self.assertEqual(save.status_code, 200)
+        ont2 = save.json()["ontology"]
+        self.assertIn("Dataset", ont2["entity_types"])
+        self.assertIn("EVALUATES", ont2["relation_types"])
+        self.assertIn("Require page numbers", ont2["governance_note"])
+
+        # 4. Now Dataset + EVALUATES succeed!
+        ok_e = self.client.post("/api/kg/entities", json={"name": "CampusEnergy-2025", "entity_type": "Dataset", "page": 3})
+        self.assertEqual(ok_e.status_code, 200)
+        self.assertEqual(ok_e.json()["entity"]["type"], "Dataset")
+
+        ok_r = self.client.post(
+            "/api/kg/edges",
+            json={
+                "from_entity": "ORAFT",
+                "from_type": "Method",
+                "relation_type": "EVALUATES",
+                "to_entity": "CampusEnergy-2025",
+                "to_type": "Dataset",
+                "evidence_text": "Benchmarked in Chapter 3",
+                "page": 3,
+            },
+        )
+        self.assertEqual(ok_r.status_code, 200)
+        self.assertEqual(ok_r.json()["edge"]["relation"], "EVALUATES")
+
+    def test_cross_agent_mcp_collaboration_alias_dedup_and_token_saving_subgraph(self):
+        # 1. Upload a PDF so we have a real doc_id for grounded provenance
+        pdf_bytes = _make_sample_thesis_pdf()
+        ext = self.client.post("/extract", files={"file": ("thesis.pdf", pdf_bytes, "application/pdf")})
+        self.assertEqual(ext.status_code, 200)
+        doc_id = ext.json()["doc_id"]
+
+        # 2. Mint 1-link MCP Gateway
+        gw = self.client.post("/api/agent/gateway-link")
+        self.assertEqual(gw.status_code, 200)
+        token_path = "/mcp/" + gw.json()["url"].split("/mcp/")[1]
+
+        # Fresh external clients simulating Agent A (Claude) and Agent B (Gemini) with zero browser cookies
+        agent_a = TestClient(mnfz_app.app)
+        agent_b = TestClient(mnfz_app.app)
+
+        # 3. tools/list exposes all 4 KG MCP tools
+        tools_res = agent_a.post(token_path, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        self.assertEqual(tools_res.status_code, 200)
+        tool_names = {t["name"] for t in tools_res.json()["result"]["tools"]}
+        for expected in ("mnfz_get_ontology", "mnfz_kg_upsert_entity", "mnfz_kg_add_relation", "mnfz_kg_query"):
+            self.assertIn(expected, tool_names)
+
+        # 4. Agent A reads ontology first
+        ont_res = agent_a.post(
+            token_path,
+            json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "mnfz_get_ontology", "arguments": {}}},
+        )
+        self.assertEqual(ont_res.status_code, 200)
+        self.assertIn("Concept", ont_res.json()["result"]["structuredContent"]["ontology"]["entity_types"])
+
+        # 5. Agent A (Claude) adds canonical entity "ORAFT" with alias "ORAFT loop"
+        up_a = agent_a.post(
+            token_path,
+            json={
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {
+                    "name": "mnfz_kg_upsert_entity",
+                    "arguments": {
+                        "name": "ORAFT",
+                        "entity_type": "Method",
+                        "summary": "Ontology Reinforcement and Augmented Fine-Tuning.",
+                        "aliases": ["ORAFT loop"],
+                        "doc_id": doc_id,
+                        "page": 2,
+                        "quote": "ORAFT grounds answers in the shared knowledge graph.",
+                        "source_agent": "Claude",
+                        "confidence": 0.92,
+                    },
+                },
+            },
+        )
+        data_a = up_a.json()["result"]["structuredContent"]
+        self.assertTrue(data_a["ok"])
+        self.assertFalse(data_a["merged_existing"])
+        oraft_id = data_a["entity"]["id"]
+        self.assertEqual(data_a["entity"]["source_agent"], "Claude")
+        self.assertEqual(data_a["entity"]["status"], "proposed")
+        self.assertIn(f"doc={doc_id}", data_a["url"])
+        self.assertIn("page=2", data_a["url"])
+
+        # 6. Agent B (Gemini) adds info using the alias "ORAFT loop" -> must DEDUPLICATE & ENRICH, not duplicate!
+        up_b = agent_b.post(
+            token_path,
+            json={
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "mnfz_kg_upsert_entity",
+                    "arguments": {
+                        "name": "ORAFT loop",
+                        "entity_type": "Method",
+                        "summary": "Reduces hallucination by routing through ontology rules.",
+                        "source_agent": "Gemini",
+                        "confidence": 0.96,
+                    },
+                },
+            },
+        )
+        data_b = up_b.json()["result"]["structuredContent"]
+        self.assertTrue(data_b["ok"])
+        self.assertTrue(data_b["merged_existing"])
+        self.assertEqual(data_b["entity"]["id"], oraft_id)
+        self.assertIn("Ontology Reinforcement", data_b["entity"]["summary"])
+        self.assertIn("Reduces hallucination", data_b["entity"]["summary"])
+        self.assertEqual(data_b["entity"]["confidence"], 0.96)
+
+        # 7. Agent B rejects invalid entity_type with MCP isError
+        bad_mcp = agent_b.post(
+            token_path,
+            json={
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "tools/call",
+                "params": {
+                    "name": "mnfz_kg_upsert_entity",
+                    "arguments": {"name": "Foo", "entity_type": "NotInOntology"},
+                },
+            },
+        )
+        self.assertTrue(bad_mcp.json()["result"]["isError"])
+
+        # 8. Agent B links a Claim -> SUPPORTS -> "ORAFT loop" (auto-resolves to canonical ORAFT id!)
+        rel_b = agent_b.post(
+            token_path,
+            json={
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "tools/call",
+                "params": {
+                    "name": "mnfz_kg_add_relation",
+                    "arguments": {
+                        "from_entity": "Subgraph queries cut token overhead",
+                        "from_type": "Claim",
+                        "relation_type": "SUPPORTS",
+                        "to_entity": "ORAFT loop",
+                        "evidence_text": "Chapter 3 evaluation demonstrates lower token cost.",
+                        "doc_id": doc_id,
+                        "page": 3,
+                        "source_agent": "Gemini",
+                    },
+                },
+            },
+        )
+        rel_data = rel_b.json()["result"]["structuredContent"]
+        self.assertTrue(rel_data["ok"])
+        self.assertEqual(rel_data["edge"]["to_id"], oraft_id)
+        self.assertEqual(rel_data["edge"]["relation"], "SUPPORTS")
+        self.assertIn("page=3", rel_data["url"])
+
+        # Add an unrelated node so we verify 1-2 hop subgraph isolation saves tokens
+        agent_a.post(
+            token_path,
+            json={
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "tools/call",
+                "params": {
+                    "name": "mnfz_kg_upsert_entity",
+                    "arguments": {"name": "Unrelated Cooking Recipe", "entity_type": "Note", "source_agent": "Claude"},
+                },
+            },
+        )
+
+        # 9. Agent A queries compact subgraph around "ORAFT" -> gets ORAFT + Claim + SUPPORTS edge, NOT unrelated note!
+        q_res = agent_a.post(
+            token_path,
+            json={
+                "jsonrpc": "2.0",
+                "id": 8,
+                "method": "tools/call",
+                "params": {"name": "mnfz_kg_query", "arguments": {"query": "ORAFT", "hops": 1}},
+            },
+        )
+        sub = q_res.json()["result"]["structuredContent"]
+        names = {e["name"] for e in sub["entities"]}
+        self.assertIn("ORAFT", names)
+        self.assertIn("Subgraph queries cut token overhead", names)
+        self.assertNotIn("Unrelated Cooking Recipe", names)
+        self.assertEqual(len(sub["edges"]), 1)
+        self.assertEqual(sub["edges"][0]["relation"], "SUPPORTS")
+        self.assertEqual(sub["total_entities"], 3)
+
+        # 10. MCP Resources: mnfz://knowledge/ontology & mnfz://knowledge/graph
+        res_ont = agent_a.post(
+            token_path,
+            json={"jsonrpc": "2.0", "id": 9, "method": "resources/read", "params": {"uri": "mnfz://knowledge/ontology"}},
+        )
+        self.assertEqual(res_ont.status_code, 200)
+        self.assertIn("SUPPORTS", res_ont.json()["result"]["contents"][0]["text"])
+
+        res_graph = agent_a.post(
+            token_path,
+            json={"jsonrpc": "2.0", "id": 10, "method": "resources/read", "params": {"uri": "mnfz://knowledge/graph"}},
+        )
+        self.assertEqual(res_graph.status_code, 200)
+        self.assertIn("ORAFT", res_graph.json()["result"]["contents"][0]["text"])
+
+        # 11. User verifies the agent-proposed entity via REST & cross-session isolation holds
+        patch_other = self.other_client.patch(f"/api/kg/entities/{oraft_id}", json={"status": "verified"})
+        self.assertEqual(patch_other.status_code, 404)
+
+        other_graph = self.other_client.get("/api/kg/graph").json()["graph"]
+        self.assertEqual(other_graph["total_entities"], 0)
+
+        patch_ok = self.client.patch(f"/api/kg/entities/{oraft_id}", json={"status": "verified"})
+        self.assertEqual(patch_ok.status_code, 200)
+
+        del_ok = self.client.delete(f"/api/kg/entities/{oraft_id}")
+        self.assertEqual(del_ok.status_code, 200)
+        after = self.client.get("/api/kg/graph").json()["graph"]
+        self.assertFalse(any(e["id"] == oraft_id for e in after["entities"]))
+        self.assertEqual(len(after["edges"]), 0)  # Cascading delete of attached edges
+
+    def test_index_html_has_knowledge_graph_and_ontology_ui_hooks(self):
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("Hermes", html)
+        for marker in (
+            'id="agentOpenKgBtn"',
+            'id="kgModalOverlay"',
+            'id="kgTabGraph"',
+            'id="kgTabOntology"',
+            'function openKgModal(',
+            'function closeKgModal(',
+            'function buildKgSvgMarkup(',
+            'function submitKgAddEntity(',
+            'function submitKgAddEdge(',
+            'function submitKgOntologySave(',
+            'function verifyKgEntity(',
+        ):
+            self.assertIn(marker, html, f"Missing Knowledge Graph UI marker in index.html: {marker}")
+
+
+if __name__ == "__main__":
+    unittest.main()

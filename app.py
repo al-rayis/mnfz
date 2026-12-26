@@ -1242,6 +1242,73 @@ _MCP_TOOLS = [
             },
         },
     },
+    {
+        "name": "mnfz_get_ontology",
+        "description": "Get the compact Mnfz bridging ontology (~150 tokens): allowed entity types, allowed relation types, user custom types, and provenance governance rules. Call this once before writing to the Knowledge Graph.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "space_id": {"type": "string", "description": "Optional workspace ID to include workspace-specific custom ontology rules"},
+            },
+        },
+    },
+    {
+        "name": "mnfz_kg_upsert_entity",
+        "description": "Add or enrich a canonical entity in Mnfz's shared Knowledge Graph (validated against the ontology, with automatic alias deduplication so collaborating agents enrich the same node instead of duplicating).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Canonical entity name (e.g. 'ORAFT', 'Bridging Ontology')"},
+                "entity_type": {"type": "string", "description": "Valid ontology entity type (e.g. Concept, Claim, Evidence, Method, Question, Document, Note, or custom)"},
+                "summary": {"type": "string", "description": "Concise 1-2 sentence synthesis"},
+                "aliases": {"type": "array", "items": {"type": "string"}, "description": "Alternative names/acronyms for cross-agent deduplication"},
+                "space_id": {"type": "string"},
+                "doc_id": {"type": "string", "description": "Source PDF doc_id for provenance"},
+                "page": {"type": "integer", "description": "Source PDF page number"},
+                "quote": {"type": "string", "description": "Optional short grounding quote"},
+                "source_agent": {"type": "string", "description": "Collaborating agent name (e.g. Claude, Gemini, Codex, Muse)"},
+                "confidence": {"type": "number", "description": "0.0 to 1.0"},
+            },
+            "required": ["name", "entity_type"],
+        },
+    },
+    {
+        "name": "mnfz_kg_add_relation",
+        "description": "Connect two entities in Mnfz's Knowledge Graph with an ontology-validated directed edge (e.g. SUPPORTS, CONTRADICTS, DEFINES, CRITIQUES) plus PDF page provenance. Accepts entity IDs or names (auto-resolves aliases).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "from_entity": {"type": "string", "description": "Source entity ID (kge_...) or canonical name"},
+                "relation_type": {"type": "string", "description": "Valid ontology relation (DEFINES, SUPPORTS, CONTRADICTS, EXTENDS, USES_METHOD, ANSWERS, CRITIQUES, MENTIONED_IN, or custom)"},
+                "to_entity": {"type": "string", "description": "Target entity ID (kge_...) or canonical name"},
+                "from_type": {"type": "string", "description": "Entity type if from_entity needs to be created (default Concept)"},
+                "to_type": {"type": "string", "description": "Entity type if to_entity needs to be created (default Concept)"},
+                "evidence_text": {"type": "string", "description": "Short rationale/evidence for this edge"},
+                "space_id": {"type": "string"},
+                "doc_id": {"type": "string"},
+                "page": {"type": "integer"},
+                "quote": {"type": "string"},
+                "source_agent": {"type": "string"},
+                "confidence": {"type": "number"},
+            },
+            "required": ["from_entity", "relation_type", "to_entity"],
+        },
+    },
+    {
+        "name": "mnfz_kg_query",
+        "description": "Query a compact, token-saving 1-2 hop Knowledge Graph subgraph around a concept, entity, or document. Use this BEFORE reading full PDF pages to save tokens and see what other agents have already contributed.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Concept, term, or question keywords"},
+                "space_id": {"type": "string"},
+                "doc_id": {"type": "string"},
+                "entity_id": {"type": "string"},
+                "hops": {"type": "integer", "default": 2},
+                "limit": {"type": "integer", "default": 30},
+            },
+        },
+    },
 ]
 
 
@@ -1335,6 +1402,68 @@ def _mcp_execute_tool(owner: str, name: str, args: dict) -> dict:
             n["url"] = _mcp_abs(n.get("deep_link", ""))
         return {"count": len(notes), "notes": notes}
 
+    if name == "mnfz_get_ontology":
+        sid = str(args.get("space_id") or "").strip()
+        return {"ontology": auth.get_kg_ontology(owner, space_id=sid)}
+
+    if name == "mnfz_kg_upsert_entity":
+        try:
+            ent, merged = auth.upsert_kg_entity(
+                owner_key=owner,
+                name=str(args.get("name") or ""),
+                entity_type=str(args.get("entity_type") or "Concept"),
+                summary=str(args.get("summary") or ""),
+                aliases=args.get("aliases") if isinstance(args.get("aliases"), list) else [],
+                space_id=str(args.get("space_id") or ""),
+                doc_id=str(args.get("doc_id") or ""),
+                page=args.get("page"),
+                quote=str(args.get("quote") or ""),
+                source_agent=str(args.get("source_agent") or "agent"),
+                confidence=float(args.get("confidence") if args.get("confidence") is not None else 0.9),
+            )
+            ent["url"] = _mcp_abs(ent.get("deep_link", ""))
+            return {"ok": True, "merged_existing": merged, "entity": ent, "url": ent["url"]}
+        except ValueError as ve:
+            return {"error": str(ve)}
+
+    if name == "mnfz_kg_add_relation":
+        try:
+            edge = auth.add_kg_edge(
+                owner_key=owner,
+                from_entity=str(args.get("from_entity") or ""),
+                relation_type=str(args.get("relation_type") or ""),
+                to_entity=str(args.get("to_entity") or ""),
+                evidence_text=str(args.get("evidence_text") or ""),
+                space_id=str(args.get("space_id") or ""),
+                doc_id=str(args.get("doc_id") or ""),
+                page=args.get("page"),
+                quote=str(args.get("quote") or ""),
+                source_agent=str(args.get("source_agent") or "agent"),
+                confidence=float(args.get("confidence") if args.get("confidence") is not None else 0.9),
+                from_type=str(args.get("from_type") or "Concept"),
+                to_type=str(args.get("to_type") or "Concept"),
+            )
+            edge["url"] = _mcp_abs(edge.get("deep_link", ""))
+            return {"ok": True, "edge": edge, "url": edge["url"]}
+        except ValueError as ve:
+            return {"error": str(ve)}
+
+    if name == "mnfz_kg_query":
+        sub = auth.query_kg_subgraph(
+            owner_key=owner,
+            query=str(args.get("query") or ""),
+            space_id=str(args.get("space_id") or ""),
+            doc_id=str(args.get("doc_id") or ""),
+            entity_id=str(args.get("entity_id") or ""),
+            hops=int(args.get("hops") or 2),
+            limit=int(args.get("limit") or 30),
+        )
+        for ent in sub.get("entities") or []:
+            ent["url"] = _mcp_abs(ent.get("deep_link", ""))
+        for ed in sub.get("edges") or []:
+            ed["url"] = _mcp_abs(ed.get("deep_link", ""))
+        return sub
+
     raise KeyError(f"Unknown tool: {name}")
 
 
@@ -1359,8 +1488,10 @@ def _mcp_handle_rpc_item(owner: str, msg: dict) -> dict | None:
                 "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}},
                 "serverInfo": {"name": "mnfz-agent-gateway", "version": "1.0.0"},
                 "instructions": (
-                    "Mnfz Agent Gateway: read the user's PDFs, chapters, workspaces, and study notes, "
-                    "and pin new notes straight onto PDF pages via mnfz_pin_note. Always share the returned clickable Mnfz page URL."
+                    "Mnfz Agent Gateway: use the shared ontology-governed Knowledge Graph as the token-saving source of truth! "
+                    "Call mnfz_get_ontology once to see valid types/relations, call mnfz_kg_query before reading full PDF pages to see what other agents already know, "
+                    "write grounded facts with mnfz_kg_upsert_entity / mnfz_kg_add_relation (always include doc_id + page + source_agent), "
+                    "and pin margin notes with mnfz_pin_note. Always share the returned clickable Mnfz page URL."
                 ),
             },
         }
@@ -1394,11 +1525,23 @@ def _mcp_handle_rpc_item(owner: str, msg: dict) -> dict | None:
         spaces = auth.list_spaces(owner)
         resources = [
             {
+                "uri": "mnfz://knowledge/ontology",
+                "name": "Mnfz Bridging Ontology",
+                "description": "Allowed entity types, relation types, custom domain rules, and governance rules.",
+                "mimeType": "application/json",
+            },
+            {
+                "uri": "mnfz://knowledge/graph",
+                "name": "Mnfz Knowledge Graph",
+                "description": "Compact shared Knowledge Graph (entities, edges, provenance) across collaborating agents.",
+                "mimeType": "application/json",
+            },
+            {
                 "uri": "mnfz://knowledge/summary",
                 "name": "Mnfz Knowledge Summary",
                 "description": "Overview of all Workspaces, PDFs, and recent notes in Mnfz.",
                 "mimeType": "application/json",
-            }
+            },
         ]
         for sp in spaces:
             resources.append({
@@ -1410,7 +1553,11 @@ def _mcp_handle_rpc_item(owner: str, msg: dict) -> dict | None:
         return {"jsonrpc": "2.0", "id": msg_id, "result": {"resources": resources}}
     if method == "resources/read":
         uri = str(params.get("uri") or "")
-        if uri == "mnfz://knowledge/summary":
+        if uri == "mnfz://knowledge/ontology":
+            payload = auth.get_kg_ontology(owner)
+        elif uri == "mnfz://knowledge/graph":
+            payload = auth.query_kg_subgraph(owner, limit=50)
+        elif uri == "mnfz://knowledge/summary":
             payload = {
                 "workspaces": auth.list_spaces(owner),
                 "documents": auth.list_owner_docs_summary(owner),
@@ -1566,6 +1713,149 @@ async def mcp_gateway_post(request: Request, path_token: str = "", authorization
     if res is None:
         return Response(status_code=202, headers=_MCP_SECURITY_HEADERS)
     return JSONResponse(res, headers=_MCP_SECURITY_HEADERS)
+
+
+# ── Knowledge Graph & Ontology REST API (UI + Direct Agent Collaboration) ────
+
+class KgOntologySaveRequest(BaseModel):
+    space_id: str = ""
+    custom_entity_types: list[str] = []
+    custom_relation_types: list[str] = []
+    governance_note: str = ""
+
+
+class KgEntityRequest(BaseModel):
+    name: str
+    entity_type: str = "Concept"
+    summary: str = ""
+    aliases: list[str] = []
+    space_id: str = ""
+    doc_id: str = ""
+    page: int | None = None
+    quote: str = ""
+    source_agent: str = "user"
+    confidence: float = 0.9
+
+
+class KgEdgeRequest(BaseModel):
+    from_entity: str
+    relation_type: str
+    to_entity: str
+    from_type: str = "Concept"
+    to_type: str = "Concept"
+    evidence_text: str = ""
+    space_id: str = ""
+    doc_id: str = ""
+    page: int | None = None
+    quote: str = ""
+    source_agent: str = "user"
+    confidence: float = 0.9
+
+
+class KgStatusPatchRequest(BaseModel):
+    status: str
+
+
+@app.get("/api/kg/ontology")
+async def api_get_kg_ontology(request: Request, space_id: str = "", authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    return _attach_sid_if_minted({"ontology": auth.get_kg_ontology(owner, space_id=space_id)}, request, minted)
+
+
+@app.put("/api/kg/ontology")
+async def api_save_kg_ontology(req: KgOntologySaveRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    ont = auth.save_kg_ontology(
+        owner,
+        space_id=req.space_id,
+        custom_entity_types=req.custom_entity_types,
+        custom_relation_types=req.custom_relation_types,
+        governance_note=req.governance_note,
+    )
+    return _attach_sid_if_minted({"ok": True, "ontology": ont}, request, minted)
+
+
+@app.get("/api/kg/graph")
+async def api_get_kg_graph(
+    request: Request,
+    space_id: str = "",
+    q: str = "",
+    doc_id: str = "",
+    entity_id: str = "",
+    hops: int = 2,
+    limit: int = 40,
+    authorization: str | None = Header(None),
+):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    sub = auth.query_kg_subgraph(owner, query=q, space_id=space_id, doc_id=doc_id, entity_id=entity_id, hops=hops, limit=limit)
+    return _attach_sid_if_minted({"graph": sub, "ontology": auth.get_kg_ontology(owner, space_id=space_id)}, request, minted)
+
+
+@app.post("/api/kg/entities")
+async def api_upsert_kg_entity(req: KgEntityRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    try:
+        ent, merged = auth.upsert_kg_entity(
+            owner_key=owner,
+            name=req.name,
+            entity_type=req.entity_type,
+            summary=req.summary,
+            aliases=req.aliases,
+            space_id=req.space_id,
+            doc_id=req.doc_id,
+            page=req.page,
+            quote=req.quote,
+            source_agent=req.source_agent,
+            confidence=req.confidence,
+        )
+        return _attach_sid_if_minted({"ok": True, "merged": merged, "entity": ent}, request, minted)
+    except ValueError as ve:
+        return _attach_sid_if_minted({"error": str(ve)}, request, minted, status_code=400)
+
+
+@app.patch("/api/kg/entities/{entity_id}")
+async def api_patch_kg_entity(entity_id: str, req: KgStatusPatchRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    ok = auth.set_kg_entity_status(owner, entity_id, req.status)
+    return _attach_sid_if_minted({"ok": ok}, request, minted, status_code=200 if ok else 404)
+
+
+@app.delete("/api/kg/entities/{entity_id}")
+async def api_delete_kg_entity(entity_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    ok = auth.delete_kg_entity(owner, entity_id)
+    return _attach_sid_if_minted({"ok": ok}, request, minted)
+
+
+@app.post("/api/kg/edges")
+async def api_add_kg_edge(req: KgEdgeRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    try:
+        edge = auth.add_kg_edge(
+            owner_key=owner,
+            from_entity=req.from_entity,
+            relation_type=req.relation_type,
+            to_entity=req.to_entity,
+            evidence_text=req.evidence_text,
+            space_id=req.space_id,
+            doc_id=req.doc_id,
+            page=req.page,
+            quote=req.quote,
+            source_agent=req.source_agent,
+            confidence=req.confidence,
+            from_type=req.from_type,
+            to_type=req.to_type,
+        )
+        return _attach_sid_if_minted({"ok": True, "edge": edge}, request, minted)
+    except ValueError as ve:
+        return _attach_sid_if_minted({"error": str(ve)}, request, minted, status_code=400)
+
+
+@app.delete("/api/kg/edges/{edge_id}")
+async def api_delete_kg_edge(edge_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    ok = auth.delete_kg_edge(owner, edge_id)
+    return _attach_sid_if_minted({"ok": ok}, request, minted)
 
 
 # ── Mnfz Desktop waitlist ─────────────────────────────────────────────────────

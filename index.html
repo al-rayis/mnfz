@@ -968,6 +968,23 @@
         .agent-send-circle{width:38px;height:38px;border-radius:999px;border:none;background:var(--m3-primary);color:#fff;cursor:pointer;display:grid;place-items:center;flex-shrink:0}
         .agent-send-circle:hover{filter:brightness(1.06)}
 
+        /* Interactive Knowledge Graph & Ontology Explorer Modal */
+        .kg-tabs{display:flex;gap:6px;margin-bottom:12px}
+        .kg-tab{padding:6px 14px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-sub);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+        .kg-tab.active{background:var(--m3-primary-container);color:var(--m3-primary);border-color:var(--m3-primary)}
+        .kg-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(240px,1fr);gap:14px}
+        @media (max-width: 820px){.kg-layout{grid-template-columns:1fr}}
+        .kg-canvas-box{border-radius:14px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant);min-height:330px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+        .kg-canvas-box svg{width:100%;height:340px;display:block}
+        .kg-node{cursor:pointer}
+        .kg-node rect{transition:filter .15s ease,stroke-width .15s ease}
+        .kg-node:hover rect{filter:brightness(0.96)}
+        .kg-chip-row{display:flex;flex-wrap:wrap;gap:6px}
+        .kg-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--m3-surface);border:1px solid var(--m3-outline-variant);color:var(--m3-text)}
+        .kg-chip-dot{width:8px;height:8px;border-radius:999px;flex-shrink:0}
+        .kg-mini-form{display:grid;grid-template-columns:1fr 120px;gap:6px}
+        .kg-mini-form input,.kg-mini-form select,.kg-mini-form textarea{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:9px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12px}
+
         /* ── Word overlay ── */
         .word-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:auto;z-index:3}
         .word-box{position:absolute;cursor:pointer;border-radius:2px;
@@ -5454,6 +5471,10 @@
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                             <button type="button" class="m3-btn text sm" id="agentClearChatBtn" onclick="clearStandaloneAgentChat()" title="New conversation">↺</button>
+                            <button type="button" class="m3-btn tonal sm" id="agentOpenKgBtn" onclick="openKgModal()" style="display:inline-flex;align-items:center;gap:6px">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5 11 15.2M15.5 7.5 13 15.2M9 6h6"/></svg>
+                                <span id="agentOpenKgLbl">Knowledge Graph</span>
+                            </button>
                             <button type="button" class="m3-btn tonal sm" id="agentConnectOthersBtn" onclick="openAgentGatewayModal()" style="display:inline-flex;align-items:center;gap:6px">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                                 <span id="agentConnectOthersLbl">Connect Agents</span>
@@ -9053,6 +9074,8 @@ window.addEventListener('keydown', e => {
         if (mm && mm.classList.contains('open')) { closeMindMapModal(); e.preventDefault(); return; }
         const st = document.getElementById('statsModalOverlay');
         if (st && st.classList.contains('open')) { closeStatsModal(); e.preventDefault(); return; }
+        const kg = document.getElementById('kgModalOverlay');
+        if (kg && kg.classList.contains('open')) { closeKgModal(); e.preventDefault(); return; }
         const gw = document.getElementById('agentGatewayModalOverlay');
         if (gw && gw.classList.contains('open')) { closeAgentGatewayModal(); e.preventDefault(); return; }
         const wa = document.getElementById('whatsappModalOverlay');
@@ -10477,6 +10500,7 @@ function applyAppLang(lang) {
     setTxt('spacesOpenAgentBtn', isAr ? 'فتح الوكيل' : 'Open Agent');
     setTxt('spacesNewBtn', isAr ? '+ مساحة عمل جديدة' : '+ New Workspace');
     setTxt('agentCanvasTitle', isAr ? 'وكيل منفذ' : 'Mnfz Agent');
+    setTxt('agentOpenKgLbl', isAr ? 'خريطة المعرفة' : 'Knowledge Graph');
     setTxt('agentConnectOthersLbl', isAr ? 'ربط الوكلاء (MCP)' : 'Connect Agents');
     setTxt('agentConnectWhatsappLbl', isAr ? 'ربط واتساب' : 'Connect WhatsApp');
     setTxt('agentRecentHeading', isAr ? 'القراءات الأخيرة' : 'Recent Readings');
@@ -15363,13 +15387,31 @@ async function sendStandaloneAgentMessage(explicitText = '', fromVoice = false) 
         } catch (_) {}
     }
 
-    // 2. Conversational coaching / synthesis across active workspace or library notes
+    // 2. Conversational coaching / synthesis grounded in compact Knowledge Graph + notes (saves tokens!)
     try {
         let notesList = [];
+        let kgSummary = '';
         try {
             const q = spaceId ? `?space_id=${encodeURIComponent(spaceId)}` : (docId ? `?doc_id=${encodeURIComponent(docId)}` : '');
             const nr = await fetch(`/api/notes${q}`, { credentials: 'same-origin', headers: _workspaceHeaders() });
             if (nr.ok) { const nd = await nr.json(); notesList = Array.isArray(nd.notes) ? nd.notes : []; }
+        } catch (_) {}
+        try {
+            const kq = new URLSearchParams({ q: raw, limit: '12' });
+            if (spaceId) kq.set('space_id', spaceId);
+            const kr = await fetch(`/api/kg/graph?${kq.toString()}`, { credentials: 'same-origin', headers: _workspaceHeaders() });
+            if (kr.ok) {
+                const kd = await kr.json();
+                const g = kd.graph || {};
+                const ents = g.entities || [];
+                const edges = g.edges || [];
+                if (ents.length) {
+                    const nameById = Object.fromEntries(ents.map(e => [e.id, `${e.type}:${e.name}`]));
+                    const eLines = ents.slice(0, 8).map(e => `- [${e.type}] ${e.name}${e.page ? ` (p.${e.page})` : ''}: ${e.summary || ''}`);
+                    const rLines = edges.slice(0, 8).map(ed => `- ${nameById[ed.from_id] || ed.from_id} --${ed.relation}--> ${nameById[ed.to_id] || ed.to_id}`);
+                    kgSummary = 'Knowledge Graph Subgraph:\n' + eLines.concat(rLines).join('\n') + '\n\n';
+                }
+            }
         } catch (_) {}
         const ctxName = (spaceDetail && spaceDetail.name) || (currentFileName || 'Mnfz Library');
         const res = await fetch('/study-buddy/chat', {
@@ -15379,7 +15421,7 @@ async function sendStandaloneAgentMessage(explicitText = '', fromVoice = false) 
             body: JSON.stringify({
                 message: raw,
                 paragraph: `Mnfz Agent context: ${ctxName}. Active documents: ${getAttachableSpaceDocs().map(d => d.fileName).join(', ') || 'None'}.`,
-                page_text: notesList.slice(0, 15).map(n => `[Page ${n.page}] ${n.text}`).join('\n'),
+                page_text: (kgSummary + notesList.slice(0, 12).map(n => `[Page ${n.page}] ${n.text}`).join('\n')).slice(0, 3500),
                 doc_title: ctxName,
                 page: 1,
                 notes: notesList.slice(0, 12).map(n => ({ page: n.page, quote: n.chapter_hint || n.quote || '', text: n.text || '' })),
@@ -15730,6 +15772,342 @@ async function renderAgentGatewayModal() {
         </div>
     `;
 }
+
+/* ── Interactive Knowledge Graph & Ontology Explorer ── */
+var _kgActiveTab = 'graph';
+var _kgData = { entities: [], edges: [], total_entities: 0, total_edges: 0 };
+var _kgOntology = { entity_types: ['Document','Concept','Claim','Evidence','Method','Question','Note'], relation_types: ['DEFINES','SUPPORTS','CONTRADICTS','EXTENDS','USES_METHOD','ANSWERS','CRITIQUES','MENTIONED_IN'], custom_entity_types: [], custom_relation_types: [], governance_note: '' };
+var _kgSelectedId = '';
+var _kgQuery = '';
+
+const _KG_TYPE_COLORS = {
+    Concept: '#1a73e8',
+    Claim: '#e37400',
+    Evidence: '#188038',
+    Method: '#9334e6',
+    Question: '#d93025',
+    Document: '#475569',
+    Note: '#b45309',
+};
+
+function kgColorForType(t) {
+    return _KG_TYPE_COLORS[t] || '#00897b';
+}
+
+async function openKgModal(tab = 'graph') {
+    const ov = document.getElementById('kgModalOverlay');
+    if (!ov) return;
+    _kgActiveTab = tab;
+    ov.classList.add('open');
+    await refreshKgData();
+}
+
+function closeKgModal() {
+    const ov = document.getElementById('kgModalOverlay');
+    if (ov) ov.classList.remove('open');
+}
+
+function switchKgTab(tab) {
+    _kgActiveTab = tab;
+    renderKgModal();
+}
+
+async function refreshKgData() {
+    const params = new URLSearchParams({ limit: '40' });
+    if (_activeSpaceId) params.set('space_id', _activeSpaceId);
+    if (_kgQuery) params.set('q', _kgQuery);
+    try {
+        const res = await fetch(`/api/kg/graph?${params.toString()}`, { credentials: 'same-origin', headers: _workspaceHeaders() });
+        if (res.ok) {
+            const d = await res.json();
+            _kgData = d.graph || _kgData;
+            _kgOntology = d.ontology || _kgOntology;
+            if (_kgSelectedId && !(_kgData.entities || []).some(e => e.id === _kgSelectedId)) {
+                _kgSelectedId = '';
+            }
+            if (!_kgSelectedId && (_kgData.entities || []).length) {
+                _kgSelectedId = _kgData.entities[0].id;
+            }
+        }
+    } catch (_) {}
+    renderKgModal();
+}
+
+async function submitKgAddEntity(e) {
+    if (e) e.preventDefault();
+    const isAr = document.documentElement.lang === 'ar';
+    const name = (document.getElementById('kgAddEntName')?.value || '').trim();
+    const etype = document.getElementById('kgAddEntType')?.value || 'Concept';
+    const summary = (document.getElementById('kgAddEntSum')?.value || '').trim();
+    if (!name) return;
+    try {
+        const res = await fetch('/api/kg/entities', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({
+                name,
+                entity_type: etype,
+                summary,
+                space_id: _activeSpaceId || '',
+                doc_id: currentDocId || '',
+                page: currentDocId ? (currentPage || visiblePage || 1) : null,
+                source_agent: 'user',
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok) { setStatus(data.error || 'Error', 'err'); return; }
+        _kgSelectedId = data.entity ? data.entity.id : '';
+        setStatus(isAr ? `تم حفظ الكيان «${name}» في خريطة المعرفة.` : `Saved "${name}" to your Knowledge Graph.`, 'ok');
+        await refreshKgData();
+    } catch (_) {}
+}
+
+async function submitKgAddEdge(e) {
+    if (e) e.preventDefault();
+    const isAr = document.documentElement.lang === 'ar';
+    const fromE = (document.getElementById('kgEdgeFrom')?.value || '').trim();
+    const rel = document.getElementById('kgEdgeRel')?.value || 'SUPPORTS';
+    const toE = (document.getElementById('kgEdgeTo')?.value || '').trim();
+    if (!fromE || !toE) return;
+    try {
+        const res = await fetch('/api/kg/edges', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({
+                from_entity: fromE,
+                relation_type: rel,
+                to_entity: toE,
+                space_id: _activeSpaceId || '',
+                doc_id: currentDocId || '',
+                page: currentDocId ? (currentPage || visiblePage || 1) : null,
+                source_agent: 'user',
+            }),
+        });
+        const data = await res.json();
+        if (!res.ok) { setStatus(data.error || 'Error', 'err'); return; }
+        setStatus(isAr ? 'تم ربط الكيانين في خريطة المعرفة.' : `Connected via ${rel}.`, 'ok');
+        await refreshKgData();
+    } catch (_) {}
+}
+
+async function verifyKgEntity(id) {
+    try {
+        await fetch(`/api/kg/entities/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({ status: 'verified' }),
+        });
+        await refreshKgData();
+    } catch (_) {}
+}
+
+async function deleteKgEntityById(id) {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!confirm(isAr ? 'حذف هذا الكيان وعلاقاته من خريطة المعرفة؟' : 'Remove this entity and its edges from your Knowledge Graph?')) return;
+    try {
+        await fetch(`/api/kg/entities/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+        });
+        if (_kgSelectedId === id) _kgSelectedId = '';
+        await refreshKgData();
+    } catch (_) {}
+}
+
+async function submitKgOntologySave(e) {
+    if (e) e.preventDefault();
+    const isAr = document.documentElement.lang === 'ar';
+    const ce = (document.getElementById('kgCustomEntInp')?.value || '').split(',').map(x => x.trim()).filter(Boolean);
+    const cr = (document.getElementById('kgCustomRelInp')?.value || '').split(',').map(x => x.trim()).filter(Boolean);
+    const gov = (document.getElementById('kgGovNoteInp')?.value || '').trim();
+    try {
+        const res = await fetch('/api/kg/ontology', {
+            method: 'PUT',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({
+                space_id: _activeSpaceId || '',
+                custom_entity_types: ce,
+                custom_relation_types: cr,
+                governance_note: gov,
+            }),
+        });
+        if (res.ok) {
+            setStatus(isAr ? 'تم حفظ قواعد الأنطولوجيا لجميع الوكلاء.' : 'Saved Ontology & Governance rules for all collaborating agents.', 'ok');
+            await refreshKgData();
+        }
+    } catch (_) {}
+}
+
+function buildKgSvgMarkup(entities, edges, selectedId) {
+    const W = 540, H = 340, cx = W / 2, cy = H / 2;
+    const n = entities.length;
+    if (!n) return '';
+    const pos = {};
+    entities.forEach((ent, i) => {
+        if (n === 1) {
+            pos[ent.id] = { x: cx, y: cy };
+        } else {
+            const ang = (2 * Math.PI * i) / n - Math.PI / 2;
+            const rx = Math.min(200, 90 + n * 16);
+            const ry = Math.min(126, 65 + n * 10);
+            pos[ent.id] = { x: cx + rx * Math.cos(ang), y: cy + ry * Math.sin(ang) };
+        }
+    });
+    const edgeSvg = edges.map(ed => {
+        const a = pos[ed.from_id], b = pos[ed.to_id];
+        if (!a || !b) return '';
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        return `
+            <g>
+                <line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="var(--m3-outline)" stroke-width="1.6" stroke-opacity="0.7" marker-end="url(#kgArrow)"/>
+                <rect x="${(mx - 36).toFixed(1)}" y="${(my - 9).toFixed(1)}" width="72" height="16" rx="8" fill="var(--m3-surface)" stroke="var(--m3-outline-variant)" stroke-width="0.9"/>
+                <text x="${mx.toFixed(1)}" y="${(my + 2.5).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--m3-sub)">${esc(ed.relation.slice(0, 12))}</text>
+            </g>`;
+    }).join('');
+    const nodeSvg = entities.map(ent => {
+        const p = pos[ent.id];
+        const col = kgColorForType(ent.type);
+        const sel = ent.id === selectedId;
+        const label = ent.name.length > 18 ? ent.name.slice(0, 17) + '…' : ent.name;
+        const w = Math.max(88, Math.min(148, label.length * 6.8 + 26));
+        return `
+            <g class="kg-node" onclick="_kgSelectedId='${esc(ent.id)}';renderKgModal()">
+                <rect x="${(p.x - w / 2).toFixed(1)}" y="${(p.y - 18).toFixed(1)}" width="${w.toFixed(1)}" height="36" rx="11" fill="var(--m3-surface)" stroke="${col}" stroke-width="${sel ? 2.8 : 1.6}"/>
+                <circle cx="${(p.x - w / 2 + 12).toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="${col}"/>
+                <text x="${(p.x - w / 2 + 22).toFixed(1)}" y="${(p.y - 2).toFixed(1)}" font-size="10.5" font-weight="700" fill="var(--m3-text)">${esc(label)}</text>
+                <text x="${(p.x - w / 2 + 22).toFixed(1)}" y="${(p.y + 10).toFixed(1)}" font-size="8.5" fill="var(--m3-sub)">${esc(ent.type)}${ent.status === 'verified' ? ' ✓' : ''}</text>
+            </g>`;
+    }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Knowledge Graph">
+        <defs><marker id="kgArrow" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--m3-outline)"/></marker></defs>
+        ${edgeSvg}${nodeSvg}
+    </svg>`;
+}
+
+function renderKgModal() {
+    const body = document.getElementById('kgModalBody');
+    if (!body) return;
+    const isAr = document.documentElement.lang === 'ar';
+    setTxt('kgModalHeading', isAr ? 'خريطة المعرفة والأنطولوجيا المشتركة' : 'Shared Knowledge Graph & Ontology');
+    setTxt('kgModalSub', isAr
+        ? 'مصدر الحقيقة المشترك بين وكيل منفذ وكل الوكلاء المتصلين — يقلّل استهلاك الرموز ويربط كل فكرة بصفحتها في PDF.'
+        : 'One ontology-governed source of truth shared across Mnfz Agent and all connected agents — saving tokens and grounding every fact to its PDF page.');
+    setTxt('kgCloseBtn', isAr ? 'إغلاق' : 'Close');
+
+    const tabsHtml = `
+        <div class="kg-tabs" role="tablist">
+            <button type="button" class="kg-tab ${_kgActiveTab === 'graph' ? 'active' : ''}" id="kgTabGraph" onclick="switchKgTab('graph')">${isAr ? 'خريطة المعرفة' : 'Knowledge Graph'} (${_kgData.total_entities || 0})</button>
+            <button type="button" class="kg-tab ${_kgActiveTab === 'ontology' ? 'active' : ''}" id="kgTabOntology" onclick="switchKgTab('ontology')">${isAr ? 'الأنطولوجيا والقواعد' : 'Ontology & Rules'}</button>
+        </div>
+    `;
+
+    if (_kgActiveTab === 'ontology') {
+        const ont = _kgOntology;
+        body.innerHTML = `
+            ${tabsHtml}
+            <div style="display:flex;flex-direction:column;gap:12px;font-size:13px">
+                <div class="space-panel" style="padding:12px 14px;gap:8px">
+                    <strong>${isAr ? 'أنواع الكيانات المعتمدة (Core + Custom)' : 'Allowed Entity Types (Core + Custom)'}</strong>
+                    <div class="kg-chip-row">${(ont.entity_types || []).map(t => `<span class="kg-chip"><span class="kg-chip-dot" style="background:${kgColorForType(t)}"></span>${esc(t)}</span>`).join('')}</div>
+                </div>
+                <div class="space-panel" style="padding:12px 14px;gap:8px">
+                    <strong>${isAr ? 'أنواع العلاقات المعتمدة' : 'Allowed Relation Types'}</strong>
+                    <div class="kg-chip-row">${(ont.relation_types || []).map(r => `<span class="kg-chip">${esc(r)}</span>`).join('')}</div>
+                </div>
+                <form class="space-panel" style="padding:12px 14px;gap:8px" onsubmit="submitKgOntologySave(event)">
+                    <strong>${isAr ? 'تخصيص الأنطولوجيا حسب احتياجك' : 'Customize Ontology Rules for Your Research'}</strong>
+                    <label style="font-size:12px;color:var(--m3-sub)">${isAr ? 'أنواع كيانات إضافية (مفصولة بفاصلة، مثلاً: Dataset, Metric, Fallacy)' : 'Custom entity types (comma-separated, e.g. Dataset, Metric, Fallacy)'}</label>
+                    <input id="kgCustomEntInp" type="text" value="${esc((ont.custom_entity_types || []).join(', '))}" style="padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
+                    <label style="font-size:12px;color:var(--m3-sub)">${isAr ? 'علاقات إضافية (مثلاً: EVALUATES, CITES)' : 'Custom relation types (comma-separated, e.g. EVALUATES, CITES)'}</label>
+                    <input id="kgCustomRelInp" type="text" value="${esc((ont.custom_relation_types || []).join(', '))}" style="padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
+                    <label style="font-size:12px;color:var(--m3-sub)">${isAr ? 'قاعدة الحوكمة لجميع الوكلاء' : 'Governance instruction sent to all connected agents'}</label>
+                    <textarea id="kgGovNoteInp" rows="2" style="padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px">${esc(ont.governance_note || '')}</textarea>
+                    <div style="display:flex;justify-content:flex-end">
+                        <button type="submit" class="m3-btn filled sm" id="kgSaveOntBtn">${isAr ? 'حفظ قواعد الأنطولوجيا' : 'Save Ontology Rules'}</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        return;
+    }
+
+    const ents = _kgData.entities || [];
+    const edges = _kgData.edges || [];
+    const selected = ents.find(e => e.id === _kgSelectedId) || null;
+    const entNameById = Object.fromEntries(ents.map(e => [e.id, e.name]));
+    const etOpts = (_kgOntology.entity_types || []).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    const relOpts = (_kgOntology.relation_types || []).map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+
+    const inspectorHtml = selected
+        ? `<div class="space-panel" style="padding:12px 14px;gap:8px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <span class="kg-chip"><span class="kg-chip-dot" style="background:${kgColorForType(selected.type)}"></span>${esc(selected.type)}</span>
+                <span style="font-size:11px;color:var(--m3-sub)">${esc(selected.source_agent)} · ${Math.round((selected.confidence || 0.9) * 100)}%</span>
+            </div>
+            <strong style="font-size:15px" dir="auto">${esc(selected.name)}</strong>
+            ${selected.aliases && selected.aliases.length ? `<div style="font-size:11.5px;color:var(--m3-muted)">Aliases: ${esc(selected.aliases.join(', '))}</div>` : ''}
+            ${selected.summary ? `<div style="font-size:12.5px;color:var(--m3-text);line-height:1.5" dir="auto">${esc(selected.summary)}</div>` : ''}
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">
+                ${selected.doc_id ? `<button type="button" class="m3-btn tonal sm" onclick="closeKgModal();openDocAtDeepLink('${esc(selected.doc_id)}', ${Number(selected.page || 1)})">${isAr ? `صفحة ${selected.page || 1} ←` : `Open Page ${selected.page || 1} →`}</button>` : ''}
+                ${selected.status !== 'verified' ? `<button type="button" class="m3-btn tonal sm" onclick="verifyKgEntity('${esc(selected.id)}')">${isAr ? 'تأكيد ✓' : 'Verify ✓'}</button>` : `<span style="font-size:11.5px;font-weight:700;color:#188038">✓ ${isAr ? 'مؤكّد' : 'Verified'}</span>`}
+                <button type="button" class="m3-btn text sm" onclick="deleteKgEntityById('${esc(selected.id)}')">${isAr ? 'حذف' : 'Delete'}</button>
+            </div>
+            ${edges.filter(ed => ed.from_id === selected.id || ed.to_id === selected.id).map(ed => `
+                <div style="font-size:11.5px;padding:6px 8px;border-radius:8px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant)">
+                    <strong>${esc(entNameById[ed.from_id] || ed.from_id)}</strong>
+                    <span style="color:var(--m3-primary);font-weight:700"> —${esc(ed.relation)}→ </span>
+                    <strong>${esc(entNameById[ed.to_id] || ed.to_id)}</strong>
+                    <span style="color:var(--m3-muted)"> (${esc(ed.source_agent)})</span>
+                </div>
+            `).join('')}
+           </div>`
+        : `<div class="space-panel" style="padding:12px 14px;font-size:12.5px;color:var(--m3-sub)">
+            ${isAr ? 'أضف كياناً أدناه أو اربط أي وكيل (Claude / Gemini / Codex) عبر «ربط الوكلاء» لتبدأ خريطة المعرفة بالنمو تلقائياً.' : 'Add an entity below — or paste your 1-link MCP Gateway into Claude, Gemini, or Codex — and watch your shared Knowledge Graph grow automatically.'}
+           </div>`;
+
+    body.innerHTML = `
+        ${tabsHtml}
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+            <input id="kgSearchInput" type="text" value="${esc(_kgQuery)}" placeholder="${isAr ? 'ابحث في خريطة المعرفة (1-2 قفزة)…' : 'Filter subgraph by concept, claim, or keyword…'}" onkeydown="if(event.key==='Enter'){_kgQuery=this.value.trim();refreshKgData();}" style="flex:1;padding:8px 12px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
+            <button type="button" class="m3-btn tonal sm" onclick="_kgQuery=(document.getElementById('kgSearchInput')?.value||'').trim();refreshKgData()">${isAr ? 'بحث' : 'Filter'}</button>
+        </div>
+        <div class="kg-layout">
+            <div class="kg-canvas-box">
+                ${ents.length ? buildKgSvgMarkup(ents, edges, _kgSelectedId) : `<div style="padding:24px;text-align:center;color:var(--m3-muted);font-size:13px">${isAr ? 'خريطة المعرفة فارغة حالياً — أضف أول مفهوم أو ادعاء.' : 'Your Knowledge Graph is ready — add your first Concept or Claim, or let a connected agent contribute.'}</div>`}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px">
+                ${inspectorHtml}
+                <form class="space-panel" style="padding:10px 12px;gap:6px" onsubmit="submitKgAddEntity(event)">
+                    <strong style="font-size:12.5px">${isAr ? '+ إضافة كيان' : '+ Add Entity'}</strong>
+                    <div class="kg-mini-form">
+                        <input id="kgAddEntName" type="text" dir="auto" placeholder="${isAr ? 'الاسم (مثلاً: ORAFT)' : 'Name (e.g. ORAFT)'}" />
+                        <select id="kgAddEntType">${etOpts}</select>
+                    </div>
+                    <div style="display:flex;gap:6px">
+                        <input id="kgAddEntSum" type="text" dir="auto" placeholder="${isAr ? 'ملخص قصير (اختياري)' : 'Short summary (optional)'}" style="flex:1;padding:7px 9px;border-radius:9px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12px" />
+                        <button type="submit" class="m3-btn filled sm" id="kgAddEntBtn">${isAr ? 'إضافة' : 'Add'}</button>
+                    </div>
+                </form>
+                <form class="space-panel" style="padding:10px 12px;gap:6px" onsubmit="submitKgAddEdge(event)">
+                    <strong style="font-size:12.5px">${isAr ? '+ ربط بعلاقة' : '+ Add Relation'}</strong>
+                    <div style="display:grid;grid-template-columns:1fr 110px 1fr;gap:5px">
+                        <input id="kgEdgeFrom" type="text" dir="auto" placeholder="${isAr ? 'من' : 'From'}" style="padding:6px 8px;border-radius:8px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:11.5px" />
+                        <select id="kgEdgeRel" style="padding:6px 4px;border-radius:8px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:11px">${relOpts}</select>
+                        <input id="kgEdgeTo" type="text" dir="auto" placeholder="${isAr ? 'إلى' : 'To'}" style="padding:6px 8px;border-radius:8px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:11.5px" />
+                    </div>
+                    <div style="display:flex;justify-content:flex-end">
+                        <button type="submit" class="m3-btn tonal sm" id="kgAddEdgeBtn">${isAr ? 'ربط' : 'Connect'}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    `;
+}
 </script>
 
 <!-- Floating / Hovering Reading Progress & Bigger Eaten-Apple Widget -->
@@ -15969,6 +16347,23 @@ async function renderAgentGatewayModal() {
         <div class="trust-body" id="trustModalBody"></div>
         <div style="display:flex;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--m3-outline-variant);margin-top:12px">
             <button type="button" class="m3-btn filled sm" id="trustCloseBtn" onclick="closeTrustModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Shared Knowledge Graph & Ontology Explorer Modal -->
+<div class="vc-modal-overlay" id="kgModalOverlay" onclick="if(event.target===this)closeKgModal()">
+    <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="kgModalHeading" style="max-width:920px">
+        <div class="vc-modal-head">
+            <div>
+                <h2 id="kgModalHeading">Shared Knowledge Graph &amp; Ontology</h2>
+                <div class="vc-sub" id="kgModalSub">One ontology-governed source of truth shared across Mnfz Agent and all connected agents — saving tokens and grounding every fact to its PDF page.</div>
+            </div>
+            <button type="button" class="m3-btn sm" onclick="closeKgModal()" aria-label="Close">✕</button>
+        </div>
+        <div id="kgModalBody"></div>
+        <div style="display:flex;justify-content:flex-end;padding-top:12px;margin-top:12px;border-top:1px solid var(--m3-outline-variant)">
+            <button type="button" class="m3-btn filled sm" id="kgCloseBtn" onclick="closeKgModal()">Close</button>
         </div>
     </div>
 </div>
