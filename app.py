@@ -1941,8 +1941,8 @@ def _agent_onboarding_prompt_md(origin: str) -> str:
     return "\n".join([
         "# Mnfz & Mnjm — External Client Integration Reference",
         "",
-        "Mnfz is a PDF reading library with page-anchored notes, paired with **Mnjm**, a user-owned, ontology-governed Knowledge Graph.",
-        "Any external AI assistant, MCP client, or HTTP tool can connect to a user's workspace using either standard **MCP OAuth 2.1** or **Device Pairing** — without ever pasting a secret token into chat.",
+        "Mnfz is a **PDF reading library and agent harness** designed to help AI agents help users read deeply, understand books and papers, anchor notes to exact PDF pages, and collaborate through **Mnjm** (a user-owned, ontology-governed Knowledge Graph).",
+        "Any external AI assistant, MCP client, or HTTP tool can connect to a user's workspace using **MCP OAuth 2.1**, **Device Pairing**, or the **web workspace** — without ever pasting a secret token into chat.",
         "",
         "---",
         "",
@@ -2001,6 +2001,12 @@ def _agent_onboarding_prompt_md(origin: str) -> str:
         f"- `POST {origin}/api/kg/entities` — Add or merge an entity",
         f"- `POST {origin}/api/kg/edges` — Connect two entities",
         f"- `GET {origin}/api/spaces` / `POST {origin}/api/notes` — Workspaces and anchored PDF notes",
+        "",
+        "---",
+        "",
+        "## 4. Direct Web Workspace (for Browser-Only Assistants)",
+        "",
+        f"Assistants that cannot add custom MCP servers or send raw HTTP POST requests can work directly with the user inside the web workspace at `{origin}/` (opening PDFs, searching pages, pinning margin notes, and viewing/editing **Mnjm**).",
     ])
 
 
@@ -2009,7 +2015,7 @@ async def agent_connect_onboarding(request: Request):
     """Public, zero-secret agent onboarding prompt & pairing instructions."""
     origin = _mcp_public_origin(request)
     md = _agent_onboarding_prompt_md(origin)
-    return Response(content=md, media_type="text/markdown; charset=utf-8", headers={"Cache-Control": "public, max-age=120"})
+    return Response(content=md, media_type="text/markdown; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 
 class AgentPairStartRequest(BaseModel):
