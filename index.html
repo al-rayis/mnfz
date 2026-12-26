@@ -14430,9 +14430,41 @@ function highlightStickyNoteCard(noteId) {
     });
 }
 
+function getAttachableSpaceDocs() {
+    const out = [];
+    const seen = new Set();
+    if (currentDocId && (currentDocMeta || currentFileName)) {
+        seen.add(currentDocId);
+        out.push({
+            id: currentDocId,
+            serverDocId: serverPdfDocId || (currentDocMeta && currentDocMeta.serverDocId) || '',
+            fileName: (currentDocMeta && currentDocMeta.fileName) || currentFileName || currentDocId,
+            totalPages: pdfPages.length || (currentDocMeta && currentDocMeta.totalPages) || 0,
+        });
+    }
+    for (const it of (libraryItems || [])) {
+        if (it && it.id && !seen.has(it.id)) {
+            seen.add(it.id);
+            out.push(it);
+        }
+    }
+    return out;
+}
+
 async function openDocAtDeepLink(docId, pageNum = 1, noteId = '') {
     const isAr = document.documentElement.lang === 'ar';
     const targetPage = Math.max(1, Number(pageNum) || 1);
+    if (pdfPages.length && (currentDocId === docId || (serverPdfDocId && serverPdfDocId === docId))) {
+        const clamped = Math.max(1, Math.min(targetPage, pdfPages.length));
+        showReaderView();
+        await renderPageInto(clamped);
+        setActivePage(clamped, true);
+        pinVisiblePage(clamped, 1600);
+        pageInput.value = clamped;
+        await pullAndMergeServerNotes(currentDocId);
+        if (noteId) highlightStickyNoteCard(noteId);
+        return true;
+    }
     const match = (libraryItems || []).find(it => it.id === docId || it.serverDocId === docId);
     if (!match) {
         setStatus(
@@ -14526,7 +14558,7 @@ async function deleteSpaceById(spaceId) {
 
 async function attachLibraryDocToActiveSpace(docId) {
     if (!_activeSpaceId || !docId) return;
-    const item = (libraryItems || []).find(it => it.id === docId);
+    const item = getAttachableSpaceDocs().find(it => it.id === docId);
     try {
         await fetch(`/api/spaces/${encodeURIComponent(_activeSpaceId)}/docs`, {
             method: 'POST',
@@ -14610,8 +14642,9 @@ async function renderSpacesView(skipFetch = false) {
     }
     if (_activeSpaceId && _activeSpaceDetail) {
         const sp = _activeSpaceDetail;
+        const allDocs = getAttachableSpaceDocs();
         const attachedIds = new Set((sp.docs || []).map(d => d.doc_id));
-        const unattachedLib = (libraryItems || []).filter(it => !attachedIds.has(it.id));
+        const unattachedLib = allDocs.filter(it => !attachedIds.has(it.id));
         const docsHtml = (sp.docs && sp.docs.length)
             ? sp.docs.map(d => `
                 <div class="space-doc-row">
@@ -14634,11 +14667,11 @@ async function renderSpacesView(skipFetch = false) {
 
         const pinDocOpts = (sp.docs && sp.docs.length)
             ? sp.docs.map(d => `<option value="${esc(d.doc_id)}">${esc((d.filename || d.doc_id).replace(/\.pdf$/i, ''))}</option>`).join('')
-            : (libraryItems || []).map(it => `<option value="${esc(it.id)}">${esc((it.fileName || it.id).replace(/\.pdf$/i, ''))}</option>`).join('');
+            : allDocs.map(it => `<option value="${esc(it.id)}">${esc((it.fileName || it.id).replace(/\.pdf$/i, ''))}</option>`).join('');
 
         const notesHtml = (sp.notes && sp.notes.length)
             ? sp.notes.map(n => {
-                const docLabel = (n.filename || (libraryItems.find(it => it.id === n.doc_id)?.fileName) || n.doc_id).replace(/\.pdf$/i, '');
+                const docLabel = (n.filename || (allDocs.find(it => it.id === n.doc_id)?.fileName) || n.doc_id).replace(/\.pdf$/i, '');
                 const srcTag = (n.source && n.source !== 'user')
                     ? `<span class="m3-note-src">${n.source === 'voice_note' ? (isAr ? 'صوتية' : 'Voice') : (n.source === 'hermes' ? 'Hermes' : (isAr ? 'الوكيل' : 'Agent'))}</span>`
                     : '';
