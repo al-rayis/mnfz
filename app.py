@@ -906,6 +906,255 @@ def download_hermes_skill_zip():
     )
 
 
+# ── Server-Managed WhatsApp Bridge (Zero-Setup Non-Technical UX) ─────────────
+
+_WA_BOT_NUMBER = re.sub(r"[^\d]", "", os.environ.get("MNFZ_WHATSAPP_NUMBER", ""))
+_WA_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "mnfz-whatsapp-verify")
+_WA_ACCESS_TOKEN = os.environ.get("WHATSAPP_ACCESS_TOKEN", "")
+_WA_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
+_PUBLIC_BASE_URL = (os.environ.get("MNFZ_PUBLIC_URL") or "https://mnfz.tech").rstrip("/")
+
+_WA_NOTE_INTENT_RE = re.compile(
+    r"(?:add|pin|save|put|write|create)\s+(?:a\s+)?note|(?:أضف|ثبّت|ثبت|سجّل|سجل|اكتب)\s+ملاحظة",
+    re.IGNORECASE,
+)
+_WA_TARGET_RE = re.compile(
+    r"(?:chapter|ch\.?|section|part|page|p\.?|الفصل|الباب|صفحة)\s*"
+    r"([0-9٠-٩]+(?:\.[0-9٠-٩]+)?|one|two|three|four|five|six|seven|eight|nine|ten|"
+    r"الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)",
+    re.IGNORECASE,
+)
+
+
+def _wa_build_status_payload(owner: str) -> dict:
+    info = auth.get_whatsapp_link(owner)
+    if not info.get("link_code"):
+        info = auth.create_or_refresh_whatsapp_code(owner)
+    from urllib.parse import quote
+    bot_num = _WA_BOT_NUMBER
+    wa_link = f"https://wa.me/{bot_num}?text={quote(info['link_code'])}" if bot_num and info.get("link_code") else ""
+    return {
+        "status": info.get("status", "disconnected"),
+        "phone": info.get("phone", ""),
+        "link_code": info.get("link_code", ""),
+        "bot_number": ("+" + bot_num) if bot_num else "",
+        "wa_link": wa_link,
+        "gateway_configured": bool(bot_num),
+    }
+
+
+def _handle_whatsapp_message(owner_key: str, text: str, doc_id_override: str = "", space_id_override: str = "") -> dict:
+    """Process an incoming WhatsApp text/voice message for an authenticated Mnfz owner."""
+    raw = (text or "").strip()
+    is_ar = bool(re.search(r"[\u0600-\u06FF]", raw))
+    if not raw:
+        return {"reply": "أرسل ملاحظة أو سؤالاً عن كتبك." if is_ar else "Send a note or question about your books."}
+
+    latest = auth.get_latest_owner_doc(owner_key) or {}
+    target_doc = (doc_id_override or latest.get("doc_id") or "").strip()
+    target_space = (space_id_override or latest.get("space_id") or "").strip()
+
+    # 1. Pin note to chapter or page directly onto the PDF margin!
+    if _WA_NOTE_INTENT_RE.search(raw):
+        if not target_doc:
+            return {
+                "reply": (
+                    "افتح ملف PDF في mnfz.tech أولاً لأثبّت ملاحظتك على الصفحة المناسبة."
+                    if is_ar
+                    else "Open a PDF on mnfz.tech first so I know which book to pin your note onto."
+                ),
+            }
+        m_target = _WA_TARGET_RE.search(raw)
+        target_raw = m_target.group(0).strip() if m_target else ""
+        is_page = bool(re.match(r"^(?:page|p\.?|صفحة)", target_raw, re.IGNORECASE))
+        ar_digits = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+        pure_page = int(m_target.group(1).translate(ar_digits).split(".")[0]) if (is_page and m_target and re.search(r"[0-9٠-٩]", m_target.group(1))) else None
+        if ":" in raw and raw.index(":") < len(raw) - 2:
+            note_body = raw.split(":", 1)[1].strip()
+        else:
+            note_body = _WA_NOTE_INTENT_RE.sub("", raw)
+            if target_raw:
+                note_body = note_body.replace(target_raw, "", 1)
+            note_body = re.sub(r"^\s*(?:to|on|for|about|in|على|في|عن|لـ|ل)\s+", "", note_body, flags=re.I).strip() or raw
+
+        note, resolved_ch = auth.upsert_anchored_note(
+            owner_key=owner_key,
+            doc_id=target_doc,
+            page=pure_page,
+            chapter_hint="" if pure_page else target_raw,
+            text=note_body,
+            source="whatsapp",
+            space_id=target_space,
+        )
+        abs_url = f"{_PUBLIC_BASE_URL}{note['deep_link']}"
+        ch_part = f" ({resolved_ch})" if resolved_ch else (f" ({target_raw})" if target_raw else "")
+        reply = (
+            f"تم تثبيت ملاحظتك على صفحة {note['page']}{ch_part} في منفذ:\n{abs_url}"
+            if is_ar
+            else f"Pinned your note to Page {note['page']}{ch_part} in Mnfz:\n{abs_url}"
+        )
+        return {"reply": reply, "note": note, "deep_link": note["deep_link"], "url": abs_url}
+
+    # 2. Search across spaces or list recent notes
+    spaces = auth.list_spaces(owner_key)
+    for sp in spaces[:3]:
+        hits = auth.search_space_content(owner_key, sp["id"], raw, limit=3)
+        if hits:
+            lines = [f"نتائج من «{sp['name']}»:" if is_ar else f"Matches in \"{sp['name']}\":"]
+            for h in hits:
+                lines.append(f"• Page {h['page']}: {h['snippet'][:140]}...\n  {_PUBLIC_BASE_URL}{h['deep_link']}")
+            return {"reply": "\n".join(lines), "hits": hits}
+
+    # 3. Fallback: friendly study reply with latest notes context
+    notes = auth.list_anchored_notes(owner_key, doc_id=target_doc)[:5]
+    if notes:
+        top = notes[0]
+        abs_url = f"{_PUBLIC_BASE_URL}{top['deep_link']}"
+        reply = (
+            f"لديك {len(notes)} ملاحظات محفوظة. أحدثها في صفحة {top['page']}:\n«{top['text'][:140]}»\nافتحها هنا: {abs_url}"
+            if is_ar
+            else f"You have {len(notes)} saved notes. Latest on Page {top['page']}:\n\"{top['text'][:140]}\"\nOpen in Mnfz: {abs_url}"
+        )
+        return {"reply": reply, "url": abs_url}
+
+    return {
+        "reply": (
+            "أنا وكيل منفذ! أرسل مثلاً: «أضف ملاحظة للفصل 6: مراجعة النتائج» وسأثبتها على صفحة الـ PDF وأرسل لك الرابط."
+            if is_ar
+            else "I'm your Mnfz Agent! Try sending: \"Add a note to Chapter 6: check the methodology\" and I'll pin it directly to your PDF page with a link."
+        ),
+    }
+
+
+def _send_meta_whatsapp_reply(to_phone: str, message_text: str) -> None:
+    if not (_WA_ACCESS_TOKEN and _WA_PHONE_NUMBER_ID and to_phone):
+        return
+    import urllib.request
+    digits = re.sub(r"[^\d]", "", to_phone)
+    url = f"https://graph.facebook.com/v20.0/{_WA_PHONE_NUMBER_ID}/messages"
+    payload = json.dumps({
+        "messaging_product": "whatsapp",
+        "to": digits,
+        "type": "text",
+        "text": {"body": message_text[:4000]},
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=payload, method="POST",
+        headers={"Authorization": f"Bearer {_WA_ACCESS_TOKEN}", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15):
+            pass
+    except Exception as exc:
+        log.warning("Meta WhatsApp reply failed: %s", exc)
+
+
+class WhatsAppConnectRequest(BaseModel):
+    phone: str = ""
+
+
+class WhatsAppTestRequest(BaseModel):
+    message: str
+    doc_id: str = ""
+    space_id: str = ""
+
+
+@app.get("/api/whatsapp/status")
+async def api_whatsapp_status(request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    return _attach_sid_if_minted(_wa_build_status_payload(owner), request, minted)
+
+
+@app.post("/api/whatsapp/connect")
+async def api_whatsapp_connect(req: WhatsAppConnectRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    phone = (req.phone or "").strip()
+    if phone and not auth._normalize_phone(phone):
+        return _attach_sid_if_minted({"error": "Please enter a valid WhatsApp phone number with country code (e.g. +44... or +966...)."}, request, minted, status_code=400)
+    auth.create_or_refresh_whatsapp_code(owner, phone_hint=phone)
+    return _attach_sid_if_minted({"ok": True, **_wa_build_status_payload(owner)}, request, minted)
+
+
+@app.delete("/api/whatsapp/disconnect")
+async def api_whatsapp_disconnect(request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    auth.disconnect_whatsapp_link(owner)
+    return _attach_sid_if_minted({"ok": True, **_wa_build_status_payload(owner)}, request, minted)
+
+
+@app.post("/api/whatsapp/test")
+async def api_whatsapp_test(req: WhatsAppTestRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    res = _handle_whatsapp_message(owner, req.message, doc_id_override=req.doc_id, space_id_override=req.space_id)
+    return _attach_sid_if_minted({"ok": True, **res}, request, minted)
+
+
+@app.get("/api/whatsapp/webhook")
+async def api_whatsapp_webhook_verify(request: Request):
+    """Meta WhatsApp Cloud API webhook verification handshake."""
+    mode = request.query_params.get("hub.mode", "")
+    token = request.query_params.get("hub.verify_token", "")
+    challenge = request.query_params.get("hub.challenge", "")
+    if mode == "subscribe" and token == _WA_VERIFY_TOKEN:
+        return Response(content=challenge, media_type="text/plain")
+    raise HTTPException(status_code=403, detail="Invalid verify token")
+
+
+@app.post("/api/whatsapp/webhook")
+async def api_whatsapp_webhook_incoming(request: Request):
+    """Handles both Meta WhatsApp Cloud API JSON payloads and Twilio WhatsApp form webhooks."""
+    ctype = (request.headers.get("content-type") or "").lower()
+    incoming: list[tuple[str, str]] = []
+    is_twilio = False
+
+    if "application/x-www-form-urlencoded" in ctype or "multipart/form-data" in ctype:
+        is_twilio = True
+        form = await request.form()
+        from_raw = str(form.get("From") or "").replace("whatsapp:", "").strip()
+        body_txt = str(form.get("Body") or "").strip()
+        if from_raw and body_txt:
+            incoming.append((from_raw, body_txt))
+    else:
+        try:
+            data = await request.json()
+        except Exception:
+            return JSONResponse({"ok": False, "error": "Invalid payload"}, status_code=400)
+        for entry in (data.get("entry") or []):
+            for ch in (entry.get("changes") or []):
+                val = ch.get("value") or {}
+                for msg in (val.get("messages") or []):
+                    sender = str(msg.get("from") or "")
+                    txt = (msg.get("text") or {}).get("body") or ""
+                    if sender and txt:
+                        incoming.append((sender, txt))
+
+    replies = []
+    for sender, body_txt in incoming:
+        code_m = re.search(r"\bLINK-[A-Z0-9]{6}\b", body_txt.upper())
+        if code_m:
+            linked_owner = auth.verify_whatsapp_link_code(sender, code_m.group(0))
+            if linked_owner:
+                rep = "Connected to Mnfz! Send any message like 'Add a note to Chapter 6: ...' and it will appear right on your PDF page."
+            else:
+                rep = "That linking code was not recognized or has expired. Open Connect WhatsApp in mnfz.tech to get a fresh code."
+        else:
+            owner_key = auth.resolve_whatsapp_owner(sender)
+            if not owner_key:
+                rep = f"Your WhatsApp isn't linked to Mnfz yet. Visit {_PUBLIC_BASE_URL} and tap Connect WhatsApp to link in one step."
+            else:
+                rep = _handle_whatsapp_message(owner_key, body_txt).get("reply", "")
+        replies.append((sender, rep))
+        if not is_twilio and rep:
+            _send_meta_whatsapp_reply(sender, rep)
+
+    if is_twilio:
+        from xml.sax.saxutils import escape as xml_escape
+        msg_xml = xml_escape(replies[0][1]) if replies else ""
+        twiml = f'<?xml version="1.0" encoding="UTF-8"?><Response><Message>{msg_xml}</Message></Response>' if msg_xml else '<?xml version="1.0" encoding="UTF-8"?><Response/>'
+        return Response(content=twiml, media_type="application/xml")
+    return {"ok": True, "processed": len(replies), "replies": [r for _, r in replies]}
+
+
 # ── Mnfz Desktop waitlist ─────────────────────────────────────────────────────
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")

@@ -933,22 +933,36 @@
         .agent-quick-chip{padding:4px 10px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-sub);font:inherit;font-size:11.5px;cursor:pointer}
         .agent-quick-chip:hover{border-color:var(--m3-primary);color:var(--m3-primary)}
 
-        /* Dedicated Standalone Mnfz Agent Experience */
-        .agent-standalone{display:none;flex-direction:column;height:calc(100vh - 156px);min-height:460px;max-width:860px;width:100%;margin:0 auto;padding:6px 4px 12px;box-sizing:border-box}
-        .agent-standalone.show{display:flex}
+        /* Dedicated Standalone Mnfz Agent Experience (Default Landing Page) */
+        .agent-standalone{display:none;grid-template-columns:minmax(0,1fr) 290px;gap:20px;height:calc(100vh - 154px);min-height:480px;max-width:1160px;width:100%;margin:0 auto;padding:6px 4px 12px;box-sizing:border-box}
+        .agent-standalone.show{display:grid}
+        @media (max-width: 960px){.agent-standalone{grid-template-columns:1fr;height:auto}}
+        .agent-main-col{display:flex;flex-direction:column;min-width:0;min-height:460px}
+        .agent-recent-col{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant);overflow-y:auto;max-height:100%}
+        .agent-recent-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+        .agent-recent-hdr h3{margin:0;font-size:14px;font-weight:700;color:var(--m3-text)}
+        .agent-recent-list{display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto}
+        .agent-recent-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:12px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant);cursor:pointer;text-align:start;transition:border-color .15s ease,transform .15s ease}
+        .agent-recent-item:hover{border-color:var(--m3-primary);transform:translateY(-1px)}
+        .agent-recent-icon{width:34px;height:40px;border-radius:8px;background:var(--m3-primary-container);color:var(--m3-primary);font-size:10px;font-weight:800;display:grid;place-items:center;flex-shrink:0;overflow:hidden}
+        .agent-recent-icon img{width:100%;height:100%;object-fit:cover}
+        .agent-recent-meta{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+        .agent-recent-title{font-size:13px;font-weight:600;color:var(--m3-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .agent-recent-sub{font-size:11.5px;color:var(--m3-sub)}
+        .agent-recent-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--m3-outline-variant);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--m3-muted)}
         .agent-top-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 0 12px;border-bottom:1px solid var(--m3-outline-variant)}
-        .agent-ctx-select{padding:6px 11px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface-container-low);color:var(--m3-text);font:inherit;font-size:12.5px;font-weight:600;max-width:230px}
+        .agent-ctx-select{padding:6px 11px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface-container-low);color:var(--m3-text);font:inherit;font-size:12.5px;font-weight:600;max-width:220px}
         .agent-feed{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:18px 4px}
-        .agent-hero{margin:auto;text-align:center;max-width:540px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 12px}
-        .agent-hero h2{margin:0;font-size:24px;font-weight:700;color:var(--m3-text);letter-spacing:-0.01em}
-        .agent-hero p{margin:0;font-size:14px;color:var(--m3-sub);line-height:1.55}
+        .agent-hero{margin:auto;text-align:center;max-width:540px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 12px}
+        .agent-hero h2{margin:0;font-size:23px;font-weight:700;color:var(--m3-text);letter-spacing:-0.01em}
+        .agent-hero p{margin:0;font-size:13.5px;color:var(--m3-sub);line-height:1.55}
         .agent-starter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;margin-top:8px}
         @media (max-width: 720px){.agent-starter-grid{grid-template-columns:1fr}}
         .agent-starter-card{text-align:start;padding:12px 14px;border-radius:14px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface-container-low);color:var(--m3-text);font:inherit;font-size:12.5px;line-height:1.45;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
         .agent-starter-card:hover{border-color:var(--m3-primary);transform:translateY(-1px)}
         .agent-starter-card strong{display:block;font-size:13px;margin-bottom:3px;color:var(--m3-primary)}
         .agent-composer-wrap{padding-top:10px}
-        .agent-composer{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;border-radius:999px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant);box-shadow:0 4px 18px rgba(15,23,42,.06)}
+        .agent-composer{display:flex;align-items:center;gap:6px;padding:7px 8px 7px 10px;border-radius:999px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant);box-shadow:0 4px 18px rgba(15,23,42,.06)}
         .agent-composer:focus-within{border-color:var(--m3-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--m3-primary) 14%,transparent)}
         .agent-composer input{flex:1;border:none;background:transparent;color:var(--m3-text);font:inherit;font-size:14px;outline:none;padding:6px 4px}
         .agent-send-circle{width:38px;height:38px;border-radius:999px;border:none;background:var(--m3-primary);color:#fff;cursor:pointer;display:grid;place-items:center;flex-shrink:0}
@@ -5300,21 +5314,7 @@
         </button>
 
         <nav class="m3-rail-nav">
-            <button class="m3-rail-dest active" id="railDestAll" type="button" onclick="showLibraryHome();setLibraryFilter('all')">
-                <span class="m3-rail-pill">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
-                </span>
-                <span class="m3-rail-lbl" id="railLblAll">Library</span>
-            </button>
-
-            <button class="m3-rail-dest" id="railDestBooks" type="button" onclick="showLibraryHome();setLibraryFilter('books')">
-                <span class="m3-rail-pill">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                </span>
-                <span class="m3-rail-lbl" id="railLblBooks">Books</span>
-            </button>
-
-            <button class="m3-rail-dest" id="railDestSpaces" type="button" onclick="showLibraryHome();setLibraryFilter('agent')">
+            <button class="m3-rail-dest active" id="railDestSpaces" type="button" onclick="showLibraryHome();setLibraryFilter('agent')">
                 <span class="m3-rail-pill" style="overflow:visible">
                     <svg class="mnfz-bot-svg" width="24" height="26" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-3px">
                         <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
@@ -5328,6 +5328,20 @@
                     </svg>
                 </span>
                 <span class="m3-rail-lbl" id="railLblSpaces">Agent</span>
+            </button>
+
+            <button class="m3-rail-dest" id="railDestAll" type="button" onclick="showLibraryHome();setLibraryFilter('all')">
+                <span class="m3-rail-pill">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+                </span>
+                <span class="m3-rail-lbl" id="railLblAll">Library</span>
+            </button>
+
+            <button class="m3-rail-dest" id="railDestBooks" type="button" onclick="showLibraryHome();setLibraryFilter('books')">
+                <span class="m3-rail-pill">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                </span>
+                <span class="m3-rail-lbl" id="railLblBooks">Books</span>
             </button>
 
             <button class="m3-rail-dest" id="railDestVoices" type="button" onclick="showLibraryHome();setLibraryFilter('voices')">
@@ -5415,44 +5429,65 @@
                 <div id="spacesViewBody"></div>
             </section>
 
-            <!-- Dedicated Standalone Mnfz Agent Canvas (distinct full-screen agent experience) -->
-            <section class="agent-standalone" id="agentStandaloneView" aria-label="Mnfz Agent">
-                <div class="agent-top-bar">
-                    <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                        <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-4px">
-                            <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
-                            <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
-                            <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
-                            <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g>
-                            <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g>
-                            <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
-                            <rect x="11.5" y="28" width="25" height="4.2" rx="2.1" fill="rgba(255,255,255,0.52)"/>
-                            <g class="bot-eye-group"><circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/><circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/></g>
-                            <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
-                        </svg>
-                        <strong id="agentCanvasTitle" style="font-size:17px">Mnfz Agent</strong>
-                        <select id="agentContextSelect" class="agent-ctx-select" onchange="onAgentContextChange(this.value)" aria-label="Agent workspace context"></select>
+            <!-- Dedicated Standalone Mnfz Agent Canvas (Default Home Experience: Agent + Upload PDF + Recent Readings Column) -->
+            <section class="agent-standalone show" id="agentStandaloneView" aria-label="Mnfz Agent">
+                <div class="agent-main-col">
+                    <div class="agent-top-bar">
+                        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-4px">
+                                <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
+                                <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
+                                <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                                <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g>
+                                <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g>
+                                <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
+                                <rect x="11.5" y="28" width="25" height="4.2" rx="2.1" fill="rgba(255,255,255,0.52)"/>
+                                <g class="bot-eye-group"><circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/><circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/></g>
+                                <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
+                            </svg>
+                            <strong id="agentCanvasTitle" style="font-size:17px">Mnfz Agent</strong>
+                            <select id="agentContextSelect" class="agent-ctx-select" onchange="onAgentContextChange(this.value)" aria-label="Agent workspace context"></select>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                            <button type="button" class="m3-btn text sm" id="agentClearChatBtn" onclick="clearStandaloneAgentChat()" title="New conversation">↺</button>
+                            <button type="button" class="m3-btn tonal sm" id="agentConnectWhatsappBtn" onclick="openWhatsappConnectModal()" style="display:inline-flex;align-items:center;gap:6px">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#188038" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                                <span id="agentConnectWhatsappLbl">Connect WhatsApp</span>
+                            </button>
+                        </div>
                     </div>
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                        <button type="button" class="m3-btn text sm" id="agentClearChatBtn" onclick="clearStandaloneAgentChat()" title="New conversation">↺</button>
-                        <button type="button" class="m3-btn tonal sm" id="agentConnectWhatsappBtn" onclick="openWhatsappConnectModal()" style="display:inline-flex;align-items:center;gap:6px">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#188038" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                            <span id="agentConnectWhatsappLbl">Connect WhatsApp</span>
-                        </button>
+                    <div class="agent-feed" id="agentStandaloneFeed"></div>
+                    <div class="agent-composer-wrap">
+                        <form class="agent-composer" onsubmit="event.preventDefault();sendStandaloneAgentMessage()">
+                            <button type="button" class="agent-mic-btn" id="agentUploadInlineBtn" onclick="openFileChooser()" title="Upload PDF to read" aria-label="Upload PDF">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                            </button>
+                            <button type="button" class="agent-mic-btn" id="agentStandaloneMicBtn" onclick="toggleStandaloneAgentVoice()" title="Speak a voice note to Mnfz Agent" aria-label="Voice input">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                            </button>
+                            <input id="agentStandaloneInput" type="text" dir="auto" placeholder="Message Mnfz Agent — e.g. 'Add a note to Chapter 6: ...' or upload a PDF" />
+                            <button type="submit" class="agent-send-circle" id="agentStandaloneSendBtn" aria-label="Send message">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                            </button>
+                        </form>
                     </div>
                 </div>
-                <div class="agent-feed" id="agentStandaloneFeed"></div>
-                <div class="agent-composer-wrap">
-                    <form class="agent-composer" onsubmit="event.preventDefault();sendStandaloneAgentMessage()">
-                        <button type="button" class="agent-mic-btn" id="agentStandaloneMicBtn" onclick="toggleStandaloneAgentVoice()" title="Speak a voice note to Mnfz Agent" aria-label="Voice input">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
-                        </button>
-                        <input id="agentStandaloneInput" type="text" dir="auto" placeholder="Message Mnfz Agent — e.g. 'Add a note to Chapter 6: ...' or ask about your books" />
-                        <button type="submit" class="agent-send-circle" id="agentStandaloneSendBtn" aria-label="Send message">
-                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-                        </button>
-                    </form>
-                </div>
+
+                <!-- Right Column: Upload PDF + Recent Readings List -->
+                <aside class="agent-recent-col" id="agentRecentCol" aria-label="Recent Readings">
+                    <div class="agent-recent-hdr">
+                        <h3 id="agentRecentHeading">Recent Readings</h3>
+                        <button type="button" class="m3-btn filled sm" id="agentUploadPdfBtn" onclick="openFileChooser()">+ Upload PDF</button>
+                    </div>
+                    <div class="agent-recent-list" id="agentRecentList"></div>
+                    <div class="agent-recent-foot">
+                        <button type="button" class="m3-trust-link" id="agentWorkspacesLink" onclick="setLibraryFilter('all')">Library &amp; Workspaces</button>
+                        <span style="display:inline-flex;gap:8px">
+                            <button type="button" class="m3-trust-link" onclick="openTrustModal('privacy')">Privacy</button>
+                            <button type="button" class="m3-trust-link" onclick="openTrustModal('help')">Help</button>
+                        </span>
+                    </div>
+                </aside>
             </section>
 
             <!-- Shelf 3: Saved Voice Profiles (shown in Voices view) -->
@@ -5927,7 +5962,7 @@ const LIBRARY_META_STORE = 'pdfMeta';
 const LIBRARY_BLOB_STORE = 'pdfBlob';
 const LIBRARY_LIMIT = 18;
 let libraryItems = [];
-let libraryFilter = 'all';
+let libraryFilter = 'agent';
 let currentDocId = '';
 let currentDocMeta = null;
 let libraryDbPromise = null;
@@ -10433,6 +10468,9 @@ function applyAppLang(lang) {
     setTxt('spacesNewBtn', isAr ? '+ مساحة عمل جديدة' : '+ New Workspace');
     setTxt('agentCanvasTitle', isAr ? 'وكيل منفذ' : 'Mnfz Agent');
     setTxt('agentConnectWhatsappLbl', isAr ? 'ربط واتساب' : 'Connect WhatsApp');
+    setTxt('agentRecentHeading', isAr ? 'القراءات الأخيرة' : 'Recent Readings');
+    setTxt('agentUploadPdfBtn', isAr ? '+ رفع PDF' : '+ Upload PDF');
+    setTxt('agentWorkspacesLink', isAr ? 'المكتبة ومساحات العمل' : 'Library & Workspaces');
     const saInp = document.getElementById('agentStandaloneInput');
     if (saInp) saInp.placeholder = isAr
         ? 'تحدّث مع وكيل منفذ — مثلاً: «أضف ملاحظة للفصل 6: ...» أو اسأل عن كتبك'
@@ -11876,7 +11914,7 @@ function renderStickyNotesRail(focusNoteId = null) {
             ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:#5C460B"><span style="width:7px;height:7px;border-radius:999px;background:${esc(ly.color || '#0B57D0')}"></span>${esc(layerDisplayName(ly, isAr))}</span>`
             : '';
         const srcBadge = (n.source && n.source !== 'user')
-            ? `<span class="m3-note-src">${n.source === 'voice_note' ? (isAr ? 'صوتية' : 'Voice') : (n.source === 'hermes' ? 'Hermes' : (isAr ? 'الوكيل' : 'Agent'))}</span>`
+            ? `<span class="m3-note-src">${n.source === 'voice_note' ? (isAr ? 'صوتية' : 'Voice') : ((n.source === 'whatsapp' || n.source === 'hermes') ? (isAr ? 'واتساب' : 'WhatsApp') : (isAr ? 'الوكيل' : 'Agent'))}</span>`
             : '';
         const chBadge = n.chapter_hint ? `<span style="font-size:10px;color:#6E540C;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(n.chapter_hint)}">${esc(n.chapter_hint)}</span>` : '';
         return `
@@ -14779,7 +14817,7 @@ async function renderSpacesView(skipFetch = false) {
             ? sp.notes.map(n => {
                 const docLabel = (n.filename || (allDocs.find(it => it.id === n.doc_id)?.fileName) || n.doc_id).replace(/\.pdf$/i, '');
                 const srcTag = (n.source && n.source !== 'user')
-                    ? `<span class="m3-note-src">${n.source === 'voice_note' ? (isAr ? 'صوتية' : 'Voice') : (n.source === 'hermes' ? 'Hermes' : (isAr ? 'وكيل منفذ' : 'Mnfz Agent'))}</span>`
+                    ? `<span class="m3-note-src">${n.source === 'voice_note' ? (isAr ? 'صوتية' : 'Voice') : ((n.source === 'whatsapp' || n.source === 'hermes') ? (isAr ? 'واتساب' : 'WhatsApp') : (isAr ? 'وكيل منفذ' : 'Mnfz Agent'))}</span>`
                     : '';
                 return `
                 <div class="space-note-item">
@@ -15073,9 +15111,59 @@ function onAgentContextChange(val) {
     }
 }
 
+function renderAgentRecentColumn() {
+    const listEl = document.getElementById('agentRecentList');
+    if (!listEl) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const docs = getAttachableSpaceDocs();
+    if (!docs.length) {
+        listEl.innerHTML = `
+            <div style="font-size:12.5px;color:var(--m3-sub);line-height:1.5;padding:4px 2px">
+                ${isAr ? 'لم تفتح أي ملف PDF بعد. ارفع كتابك أو جرّب ملفاً تجريبياً فوراً:' : 'No PDFs opened yet. Upload your PDF above or try a sample right away:'}
+            </div>
+            <button type="button" class="agent-recent-item" onclick="loadSamplePdf('en')">
+                <span class="agent-recent-icon">EN</span>
+                <span class="agent-recent-meta">
+                    <span class="agent-recent-title">${isAr ? 'جرّب ملفاً إنجليزياً' : 'Try English sample'}</span>
+                    <span class="agent-recent-sub">${isAr ? 'استمع واقرأ فوراً' : 'Listen & read along'}</span>
+                </span>
+            </button>
+            <button type="button" class="agent-recent-item" onclick="loadSamplePdf('ar')">
+                <span class="agent-recent-icon">ع</span>
+                <span class="agent-recent-meta">
+                    <span class="agent-recent-title">${isAr ? 'جرّب ملفاً عربياً' : 'Try Arabic sample'}</span>
+                    <span class="agent-recent-sub">${isAr ? 'قراءة عربية طبيعية' : 'Natural Arabic voice'}</span>
+                </span>
+            </button>
+        `;
+        return;
+    }
+    listEl.innerHTML = docs.slice(0, 12).map(it => {
+        const title = (it.fileName || it.id || 'PDF').replace(/\.pdf$/i, '');
+        const pg = Number(it.progressPage || (it.id === currentDocId ? currentPage : 1) || 1);
+        const tot = Number(it.totalPages || 0);
+        const sub = tot > 0
+            ? (isAr ? `صفحة ${pg} من ${tot}` : `Page ${pg} of ${tot}`)
+            : (isAr ? 'جاهز للقراءة' : 'Ready to read');
+        const iconHtml = it.thumb
+            ? `<span class="agent-recent-icon"><img src="${it.thumb}" alt=""></span>`
+            : `<span class="agent-recent-icon">PDF</span>`;
+        return `
+            <button type="button" class="agent-recent-item" onclick="openDocAtDeepLink('${esc(it.id)}', ${pg})">
+                ${iconHtml}
+                <span class="agent-recent-meta">
+                    <span class="agent-recent-title" dir="auto">${esc(title)}</span>
+                    <span class="agent-recent-sub">${esc(sub)}</span>
+                </span>
+            </button>
+        `;
+    }).join('');
+}
+
 async function renderStandaloneAgentView(skipFetch = false) {
     const feed = document.getElementById('agentStandaloneFeed');
     const sel = document.getElementById('agentContextSelect');
+    renderAgentRecentColumn();
     if (!feed) return;
     const isAr = document.documentElement.lang === 'ar';
     if (!skipFetch) {
@@ -15114,17 +15202,17 @@ async function renderStandaloneAgentView(skipFetch = false) {
                     ? 'اطلب إضافة ملاحظة لأي فصل وسأثبّتها مباشرة على صفحة الـ PDF، ابحث داخل كتبك، أو اربطني بواتساب لإرسال ملاحظات صوتية في أي وقت.'
                     : 'Ask me to pin a note straight onto any PDF chapter, synthesize ideas across your workspaces, or link me to WhatsApp for voice notes on the go.'}</p>
                 <div class="agent-starter-grid">
+                    <button type="button" class="agent-starter-card" onclick="openFileChooser()">
+                        <strong>${isAr ? 'رفع ملف PDF للقراءة' : 'Upload a PDF to read'}</strong>
+                        ${isAr ? 'افتح أي كتاب أو ورقة للاستماع والتظليل والملاحظات.' : 'Open any book or paper to listen, highlight, and take notes.'}
+                    </button>
                     <button type="button" class="agent-starter-card" onclick="prefillStandaloneAgent('${isAr ? 'أضف ملاحظة للفصل 6: ' : 'Add a note to Chapter 6: '}')">
                         <strong>${isAr ? 'تثبيت ملاحظة على فصل' : 'Pin note to a chapter'}</strong>
                         ${isAr ? '«أضف ملاحظة للفصل 6…» لتظهر مباشرة على هامش الـ PDF.' : '"Add a note to Chapter 6…" lands straight on the PDF margin.'}
                     </button>
-                    <button type="button" class="agent-starter-card" onclick="sendStandaloneAgentMessage('${isAr ? 'لخّص أهم الأفكار والثغرات في ملاحظاتي الحالية.' : 'Summarize the key arguments and gaps across my current study notes.'}')">
-                        <strong>${isAr ? 'ربط أفكار ملاحظاتي' : 'Synthesize my notes'}</strong>
-                        ${isAr ? 'استخرج الأنماط والأسئلة النقدية عبر كتبك ومساحاتك.' : 'Find patterns, tensions, and next questions across your books.'}
-                    </button>
                     <button type="button" class="agent-starter-card" onclick="openWhatsappConnectModal()">
-                        <strong>${isAr ? 'ربط واتساب (Hermes)' : 'Link to WhatsApp'}</strong>
-                        ${isAr ? 'أرسل ملاحظات صوتية من جوالك وثبّتها تلقائياً في منفذ.' : 'Chat or send voice notes from WhatsApp straight into Mnfz.'}
+                        <strong>${isAr ? 'ربط واتساب' : 'Connect WhatsApp'}</strong>
+                        ${isAr ? 'راسل وكيلك من واتساب وأضف ملاحظاتك مباشرة على ملفاتك.' : 'Chat with your agent on WhatsApp and add notes right to your PDFs.'}
                     </button>
                 </div>
             </div>
@@ -15315,8 +15403,8 @@ async function handleStartupDeepLink() {
 }
 setTimeout(handleStartupDeepLink, 350);
 
-/* ── Connect WhatsApp / Hermes Agent Modal ── */
-let _latestGeneratedAgentToken = '';
+/* ── Simple Zero-Jargon Connect WhatsApp Modal (Server-Managed) ── */
+let _waLastTestReply = null;
 
 async function openWhatsappConnectModal() {
     const ov = document.getElementById('whatsappModalOverlay');
@@ -15330,38 +15418,73 @@ function closeWhatsappConnectModal() {
     if (ov) ov.classList.remove('open');
 }
 
-async function generateNewAgentToken() {
+async function submitWhatsappPhoneLink(e) {
+    if (e) e.preventDefault();
     const isAr = document.documentElement.lang === 'ar';
+    const inp = document.getElementById('waPhoneInput');
+    const phone = ((inp && inp.value) || '').trim();
+    if (!phone) {
+        setStatus(isAr ? 'أدخل رقم واتساب مع رمز الدولة (مثلاً +966 أو +44).' : 'Enter your WhatsApp phone number with country code (e.g. +44 or +966).', 'err');
+        return;
+    }
     try {
-        const res = await fetch('/api/agent/tokens', {
+        const res = await fetch('/api/whatsapp/connect', {
             method: 'POST',
             credentials: 'same-origin',
             headers: _workspaceHeaders(),
-            body: JSON.stringify({ label: 'WhatsApp / Hermes Agent' }),
+            body: JSON.stringify({ phone }),
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        _latestGeneratedAgentToken = (data.token && data.token.token) || '';
-        setStatus(isAr ? 'تم إنشاء مفتاح وكيل منفذ بنجاح.' : 'Generated new Mnfz Agent token.', 'ok');
+        if (!res.ok) {
+            setStatus(data.error || (isAr ? 'تحقق من رقم الهاتف.' : 'Please check your phone number.'), 'err');
+            return;
+        }
+        setStatus(isAr ? 'تم ربط رقم واتساب بوكيل منفذ بنجاح!' : 'Your WhatsApp is now connected to Mnfz Agent!', 'ok');
         await renderWhatsappConnectModal();
     } catch (_) {
-        setStatus(isAr ? 'تعذّر إنشاء المفتاح.' : 'Could not generate Agent token.', 'err');
+        setStatus(isAr ? 'تعذّر ربط واتساب الآن.' : 'Could not connect WhatsApp right now.', 'err');
     }
 }
 
-async function revokeAgentTokenById(tokenId) {
+async function disconnectWhatsappAccount() {
     const isAr = document.documentElement.lang === 'ar';
-    if (!confirm(isAr ? 'إلغاء هذا المفتاح؟ سيتوقف وكيل واتساب المرتبط به.' : 'Revoke this token? Any connected Hermes/WhatsApp agent using it will disconnect.')) return;
+    if (!confirm(isAr ? 'إلغاء ربط واتساب؟ ستبقى جميع كتبك وملاحظاتك محفوظة.' : 'Disconnect WhatsApp? Your books and notes stay safely saved.')) return;
     try {
-        await fetch(`/api/agent/tokens/${encodeURIComponent(tokenId)}`, {
+        await fetch('/api/whatsapp/disconnect', {
             method: 'DELETE',
             credentials: 'same-origin',
             headers: _workspaceHeaders(),
         });
-        _latestGeneratedAgentToken = '';
+        _waLastTestReply = null;
+        setStatus(isAr ? 'تم إلغاء ربط واتساب.' : 'WhatsApp disconnected.', 'ok');
         await renderWhatsappConnectModal();
-        setStatus(isAr ? 'تم إلغاء المفتاح.' : 'Agent token revoked.', 'ok');
     } catch (_) {}
+}
+
+async function sendWhatsappDemoTest(e) {
+    if (e) e.preventDefault();
+    const isAr = document.documentElement.lang === 'ar';
+    const inp = document.getElementById('waTestMsgInput');
+    const msg = ((inp && inp.value) || '').trim();
+    if (!msg) return;
+    const docs = getAttachableSpaceDocs();
+    const activeDocId = currentDocId || (docs[0] && docs[0].id) || '';
+    try {
+        const res = await fetch('/api/whatsapp/test', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({ message: msg, doc_id: activeDocId, space_id: _activeSpaceId || '' }),
+        });
+        const data = await res.json();
+        _waLastTestReply = data;
+        if (data.note && currentDocId === data.note.doc_id) {
+            await pullAndMergeServerNotes(currentDocId);
+        }
+        await renderWhatsappConnectModal();
+    } catch (_) {
+        setStatus(isAr ? 'تعذّر إرسال الرسالة التجريبية.' : 'Could not send test message.', 'err');
+    }
 }
 
 async function copyTextFeedback(text, msgEn, msgAr) {
@@ -15378,75 +15501,72 @@ async function renderWhatsappConnectModal() {
     const body = document.getElementById('whatsappModalBody');
     if (!body) return;
     const isAr = document.documentElement.lang === 'ar';
-    setTxt('whatsappModalHeading', isAr ? 'ربط وكيل منفذ مع واتساب (Hermes)' : 'Connect Mnfz Agent to WhatsApp (Hermes)');
+    setTxt('whatsappModalHeading', isAr ? 'ربط وكيل منفذ بواتساب' : 'Connect Mnfz Agent to WhatsApp');
     setTxt('whatsappModalSub', isAr
-        ? 'تحدّث مع وكيلك أو أرسل رسائل صوتية عبر واتساب لتثبيت الملاحظات مباشرة على صفحات PDF.'
-        : 'Chat or send voice notes on WhatsApp to search your books and pin notes straight onto PDF pages.');
+        ? 'راسل وكيلك من واتساب لإضافة ملاحظات مباشرة على صفحات كتبك والعودة إليها بضغطة واحدة.'
+        : 'Chat with your Mnfz Agent on WhatsApp to add notes directly onto your PDF pages and jump back in one tap.');
     setTxt('whatsappCloseBtn', isAr ? 'إغلاق' : 'Close');
 
-    let tokens = [];
+    let st = { status: 'disconnected', phone: '', link_code: '', bot_number: '', wa_link: '', gateway_configured: false };
     try {
-        const res = await fetch('/api/agent/tokens', { credentials: 'same-origin', headers: _workspaceHeaders() });
-        if (res.ok) {
-            const d = await res.json();
-            tokens = Array.isArray(d.tokens) ? d.tokens : [];
-        }
+        const res = await fetch('/api/whatsapp/status', { credentials: 'same-origin', headers: _workspaceHeaders() });
+        if (res.ok) st = await res.json();
     } catch (_) {}
 
-    const baseUrl = location.origin;
-    const tokDisplay = _latestGeneratedAgentToken || 'mnfz_pat_YOUR_TOKEN_HERE';
-    const setupCmd = `mkdir -p ~/.hermes/skills && curl -fsSL ${baseUrl}/api/agent/hermes-skill.zip -o /tmp/mnfz-skill.zip && unzip -o /tmp/mnfz-skill.zip -d ~/.hermes/skills && rm -f /tmp/mnfz-skill.zip && export MNFZ_BASE_URL="${baseUrl}" MNFZ_API_TOKEN="${tokDisplay}"`;
-
-    const tokenListHtml = tokens.length
-        ? tokens.map(t => `
-            <div class="space-doc-row" style="padding:8px 10px">
-                <span style="font-size:12.5px"><strong>${esc(t.label)}</strong> · <code>${esc(t.token_prefix)}</code></span>
-                <button type="button" class="m3-btn text sm" onclick="revokeAgentTokenById('${esc(t.id)}')">${isAr ? 'إلغاء' : 'Revoke'}</button>
+    const connected = st.status === 'connected' && st.phone;
+    const statusBanner = connected
+        ? `<div style="padding:12px 14px;border-radius:12px;background:color-mix(in srgb,#188038 12%,var(--m3-surface));border:1px solid color-mix(in srgb,#188038 35%,transparent);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div>
+                <strong style="color:#188038">● ${isAr ? 'متصل بواتساب' : 'Connected to WhatsApp'}</strong>
+                <div style="font-size:12.5px;color:var(--m3-sub);margin-top:2px" dir="ltr">${esc(st.phone)}</div>
             </div>
-        `).join('')
-        : `<div style="font-size:12.5px;color:var(--m3-muted)">${isAr ? 'لا يوجد مفتاح نشط بعد. اضغط «إنشاء مفتاح وكيل» أدناه.' : 'No active agent token yet. Click Generate Agent Token below.'}</div>`;
+            <button type="button" class="m3-btn text sm" id="waDisconnectBtn" onclick="disconnectWhatsappAccount()">${isAr ? 'إلغاء الربط' : 'Disconnect'}</button>
+           </div>`
+        : `<form onsubmit="submitWhatsappPhoneLink(event)" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant)">
+            <strong>${isAr ? 'أدخل رقم واتساب الخاص بك للربط الفوري' : 'Enter your WhatsApp number to connect'}</strong>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input id="waPhoneInput" type="tel" dir="ltr" placeholder="+44 7700 900123" style="flex:1;min-width:190px;padding:9px 12px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:13.5px" />
+                <button type="submit" class="m3-btn filled sm" id="waLinkPhoneBtn" style="background:#188038">${isAr ? 'ربط واتساب' : 'Link WhatsApp'}</button>
+            </div>
+            <div style="font-size:12px;color:var(--m3-sub)">
+                ${isAr ? 'لا يتطلب أي إعداد تقني — خادم منفذ يتولى الاتصال نيابةً عنك.' : 'No technical setup needed — Mnfz handles the WhatsApp connection for you.'}
+            </div>
+           </form>`;
 
-    const signedInTip = (typeof isSignedIn === 'function' && !isSignedIn())
-        ? `<div style="padding:8px 11px;border-radius:10px;background:var(--m3-primary-container);color:var(--m3-on-primary-container);font-size:12px">
-            ${isAr ? 'نصيحة: سجّل الدخول بحساب Google أولاً لربط المفتاح بمكتبتك الدائمة عبر كل الأجهزة.' : 'Tip: Sign in with Google first so this token stays linked to your permanent library across devices.'}
+    const oneTapBlock = st.wa_link
+        ? `<div class="space-panel" style="padding:12px 14px;gap:8px">
+            <strong>${isAr ? 'أو اربط بضغطة واحدة من واتساب' : 'Or link in one tap from WhatsApp'}</strong>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <span style="font-size:12.5px;color:var(--m3-sub)">${isAr ? 'رمز الربط الخاص بك:' : 'Your link code:'} <strong dir="ltr">${esc(st.link_code)}</strong></span>
+                <a class="m3-btn filled sm" href="${esc(st.wa_link)}" target="_blank" rel="noopener" style="background:#188038;text-decoration:none">${isAr ? 'فتح واتساب الآن' : 'Open WhatsApp'}</a>
+            </div>
+           </div>`
+        : `<div class="space-panel" style="padding:12px 14px;gap:6px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <span style="font-size:12.5px;color:var(--m3-sub)">${isAr ? 'رمز الربط الشخصي الخاص بك:' : 'Your personal WhatsApp link code:'} <strong id="waLinkCodeTxt" dir="ltr">${esc(st.link_code)}</strong></span>
+                <button type="button" class="m3-btn tonal sm" onclick="copyTextFeedback('${esc(st.link_code)}','Copied WhatsApp code.','تم نسخ رمز الربط.')">${isAr ? 'نسخ الرمز' : 'Copy code'}</button>
+            </div>
+           </div>`;
+
+    const replyHtml = _waLastTestReply
+        ? `<div style="padding:10px 12px;border-radius:12px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant);font-size:12.5px;white-space:pre-wrap" dir="auto">
+            <div>${esc(_waLastTestReply.reply || '')}</div>
+            ${_waLastTestReply.note ? `<div style="margin-top:8px"><button type="button" class="m3-btn tonal sm" onclick="closeWhatsappConnectModal();openDocAtDeepLink('${esc(_waLastTestReply.note.doc_id)}', ${Number(_waLastTestReply.note.page || 1)}, '${esc(_waLastTestReply.note.id)}')">${isAr ? `فتح صفحة ${_waLastTestReply.note.page} في منفذ ←` : `Open Page ${_waLastTestReply.note.page} in Mnfz →`}</button></div>` : ''}
            </div>`
         : '';
 
     body.innerHTML = `
         <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.55">
-            ${signedInTip}
-            <div class="space-panel" style="padding:12px 14px;gap:8px">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                    <strong>${isAr ? '1. مفتاح وكيل منفذ (Personal API Token)' : '1. Personal Mnfz Agent Token'}</strong>
-                    <button type="button" class="m3-btn filled sm" id="waGenTokenBtn" onclick="generateNewAgentToken()">${isAr ? '+ إنشاء مفتاح وكيل' : '+ Generate Agent Token'}</button>
+            ${statusBanner}
+            ${oneTapBlock}
+            <form class="space-panel" style="padding:12px 14px;gap:8px" onsubmit="sendWhatsappDemoTest(event)">
+                <strong>${isAr ? 'جرّب إرسال رسالة كما لو كانت من واتساب' : 'Try sending a WhatsApp message right now'}</strong>
+                <div style="display:flex;gap:8px">
+                    <input id="waTestMsgInput" type="text" dir="auto" value="${isAr ? 'أضف ملاحظة للفصل 1: الفكرة الأساسية مهمة للمراجعة' : 'Add a note to Chapter 1: Key takeaway from WhatsApp'}" style="flex:1;padding:8px 11px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
+                    <button type="submit" class="m3-btn tonal sm" id="waSendTestBtn">${isAr ? 'إرسال' : 'Test'}</button>
                 </div>
-                ${_latestGeneratedAgentToken ? `
-                <div style="padding:9px 11px;border-radius:10px;background:var(--m3-surface);border:1px solid var(--m3-primary);display:flex;align-items:center;justify-content:space-between;gap:8px">
-                    <code id="waFreshTokenVal" style="font-size:12px;word-break:break-all">${esc(_latestGeneratedAgentToken)}</code>
-                    <button type="button" class="m3-btn tonal sm" onclick="copyTextFeedback('${esc(_latestGeneratedAgentToken)}','Copied Mnfz Agent token.','تم نسخ مفتاح الوكيل.')">${isAr ? 'نسخ' : 'Copy'}</button>
-                </div>` : ''}
-                ${tokenListHtml}
-            </div>
-
-            <div class="space-panel" style="padding:12px 14px;gap:8px">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                    <strong>${isAr ? '2. تثبيت مهارة منفذ داخل Hermes Agent' : '2. Install the Mnfz Skill in Hermes Agent'}</strong>
-                    <a class="m3-btn tonal sm" href="/api/agent/hermes-skill.zip" style="text-decoration:none">${isAr ? 'تحميل ملف المهارة (.zip)' : 'Download Skill (.zip)'}</a>
-                </div>
-                <pre style="margin:0;padding:9px 11px;border-radius:10px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant);font-size:11.5px;overflow-x:auto;white-space:pre-wrap;word-break:break-all">${esc(setupCmd)}</pre>
-                <div style="display:flex;justify-content:flex-end">
-                    <button type="button" class="m3-btn text sm" onclick="copyTextFeedback(${JSON.stringify(setupCmd)},'Copied Hermes setup command.','تم نسخ أمر تثبيت Hermes.')">${isAr ? 'نسخ الأمر' : 'Copy command'}</button>
-                </div>
-            </div>
-
-            <div class="space-panel" style="padding:12px 14px;gap:6px">
-                <strong>${isAr ? '3. اربط واتساب عبر Hermes Gateway' : '3. Pair Your WhatsApp via Hermes Gateway'}</strong>
-                <div style="font-size:12.5px;color:var(--m3-sub)">
-                    ${isAr
-                        ? 'شغّل <code>hermes gateway</code>، اضبط <code>WHATSAPP_ALLOWED_NUMBERS</code> على رقمك فقط للأمان، امسح رمز QR من <strong>واتساب ← الأجهزة المرتبطة</strong>، ثم أرسل رسالة نصية أو صوتية مثل: <em>«أضف ملاحظة للفصل 6 عن المنهجية»</em> — سيثبّتها الوكيل على صفحة الـ PDF ويرسل لك رابطها المباشر!'
-                        : 'Run <code>hermes gateway</code>, lock <code>WHATSAPP_ALLOWED_NUMBERS</code> to your own phone number, scan the QR code in <strong>WhatsApp → Linked Devices</strong>, and send any text or voice note like <em>"Add a critique note to Chapter 6 about ORAFT"</em> — Hermes pins it onto your PDF page and replies with a direct Mnfz link!'}
-                </div>
-            </div>
+                ${replyHtml}
+            </form>
         </div>
     `;
 }
@@ -15691,7 +15811,7 @@ async function renderWhatsappConnectModal() {
     </div>
 </div>
 
-<!-- Connect WhatsApp / Hermes Agent Modal -->
+<!-- Connect WhatsApp Modal -->
 <div class="vc-modal-overlay" id="whatsappModalOverlay" onclick="if(event.target===this)closeWhatsappConnectModal()">
     <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="whatsappModalHeading" style="max-width:580px">
         <div class="vc-modal-head">
@@ -15707,8 +15827,8 @@ async function renderWhatsappConnectModal() {
                     <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
                 </svg>
                 <div>
-                    <h2 id="whatsappModalHeading">Connect Mnfz Agent to WhatsApp (Hermes)</h2>
-                    <div class="vc-sub" id="whatsappModalSub">Chat or send voice notes on WhatsApp to search your books and pin notes straight onto PDF pages.</div>
+                    <h2 id="whatsappModalHeading">Connect Mnfz Agent to WhatsApp</h2>
+                    <div class="vc-sub" id="whatsappModalSub">Chat with your Mnfz Agent on WhatsApp to add notes directly onto your PDF pages and jump back in one tap.</div>
                 </div>
             </div>
             <button type="button" class="m3-btn sm" onclick="closeWhatsappConnectModal()" aria-label="Close">✕</button>

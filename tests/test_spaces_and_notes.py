@@ -233,11 +233,63 @@ class TestSpacesAndSyncedNotes(unittest.TestCase):
             self.assertIn("mnfz-reader/SKILL.md", names)
             self.assertIn("mnfz-reader/mnfz_tool.py", names)
 
+    def test_server_managed_whatsapp_linking_and_webhook_note_pinning(self):
+        # 1. Upload thesis PDF so the user has an active book + chapters
+        pdf_toc = _make_thesis_pdf_with_toc()
+        ext = self.client.post("/extract", files={"file": ("thesis.pdf", pdf_toc, "application/pdf")})
+        self.assertEqual(ext.status_code, 200)
+        doc_id = ext.json()["doc_id"]
+
+        # 2. Fetch WhatsApp status -> generates a LINK-XXXXXX code automatically
+        st = self.client.get("/api/whatsapp/status")
+        self.assertEqual(st.status_code, 200)
+        code = st.json()["link_code"]
+        self.assertRegex(code, r"^LINK-[A-Z0-9]{6}$")
+
+        # 3. Incoming WhatsApp webhook (Meta Cloud API JSON) with LINK code links phone -> owner
+        wh_link = self.other_client.post("/api/whatsapp/webhook", json={
+            "entry": [{"changes": [{"value": {"messages": [{"from": "447700900123", "text": {"body": code}}]}}]}]
+        })
+        self.assertEqual(wh_link.status_code, 200)
+        self.assertIn("Connected to Mnfz", wh_link.json()["replies"][0])
+
+        # Verify status now reports connected with normalized phone
+        st2 = self.client.get("/api/whatsapp/status").json()
+        self.assertEqual(st2["status"], "connected")
+        self.assertEqual(st2["phone"], "+447700900123")
+
+        # 4. Incoming WhatsApp message (Twilio form webhook) pinning note to Chapter 6!
+        wh_note = self.other_client.post(
+            "/api/whatsapp/webhook",
+            data={"From": "whatsapp:+447700900123", "Body": "Add a note to Chapter 6: ORAFT evaluation check"},
+        )
+        self.assertEqual(wh_note.status_code, 200)
+        self.assertIn("Page 6", wh_note.text)
+        self.assertIn("page=6", wh_note.text)
+
+        # Confirm the WhatsApp note actually landed on page 6 of the user's PDF!
+        notes = self.client.get(f"/api/notes?doc_id={doc_id}").json()["notes"]
+        self.assertTrue(any(n["page"] == 6 and n["source"] == "whatsapp" and "ORAFT" in n["text"] for n in notes))
+
+        # 5. Built-in /api/whatsapp/test + disconnect
+        tst = self.client.post("/api/whatsapp/test", json={"message": "Add a note to Chapter 3: Check methods", "doc_id": doc_id})
+        self.assertEqual(tst.status_code, 200)
+        self.assertEqual(tst.json()["note"]["page"], 3)
+
+        self.assertEqual(self.client.delete("/api/whatsapp/disconnect").status_code, 200)
+        self.assertEqual(self.client.get("/api/whatsapp/status").json()["status"], "pending")
+
     def test_index_html_has_phase1_spaces_and_deep_link_hooks(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
+        # Default landing page must be Agent with Recent Readings column + Upload PDF, and ZERO Hermes jargon in UI
+        self.assertIn("let libraryFilter = 'agent';", html)
+        self.assertNotIn("Hermes", html)
         for marker in (
             'id="railDestSpaces"',
             'id="spacesHomeSection"',
+            'id="agentStandaloneView"',
+            'id="agentRecentCol"',
+            'id="agentUploadPdfBtn"',
             'id="agentConnectWhatsappBtn"',
             'id="whatsappModalOverlay"',
             'function renderSpacesView(',

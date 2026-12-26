@@ -157,6 +157,16 @@ def init_db():
             PRIMARY KEY (owner_key, doc_id, page_num)
         );
 
+        CREATE TABLE IF NOT EXISTS whatsapp_links (
+            owner_key    TEXT PRIMARY KEY,
+            phone_e164   TEXT UNIQUE,
+            link_code    TEXT UNIQUE,
+            code_exp_at  REAL,
+            status       TEXT NOT NULL DEFAULT 'pending',
+            linked_at    REAL,
+            updated_at   REAL NOT NULL DEFAULT (unixepoch())
+        );
+
         CREATE INDEX IF NOT EXISTS idx_spaces_owner ON spaces(owner_key);
         CREATE INDEX IF NOT EXISTS idx_space_docs_doc ON space_docs(doc_id);
         CREATE INDEX IF NOT EXISTS idx_doc_chapters_lookup ON doc_chapters(owner_key, doc_id);
@@ -164,6 +174,7 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_anchored_notes_space ON anchored_notes(owner_key, space_id);
         CREATE INDEX IF NOT EXISTS idx_agent_tokens_owner ON agent_tokens(owner_key);
         CREATE INDEX IF NOT EXISTS idx_doc_pages_lookup ON doc_pages(owner_key, doc_id);
+        CREATE INDEX IF NOT EXISTS idx_whatsapp_phone ON whatsapp_links(phone_e164);
     """)
     conn.commit()
     conn.close()
@@ -679,7 +690,7 @@ def upsert_anchored_note(
 
     nid = (note_id or "").strip()[:80] or f"sn_{int(time.time()*1000)}_{uuid.uuid4().hex[:6]}"
     now = (ts_ms / 1000.0) if ts_ms else time.time()
-    clean_source = source if source in ("user", "agent", "voice_note", "hermes") else "user"
+    clean_source = source if source in ("user", "agent", "voice_note", "hermes", "whatsapp") else "user"
     conn = get_db()
     try:
         conn.execute(
@@ -971,5 +982,155 @@ def search_space_content(owner_key: str, space_id: str, query: str, limit: int =
                 })
         hits.sort(key=lambda h: h["score"], reverse=True)
         return hits[:max(1, min(30, int(limit or 12)))]
+    finally:
+        conn.close()
+
+
+# ── Server-Managed WhatsApp Linking (Zero-Setup Non-Technical Flow) ──────────
+
+def _normalize_phone(raw: str) -> str:
+    digits = re.sub(r"[^\d]", "", (raw or "").strip())
+    if len(digits) < 7 or len(digits) > 16:
+        return ""
+    return "+" + digits
+
+
+def get_whatsapp_link(owner_key: str) -> dict:
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM whatsapp_links WHERE owner_key = ?", (owner_key,)).fetchone()
+        if not row:
+            return {"status": "disconnected", "phone": "", "link_code": ""}
+        d = dict(row)
+        return {
+            "status": d.get("status") or "disconnected",
+            "phone": d.get("phone_e164") or "",
+            "link_code": d.get("link_code") or "",
+            "linked_at": d.get("linked_at"),
+        }
+    finally:
+        conn.close()
+
+
+def create_or_refresh_whatsapp_code(owner_key: str, phone_hint: str = "") -> dict:
+    """Create a short human-friendly pairing code (LINK-XXXXXX) or directly link a phone hint."""
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    code = "LINK-" + "".join(secrets.choice(alphabet) for _ in range(6))
+    now = time.time()
+    exp = now + 24 * 3600
+    clean_phone = _normalize_phone(phone_hint) if phone_hint else ""
+    conn = get_db()
+    try:
+        existing = conn.execute("SELECT * FROM whatsapp_links WHERE owner_key = ?", (owner_key,)).fetchone()
+        if existing and existing["status"] == "connected" and not clean_phone:
+            return get_whatsapp_link(owner_key)
+        if clean_phone:
+            # Release phone from any stale row first
+            conn.execute("UPDATE whatsapp_links SET phone_e164 = NULL, status = 'disconnected' WHERE phone_e164 = ? AND owner_key != ?", (clean_phone, owner_key))
+        conn.execute(
+            """INSERT INTO whatsapp_links (owner_key, phone_e164, link_code, code_exp_at, status, linked_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(owner_key) DO UPDATE SET
+                 phone_e164 = CASE WHEN excluded.phone_e164 IS NOT NULL THEN excluded.phone_e164 ELSE whatsapp_links.phone_e164 END,
+                 link_code = excluded.link_code,
+                 code_exp_at = excluded.code_exp_at,
+                 status = excluded.status,
+                 linked_at = excluded.linked_at,
+                 updated_at = excluded.updated_at""",
+            (
+                owner_key,
+                clean_phone or None,
+                code,
+                exp,
+                "connected" if clean_phone else "pending",
+                now if clean_phone else None,
+                now,
+            ),
+        )
+        conn.commit()
+        return get_whatsapp_link(owner_key)
+    finally:
+        conn.close()
+
+
+def verify_whatsapp_link_code(phone_raw: str, code_raw: str) -> str | None:
+    """Called by WhatsApp webhook when a user sends 'LINK-XXXXXX' from their phone."""
+    phone = _normalize_phone(phone_raw)
+    code = (code_raw or "").strip().upper()
+    if not phone or not code:
+        return None
+    now = time.time()
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT owner_key, code_exp_at FROM whatsapp_links WHERE link_code = ?", (code,)
+        ).fetchone()
+        if not row:
+            return None
+        if row["code_exp_at"] and float(row["code_exp_at"]) < now:
+            return None
+        owner_key = row["owner_key"]
+        conn.execute("UPDATE whatsapp_links SET phone_e164 = NULL, status = 'disconnected' WHERE phone_e164 = ? AND owner_key != ?", (phone, owner_key))
+        conn.execute(
+            "UPDATE whatsapp_links SET phone_e164 = ?, status = 'connected', linked_at = ?, updated_at = ? WHERE owner_key = ?",
+            (phone, now, now, owner_key),
+        )
+        conn.commit()
+        return owner_key
+    finally:
+        conn.close()
+
+
+def resolve_whatsapp_owner(phone_raw: str) -> str | None:
+    phone = _normalize_phone(phone_raw)
+    if not phone:
+        return None
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT owner_key FROM whatsapp_links WHERE phone_e164 = ? AND status = 'connected'", (phone,)
+        ).fetchone()
+        return row["owner_key"] if row else None
+    finally:
+        conn.close()
+
+
+def disconnect_whatsapp_link(owner_key: str) -> bool:
+    conn = get_db()
+    try:
+        cur = conn.execute("DELETE FROM whatsapp_links WHERE owner_key = ?", (owner_key,))
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def get_latest_owner_doc(owner_key: str) -> dict | None:
+    """Return the user's most recently attached or annotated document for zero-friction WhatsApp note pinning."""
+    conn = get_db()
+    try:
+        row = conn.execute(
+            """SELECT sd.doc_id, sd.filename, sd.space_id
+               FROM space_docs sd
+               JOIN spaces s ON s.id = sd.space_id
+               WHERE s.owner_key = ?
+               ORDER BY sd.added_at DESC LIMIT 1""",
+            (owner_key,),
+        ).fetchone()
+        if row:
+            return dict(row)
+        row2 = conn.execute(
+            """SELECT doc_id, '' AS filename, space_id FROM anchored_notes
+               WHERE owner_key = ? ORDER BY updated_at DESC LIMIT 1""",
+            (owner_key,),
+        ).fetchone()
+        if row2:
+            return dict(row2)
+        row3 = conn.execute(
+            """SELECT doc_id, '' AS filename, '' AS space_id FROM doc_chapters
+               WHERE owner_key = ? LIMIT 1""",
+            (owner_key,),
+        ).fetchone()
+        return dict(row3) if row3 else None
     finally:
         conn.close()
