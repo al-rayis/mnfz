@@ -6117,7 +6117,12 @@ function pickAutoVoice(text) {
     const lang = detectTextLang(text);
     const byLang = usable.filter(v => voiceLangOf(v) === lang);
     const pool = byLang.length ? byLang : usable;
-    // Prefer Piper (free + fast default) within the chosen pool.
+    // For Arabic, prefer TinyVoca MSA (natural 24 kHz CPU neural Arabic voice) over Piper;
+    // for English and other languages, prefer Piper (fast free default).
+    if (lang === 'ar') {
+        const tv = pool.find(v => v.engine === 'tinyvoca');
+        if (tv) return { name: tv.name, engine: 'tinyvoca' };
+    }
     const piper = pool.find(v => (v.engine || 'piper') === 'piper');
     const chosen = piper || pool[0];
     return { name: chosen.name, engine: chosen.engine || 'piper' };
