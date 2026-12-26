@@ -14430,9 +14430,9 @@ syncUserStatusUI();
 /* ═══════════════════════════════════════════════════════
    Phase 1: Research Spaces, Synced Anchored Notes & Deep Links
 ═══════════════════════════════════════════════════════ */
-let _spacesCache = [];
-let _activeSpaceId = '';
-let _activeSpaceDetail = null;
+var _spacesCache = [];
+var _activeSpaceId = '';
+var _activeSpaceDetail = null;
 const _SPACE_COLORS = ['#1a73e8', '#188038', '#9334e6', '#d93025', '#e37400', '#00897b'];
 
 function _workspaceHeaders() {
@@ -15094,9 +15094,9 @@ async function sendAgentWorkspaceMessage(explicitText = '', fromVoice = false) {
 }
 
 /* ── Dedicated Standalone Mnfz Agent Experience ── */
-let _standaloneAgentCtx = ''; // '' = auto/all, 'space:<id>', or 'doc:<id>'
-let _standaloneAgentMsgs = [];
-let _standaloneVoiceRec = null;
+var _standaloneAgentCtx = ''; // '' = auto/all, 'space:<id>', or 'doc:<id>'
+var _standaloneAgentMsgs = [];
+var _standaloneVoiceRec = null;
 
 function clearStandaloneAgentChat() {
     _standaloneAgentMsgs = [];
