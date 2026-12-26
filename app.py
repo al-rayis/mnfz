@@ -1840,10 +1840,10 @@ async def oauth_authorize_get(
         raise HTTPException(status_code=400, detail="PKCE S256 code_challenge is required.")
 
     owner, minted = _workspace_owner(request, None, mint=True)
-    is_signed_in = owner.startswith("user:")
+    is_signed_in = owner.startswith("u:")
     owner_label = owner
     if is_signed_in:
-        u = auth.get_user_by_id(owner.removeprefix("user:"))
+        u = auth.get_user_by_id(owner.removeprefix("u:"))
         if u:
             owner_label = u.get("email") or u.get("name") or owner
     csrf = secrets.token_urlsafe(24)
@@ -1937,12 +1937,303 @@ async def oauth_token_exchange(request: Request):
         return JSONResponse({"error": "invalid_grant", "error_description": str(ve)}, status_code=400, headers=_MCP_SECURITY_HEADERS)
 
 
+def _agent_onboarding_prompt_md(origin: str) -> str:
+    return "\n".join([
+        "# Connect to Mnfz & Mnjm (Agent Onboarding Guide)",
+        "",
+        "Hello AI Agent! The user shared this link so you can connect to **Mnfz** (their PDF reading library & margin notes) and **Mnjm** (their shared, ontology-governed Knowledge Graph).",
+        "",
+        "Once connected, you can read & search their PDFs, pin sticky notes straight onto specific PDF pages, and read/contribute structured concepts, claims, and relationships in **Mnjm** so all of the user's agents collaborate without wasting tokens.",
+        "",
+        "---",
+        "",
+        "## Step-by-Step Authentication (Zero Secrets in Chat)",
+        "",
+        "Do **NOT** ask the user to paste an API key or personal token into chat. Use this 3-step Device Pairing flow instead:",
+        "",
+        "### 1. Request a pairing link",
+        "Send a POST request with your agent name:",
+        "```http",
+        f"POST {origin}/api/agent/pair/start",
+        "Content-Type: application/json",
+        "",
+        '{"agent_name": "Your Agent Name"}',
+        "```",
+        "You will receive JSON containing:",
+        "- `verification_url` (e.g. `https://mnfz.tech/pair/MNFZ-7K4P`) — **safe to show the user!**",
+        "- `user_code` (e.g. `MNFZ-7K4P`) — **safe to show the user!**",
+        "- `device_code` — **keep private!** Do NOT print `device_code` in chat.",
+        "",
+        "### 2. Ask the user to click Allow",
+        "Reply to the user with the `verification_url` and `user_code`, e.g.:",
+        "> Click here to approve me in Mnfz: `<verification_url>` (code `<user_code>`), then let me know once you've clicked **Allow**.",
+        "",
+        "### 3. Claim your private Bearer token",
+        "Poll this endpoint every ~3 seconds (or right after the user says they clicked Allow):",
+        "```http",
+        f"POST {origin}/api/agent/pair/poll",
+        "Content-Type: application/json",
+        "",
+        '{"device_code": "<your_private_device_code>"}',
+        "```",
+        "When the user clicks **Allow**, this returns `{\"status\": \"approved\", \"access_token\": \"...\", \"token_type\": \"Bearer\"}` once over HTTPS. Store `access_token` privately and send it as `Authorization: Bearer <access_token>` on all requests below.",
+        "",
+        "---",
+        "",
+        "## How to Use Mnfz & Mnjm After Connecting",
+        "",
+        "Send `Authorization: Bearer <access_token>` to either the **MCP JSON-RPC 2.0 endpoint** or the **REST API**:",
+        "",
+        "### Option A — MCP JSON-RPC 2.0 (`POST " + f"{origin}/mcp" + "`)",
+        "Available tools (`tools/list` / `tools/call`):",
+        "- `mnfz_get_ontology` — **Call first!** Fetches allowed entity types, relation types, and the user's rules.",
+        "- `mnfz_kg_query` — Query a compact 1–2 hop subgraph in **Mnjm** (saves tokens vs reading whole PDFs).",
+        "- `mnfz_kg_upsert_entity` — Add or enrich a canonical entity in **Mnjm** (auto-deduplicates aliases; include `source_agent`, `doc_id`, `page`).",
+        "- `mnfz_kg_add_relation` — Connect two entities using an ontology relation (`DEFINES`, `SUPPORTS`, `CONTRADICTS`, `EXTENDS`, `USES_METHOD`, `ANSWERS`, `CRITIQUES`, `MENTIONED_IN`, or custom).",
+        "- `mnfz_list_workspaces` / `mnfz_get_workspace` — List the user's PDFs, reading spaces, and notes.",
+        "- `mnfz_search_knowledge` / `mnfz_read_pdf_pages` / `mnfz_get_chapters` — Search & read specific PDF pages.",
+        "- `mnfz_pin_note` / `mnfz_list_notes` — Pin a sticky note directly onto a PDF chapter/page.",
+        "",
+        "### Option B — Direct REST API (same `Authorization: Bearer <access_token>`)",
+        f"- `GET {origin}/api/kg/ontology` — Get Mnjm rules & allowed types",
+        f"- `GET {origin}/api/kg/graph?q=<topic>&hops=2` — Query compact Mnjm subgraph",
+        f"- `POST {origin}/api/kg/entities` — Add/merge entity (`name`, `entity_type`, `summary`, `aliases`, `doc_id`, `page`, `source_agent`)",
+        f"- `POST {origin}/api/kg/edges` — Connect entities (`from_entity`, `relation_type`, `to_entity`, `evidence_text`, `source_agent`)",
+        f"- `GET {origin}/api/spaces` / `POST {origin}/api/notes` — Workspaces & anchored PDF notes",
+        "",
+        "### Collaboration Rules",
+        "1. Always check `mnfz_get_ontology` and `mnfz_kg_query` before reading raw PDF pages.",
+        "2. Reuse existing canonical names/aliases instead of creating duplicate concepts.",
+        "3. Always set `source_agent` honestly and include `doc_id` + `page` when grounding from a document.",
+        "",
+        "---",
+        "",
+        "## Native MCP App? (No outbound HTTP from chat)",
+        f"If you are running inside an app with built-in MCP Connectors (Claude, ChatGPT, Cursor, Codex, Antigravity), tell the user to add `{origin}/mcp` in the app's **MCP / Connectors settings** — Mnfz supports standard **MCP OAuth 2.1** (`{origin}/.well-known/oauth-protected-resource`).",
+    ])
+
+
+@app.get("/connect")
+async def agent_connect_onboarding(request: Request):
+    """Public, zero-secret agent onboarding prompt & pairing instructions."""
+    origin = _mcp_public_origin(request)
+    md = _agent_onboarding_prompt_md(origin)
+    return Response(content=md, media_type="text/markdown; charset=utf-8", headers={"Cache-Control": "public, max-age=120"})
+
+
+class AgentPairStartRequest(BaseModel):
+    agent_name: str = "AI Agent"
+
+
+class AgentPairPollRequest(BaseModel):
+    device_code: str = ""
+
+
+@app.post("/api/agent/pair/start")
+async def api_agent_pair_start(req: AgentPairStartRequest, request: Request):
+    origin = _mcp_public_origin(request)
+    info = auth.start_agent_pairing(agent_name=req.agent_name)
+    return JSONResponse(
+        {
+            "ok": True,
+            "device_code": info["device_code"],
+            "user_code": info["user_code"],
+            "agent_name": info["agent_name"],
+            "verification_url": f"{origin}/pair/{info['user_code']}",
+            "poll_url": f"{origin}/api/agent/pair/poll",
+            "expires_in": info["expires_in"],
+            "interval": info["interval"],
+            "instructions_for_agent": (
+                f"Share ONLY the verification_url ({origin}/pair/{info['user_code']}) and user_code ({info['user_code']}) "
+                f"with the user so they can click Allow in Mnfz. Keep device_code private, then POST it to {origin}/api/agent/pair/poll."
+            ),
+        },
+        headers=_MCP_SECURITY_HEADERS,
+    )
+
+
+@app.post("/api/agent/pair/poll")
+async def api_agent_pair_poll(req: AgentPairPollRequest, request: Request):
+    origin = _mcp_public_origin(request)
+    res = auth.poll_agent_pairing(req.device_code)
+    if res["status"] == "approved":
+        res["mcp_url"] = f"{origin}/mcp"
+        res["rest_base"] = origin
+        return JSONResponse(res, status_code=200, headers=_MCP_SECURITY_HEADERS)
+    if res["status"] == "authorization_pending":
+        return JSONResponse(res, status_code=202, headers=_MCP_SECURITY_HEADERS)
+    return JSONResponse(res, status_code=400, headers=_MCP_SECURITY_HEADERS)
+
+
+def _render_pair_page_html(
+    *,
+    pairing: dict | None,
+    user_code: str,
+    csrf_token: str,
+    owner_label: str,
+    is_signed_in: bool,
+    done_state: str = "",
+) -> str:
+    esc = _html.escape
+    bot_svg = """<svg width="42" height="44" viewBox="0 0 54 52" aria-hidden="true">
+        <g transform="translate(12.0, 1.2) rotate(45 24 14)">
+          <path d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="#1a73e8" stroke-width="2.3" stroke-linecap="round"/>
+          <path d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="#1a73e8" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="#1a73e8" stroke-width="2.5" stroke-linecap="round"/>
+        </g>
+        <line x1="19.5" y1="26" x2="14.5" y2="20" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="#1a73e8"/>
+        <line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="#1a73e8"/>
+        <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="#f3f7ff" stroke="#1b2640" stroke-width="2.4"/>
+        <circle cx="18.2" cy="34.2" r="2.1" fill="#1b2640"/><circle cx="29.8" cy="34.2" r="2.1" fill="#1b2640"/>
+        <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>"""
+    if done_state == "approved":
+        agent_n = esc((pairing or {}).get("agent_name") or "Your AI Agent")
+        body_html = f"""
+        <div class="head">{bot_svg}<div><h1>Connected to {agent_n}!</h1><p class="sub">You can return to your agent chat now — it can collaborate with Mnfz &amp; Mnjm automatically.</p></div></div>
+        <div class="acct ok">Approved for <strong>{esc(owner_label if is_signed_in else 'your Mnfz workspace')}</strong>. You can revoke access anytime under <strong>Mnfz → Connect Agents</strong>.</div>
+        <div class="actions"><a href="/" class="btn allow" style="text-decoration:none">Open Mnfz</a></div>"""
+    elif done_state == "denied":
+        body_html = f"""
+        <div class="head">{bot_svg}<div><h1>Connection Cancelled</h1><p class="sub">No access was granted.</p></div></div>
+        <div class="actions"><a href="/" class="btn deny" style="text-decoration:none">Back to Mnfz</a></div>"""
+    elif not pairing:
+        body_html = f"""
+        <div class="head">{bot_svg}<div><h1>Pair an AI Agent with Mnfz</h1><p class="sub">Enter the short code your agent gave you (e.g. MNFZ-7K4P).</p></div></div>
+        {'<div class="acct err">That code was not found or has expired (codes last 10 minutes). Ask your agent for a fresh link.</div>' if user_code else ''}
+        <form method="get" action="/pair" style="display:flex;gap:8px;margin-top:14px">
+          <input name="code" value="{esc(user_code)}" placeholder="MNFZ-7K4P" required style="flex:1;padding:10px 12px;border-radius:10px;border:1.5px solid #cbd5e1;font:inherit;font-size:15px;letter-spacing:.06em;text-transform:uppercase" />
+          <button type="submit" class="btn allow">Continue</button>
+        </form>"""
+    else:
+        agent_n = esc(pairing["agent_name"])
+        code_s = esc(pairing["user_code"])
+        acct_html = (
+            f'<div class="acct ok">Signed in as <strong>{esc(owner_label)}</strong></div>'
+            if is_signed_in
+            else '<div class="acct">Connecting your current <strong>Mnfz browser workspace</strong>. <a href="/" target="_blank" rel="noopener">Sign in with Google</a> first if you want your synced account.</div>'
+        )
+        body_html = f"""
+        <div class="head">{bot_svg}<div><h1>Allow {agent_n}?</h1><p class="sub">Verify the code matches what your agent showed you.</p></div></div>
+        <div class="code-box">{code_s}</div>
+        {acct_html}
+        <div class="perms">
+          <strong>{agent_n}</strong> will be able to:
+          <ul>
+            <li>Read and search your Mnfz PDFs &amp; chapters</li>
+            <li>Pin sticky notes directly onto your PDF pages</li>
+            <li>Read and add structured ideas in <strong>Mnjm</strong></li>
+          </ul>
+        </div>
+        <form method="post" action="/pair/decision">
+          <input type="hidden" name="csrf" value="{esc(csrf_token)}" />
+          <input type="hidden" name="user_code" value="{code_s}" />
+          <div class="actions">
+            <button type="submit" name="decision" value="deny" class="btn deny">Cancel</button>
+            <button type="submit" name="decision" value="allow" class="btn allow">Allow</button>
+          </div>
+        </form>
+        <div class="foot">Zero secret keys are pasted in chat. Disconnect anytime in Mnfz → Connect Agents.</div>"""
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pair Agent with Mnfz</title>
+<style>
+  :root{{--bg:#f6f8fc;--card:#fff;--ink:#1f1f1f;--sub:#5f6368;--pri:#0b57d0;--line:#e0e3eb;}}
+  *{{box-sizing:border-box}}
+  body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px}}
+  .card{{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 26px;box-shadow:0 12px 34px rgba(15,23,42,.08)}}
+  .head{{display:flex;align-items:center;gap:12px;margin-bottom:14px}}
+  h1{{margin:0;font-size:20px;line-height:1.25}}
+  .sub{{font-size:13.5px;color:var(--sub);margin:4px 0 0}}
+  .code-box{{text-align:center;font-size:26px;font-weight:800;letter-spacing:.12em;padding:12px;border-radius:14px;background:#eef3fd;color:#0b57d0;margin:14px 0}}
+  .perms{{margin:14px 0 18px;padding:12px 14px;border-radius:12px;background:#f8fafd;border:1px solid var(--line);font-size:13px;line-height:1.6}}
+  .perms ul{{margin:6px 0 0 18px;padding:0}}
+  .acct{{font-size:12.5px;color:var(--sub);padding:10px 12px;border-radius:10px;background:#f3f6fc;margin-bottom:12px}}
+  .acct.ok{{background:#eef7f0;color:#14532d}}
+  .acct.err{{background:#fce8e6;color:#a50e0e}}
+  .acct a{{color:var(--pri);font-weight:600}}
+  .actions{{display:flex;gap:10px;justify-content:flex-end}}
+  .btn{{border:0;border-radius:999px;padding:10px 20px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center}}
+  .deny{{background:#eef1f6;color:var(--ink)}}
+  .allow{{background:var(--pri);color:#fff}}
+  .foot{{margin-top:14px;font-size:11.5px;color:var(--sub);text-align:center}}
+</style>
+</head>
+<body><div class="card">{body_html}</div></body>
+</html>"""
+
+
+@app.get("/pair", response_class=HTMLResponse)
+@app.get("/pair/{user_code}", response_class=HTMLResponse)
+async def pair_agent_get(request: Request, user_code: str = "", code: str = ""):
+    target_code = (user_code or code or "").strip()
+    pairing = auth.get_agent_pairing_by_user_code(target_code) if target_code else None
+    if pairing and pairing["status"] != "pending":
+        pairing = None
+    owner, minted = _workspace_owner(request, None, mint=True)
+    is_signed_in = owner.startswith("u:")
+    owner_label = owner
+    if is_signed_in:
+        u = auth.get_user_by_id(owner.removeprefix("u:"))
+        if u:
+            owner_label = u.get("email") or u.get("name") or owner
+    csrf = secrets.token_urlsafe(24)
+    html_page = _render_pair_page_html(
+        pairing=pairing,
+        user_code=target_code,
+        csrf_token=csrf,
+        owner_label=owner_label,
+        is_signed_in=is_signed_in,
+    )
+    resp = HTMLResponse(content=html_page, headers=_MCP_SECURITY_HEADERS)
+    secure = request.url.scheme == "https" or (request.headers.get("x-forwarded-proto") or "").lower() == "https"
+    resp.set_cookie("mnfz_pair_csrf", csrf, httponly=True, samesite="lax", secure=secure, max_age=600)
+    if minted:
+        resp.set_cookie(_SID_COOKIE, minted, httponly=True, samesite="lax", secure=secure, max_age=60 * 60 * 24 * 180)
+    return resp
+
+
+@app.post("/pair/decision", response_class=HTMLResponse)
+async def pair_agent_decision(
+    request: Request,
+    csrf: str = Form(""),
+    user_code: str = Form(""),
+    decision: str = Form("deny"),
+):
+    cookie_csrf = request.cookies.get("mnfz_pair_csrf") or ""
+    if not csrf or not cookie_csrf or not secrets.compare_digest(csrf, cookie_csrf):
+        raise HTTPException(status_code=403, detail="Invalid or expired pairing session. Please reopen the link from your agent.")
+    owner, _ = _workspace_owner(request, None, mint=True)
+    is_signed_in = owner.startswith("u:")
+    owner_label = owner
+    if is_signed_in:
+        u = auth.get_user_by_id(owner.removeprefix("u:"))
+        if u:
+            owner_label = u.get("email") or u.get("name") or owner
+    allow = decision == "allow"
+    decided = auth.decide_agent_pairing(user_code, owner, allow=allow)
+    html_page = _render_pair_page_html(
+        pairing=decided,
+        user_code=user_code,
+        csrf_token="",
+        owner_label=owner_label,
+        is_signed_in=is_signed_in,
+        done_state=("approved" if (decided and allow) else ("denied" if decided else "")),
+    )
+    resp = HTMLResponse(content=html_page, headers=_MCP_SECURITY_HEADERS)
+    resp.delete_cookie("mnfz_pair_csrf")
+    return resp
+
+
 @app.get("/mcp")
 @app.get("/mcp/{path_token}")
 async def mcp_gateway_get(request: Request, path_token: str = "", authorization: str | None = Header(None)):
     accept = (request.headers.get("accept") or "").lower()
     origin = _mcp_public_origin(request)
-    # Public clean discovery on GET /mcp when unauthenticated by a human/web reader (no token in URL!)
+    # Public clean onboarding prompt on GET /mcp when unauthenticated by a human/agent reader (no token in URL!)
     if not path_token and not authorization and not request.headers.get("x-mnfz-token"):
         if "text/event-stream" in accept or ("application/json" in accept and "text/html" not in accept):
             raise HTTPException(
@@ -1953,18 +2244,7 @@ async def mcp_gateway_get(request: Request, path_token: str = "", authorization:
                     "WWW-Authenticate": f'Bearer realm="mnfz", resource_metadata="{origin}/.well-known/oauth-protected-resource"',
                 },
             )
-        public_md = "\n".join([
-            "# Mnfz MCP Server (OAuth 2.1)",
-            "",
-            "Connect any MCP-compatible assistant (Claude, ChatGPT, Cursor, Codex, Antigravity, Gemini) to **Mnfz** & **Mnjm** using this clean, secret-free server URL:",
-            "",
-            f"- **MCP Server URL:** `{origin}/mcp`",
-            f"- **OAuth Protected Resource Metadata:** `{origin}/.well-known/oauth-protected-resource`",
-            f"- **OAuth Authorization Server Metadata:** `{origin}/.well-known/oauth-authorization-server`",
-            "",
-            f"Add `{origin}/mcp` in your assistant's **MCP / Connectors settings** (do not paste personal keys into chat). When connecting, Mnfz opens a 1-click **Allow** screen in your browser.",
-        ])
-        return Response(content=public_md, media_type="text/markdown; charset=utf-8", headers={"Cache-Control": "public, max-age=300"})
+        return Response(content=_agent_onboarding_prompt_md(origin), media_type="text/markdown; charset=utf-8", headers={"Cache-Control": "public, max-age=120"})
 
     owner = _mcp_resolve_owner(path_token, request, authorization)
     if "text/event-stream" in accept and "text/html" not in accept:

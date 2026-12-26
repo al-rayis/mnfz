@@ -234,6 +234,16 @@ def init_db():
             expires_at     REAL NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS agent_pairings (
+            device_hash    TEXT PRIMARY KEY,
+            user_code      TEXT UNIQUE NOT NULL,
+            agent_name     TEXT NOT NULL DEFAULT 'AI Agent',
+            status         TEXT NOT NULL DEFAULT 'pending',
+            owner_key      TEXT NOT NULL DEFAULT '',
+            created_at     REAL NOT NULL DEFAULT (unixepoch()),
+            expires_at     REAL NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_spaces_owner ON spaces(owner_key);
         CREATE INDEX IF NOT EXISTS idx_space_docs_doc ON space_docs(doc_id);
         CREATE INDEX IF NOT EXISTS idx_doc_chapters_lookup ON doc_chapters(owner_key, doc_id);
@@ -1998,4 +2008,137 @@ def consume_oauth_code(
         "access_token": tok["token"],
         "token_type": "Bearer",
         "scope": scope,
+    }
+
+
+# ── Agent Device Pairing Flow (RFC 8628-style, zero secrets in chat!) ────────
+
+_PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _normalize_user_code(raw: str) -> str:
+    clean = re.sub(r"[^A-Za-z0-9]", "", (raw or "").upper())
+    if clean.startswith("MNFZ") and len(clean) == 8:
+        return f"MNFZ-{clean[4:]}"
+    if len(clean) == 4:
+        return f"MNFZ-{clean}"
+    return (raw or "").strip().upper()[:24]
+
+
+def start_agent_pairing(agent_name: str = "AI Agent") -> dict:
+    """Start a short-lived device pairing request. Agent gets a private device_code and a safe user_code link."""
+    clean_name = re.sub(r"[\r\n\t]+", " ", (agent_name or "AI Agent").strip())[:60] or "AI Agent"
+    device_code = "mnfz_dev_" + secrets.token_urlsafe(32)
+    device_hash = _hash_agent_token(device_code)
+    now = time.time()
+    expires_at = now + 600.0  # 10 minutes
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM agent_pairings WHERE expires_at < ?", (now,))
+        user_code = ""
+        for _ in range(12):
+            suffix = "".join(secrets.choice(_PAIR_ALPHABET) for _ in range(4))
+            cand = f"MNFZ-{suffix}"
+            if not conn.execute("SELECT 1 FROM agent_pairings WHERE user_code = ?", (cand,)).fetchone():
+                user_code = cand
+                break
+        if not user_code:
+            user_code = "MNFZ-" + secrets.token_hex(3).upper()
+        conn.execute(
+            """INSERT INTO agent_pairings (device_hash, user_code, agent_name, status, owner_key, created_at, expires_at)
+               VALUES (?, ?, ?, 'pending', '', ?, ?)""",
+            (device_hash, user_code, clean_name, now, expires_at),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {
+        "device_code": device_code,
+        "user_code": user_code,
+        "agent_name": clean_name,
+        "expires_in": 600,
+        "interval": 3,
+    }
+
+
+def get_agent_pairing_by_user_code(user_code: str) -> dict | None:
+    norm = _normalize_user_code(user_code)
+    if not norm:
+        return None
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM agent_pairings WHERE user_code = ?", (norm,)).fetchone()
+        if not row or float(row["expires_at"]) < time.time():
+            return None
+        return {
+            "user_code": row["user_code"],
+            "agent_name": row["agent_name"],
+            "status": row["status"],
+            "expires_at": row["expires_at"],
+        }
+    finally:
+        conn.close()
+
+
+def decide_agent_pairing(user_code: str, owner_key: str, allow: bool) -> dict | None:
+    norm = _normalize_user_code(user_code)
+    if not norm:
+        return None
+    now = time.time()
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM agent_pairings WHERE user_code = ?", (norm,)).fetchone()
+        if not row or float(row["expires_at"]) < now or row["status"] != "pending":
+            return None
+        new_status = "approved" if allow else "denied"
+        conn.execute(
+            "UPDATE agent_pairings SET status = ?, owner_key = ? WHERE user_code = ?",
+            (new_status, owner_key if allow else "", norm),
+        )
+        conn.commit()
+        return {"user_code": norm, "agent_name": row["agent_name"], "status": new_status}
+    finally:
+        conn.close()
+
+
+def poll_agent_pairing(device_code: str) -> dict:
+    """Poll pairing status using private device_code. Mints & delivers Bearer token ONCE upon approval."""
+    raw = (device_code or "").strip()
+    if not raw:
+        return {"status": "expired", "error": "Missing device_code."}
+    dhash = _hash_agent_token(raw)
+    now = time.time()
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM agent_pairings WHERE device_hash = ?", (dhash,)).fetchone()
+        if not row:
+            return {"status": "expired", "error": "Invalid, expired, or already completed pairing."}
+        if float(row["expires_at"]) < now:
+            conn.execute("DELETE FROM agent_pairings WHERE device_hash = ?", (dhash,))
+            conn.commit()
+            return {"status": "expired", "error": "Pairing code expired. Start a new pairing request."}
+        st = row["status"]
+        if st == "pending":
+            return {"status": "authorization_pending", "user_code": row["user_code"], "interval": 3}
+        if st == "denied":
+            conn.execute("DELETE FROM agent_pairings WHERE device_hash = ?", (dhash,))
+            conn.commit()
+            return {"status": "access_denied", "error": "The user declined the connection request."}
+        if st == "approved" and row["owner_key"]:
+            owner_key = row["owner_key"]
+            agent_name = (row["agent_name"] or "AI Agent")[:48]
+            # Consume immediately so the token can only be claimed ONCE
+            conn.execute("DELETE FROM agent_pairings WHERE device_hash = ?", (dhash,))
+            conn.commit()
+        else:
+            return {"status": "expired", "error": "Pairing is no longer valid."}
+    finally:
+        conn.close()
+
+    tok = create_agent_token(owner_key, label=f"Paired: {agent_name}")
+    return {
+        "status": "approved",
+        "access_token": tok["token"],
+        "token_type": "Bearer",
+        "agent_name": agent_name,
     }

@@ -431,6 +431,70 @@ class TestKnowledgeGraphAndOntology(unittest.TestCase):
         toks = self.client.get("/api/agent/tokens").json()["tokens"]
         self.assertTrue(any(t["label"] == "OAuth: Claude Desktop" for t in toks))
 
+    def test_universal_connect_prompt_and_device_pairing_flow(self):
+        import re
+
+        # 1. Agent visits /connect (zero secrets!) and reads self-onboarding prompt
+        conn_res = self.other_client.get("/connect")
+        self.assertEqual(conn_res.status_code, 200)
+        self.assertIn("/api/agent/pair/start", conn_res.text)
+        self.assertIn("/api/agent/pair/poll", conn_res.text)
+        self.assertIn("Mnjm", conn_res.text)
+        self.assertNotIn("mnfz_pat_", conn_res.text)
+
+        # 2. Agent calls POST /api/agent/pair/start -> receives private device_code + safe verification_url
+        start = self.other_client.post("/api/agent/pair/start", json={"agent_name": "Instinct Agent"})
+        self.assertEqual(start.status_code, 200)
+        sdata = start.json()
+        device_code = sdata["device_code"]
+        user_code = sdata["user_code"]
+        self.assertTrue(user_code.startswith("MNFZ-"))
+        self.assertIn(f"/pair/{user_code}", sdata["verification_url"])
+
+        # 3. Polling before user clicks Allow returns 202 authorization_pending
+        pending = self.other_client.post("/api/agent/pair/poll", json={"device_code": device_code})
+        self.assertEqual(pending.status_code, 202)
+        self.assertEqual(pending.json()["status"], "authorization_pending")
+
+        # 4. User clicks the approval link /pair/{user_code} in Mnfz browser -> sees agent name & code -> clicks Allow
+        page = self.client.get(f"/pair/{user_code}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Allow Instinct Agent?", page.text)
+        self.assertIn(user_code, page.text)
+        m = re.search(r'name="csrf" value="([^"]+)"', page.text)
+        self.assertIsNotNone(m)
+
+        approved_page = self.client.post(
+            "/pair/decision",
+            data={"csrf": m.group(1), "user_code": user_code, "decision": "allow"},
+        )
+        self.assertEqual(approved_page.status_code, 200)
+        self.assertIn("Connected to Instinct Agent!", approved_page.text)
+
+        # 5. Agent polls /api/agent/pair/poll -> receives private Bearer token ONCE over HTTPS
+        claimed = self.other_client.post("/api/agent/pair/poll", json={"device_code": device_code})
+        self.assertEqual(claimed.status_code, 200)
+        cdata = claimed.json()
+        self.assertEqual(cdata["status"], "approved")
+        token = cdata["access_token"]
+        self.assertTrue(token.startswith("mnfz_pat_"))
+
+        # Replaying poll with same device_code fails (consumed after first delivery)
+        replay = self.other_client.post("/api/agent/pair/poll", json={"device_code": device_code})
+        self.assertEqual(replay.status_code, 400)
+
+        # 6. Agent immediately writes to Mnjm via REST API AND reads via MCP using the paired Bearer token!
+        add_ent = self.other_client.post(
+            "/api/kg/entities",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"name": "Device Pairing", "entity_type": "Method", "source_agent": "Instinct Agent"},
+        )
+        self.assertEqual(add_ent.status_code, 200)
+        g = self.client.get("/api/kg/graph").json()["graph"]
+        self.assertTrue(any(e["name"] == "Device Pairing" for e in g["entities"]))
+        toks = self.client.get("/api/agent/tokens").json()["tokens"]
+        self.assertTrue(any(t["label"] == "Paired: Instinct Agent" for t in toks))
+
     def test_index_html_has_knowledge_graph_and_ontology_ui_hooks(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("Hermes", html)

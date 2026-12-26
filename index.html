@@ -15712,6 +15712,7 @@ async function renderAgentGatewayModal() {
         }
     } catch (_) {}
 
+    const connectUrl = `${location.origin}/connect`;
     const publicMcpUrl = `${location.origin}/mcp`;
     const bearerVal = _cachedManualBearer || 'YOUR_MNFZ_KEY';
     const mcpJson = JSON.stringify({
@@ -15741,16 +15742,26 @@ async function renderAgentGatewayModal() {
         <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.55">
             <div class="space-panel" style="padding:14px;gap:10px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                    <strong>${isAr ? 'رابط خادم MCP العام (آمن — بلا مفتاح سري)' : 'Mnfz MCP Server Link (Safe — No Secret Key)'}</strong>
-                    <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e6f4ea;color:#137333">${isAr ? 'تسجيل دخول بنقرة واحدة' : '1-Click OAuth'}</span>
+                    <strong>${isAr ? 'رابط ربط أي وكيل (الصقه في أي محادثة)' : 'Universal Agent Link (Paste into Any Agent)'}</strong>
+                    <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e6f4ea;color:#137333">${isAr ? 'آمن — بلا مفتاح سري' : 'Zero Secrets in Chat'}</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--m3-surface);border:1.5px solid var(--m3-primary)">
-                    <code id="gwLinkUrlTxt" dir="ltr" style="flex:1;font-size:13px;font-weight:600;word-break:break-all;color:var(--m3-text)">${esc(publicMcpUrl)}</code>
-                    <button type="button" class="m3-btn filled sm" id="gwCopyLinkBtn" onclick="copyTextFeedback(${JSON.stringify(publicMcpUrl)},'Copied https://mnfz.tech/mcp — add it in your agent’s MCP / Connectors settings!','تم نسخ الرابط النظيف! أضفه في إعدادات MCP أو Connectors في تطبيقك.')">${isAr ? 'نسخ الرابط' : 'Copy Link'}</button>
+                    <code id="gwLinkUrlTxt" dir="ltr" style="flex:1;font-size:13px;font-weight:600;word-break:break-all;color:var(--m3-text)">${esc(connectUrl)}</code>
+                    <button type="button" class="m3-btn filled sm" id="gwCopyLinkBtn" onclick="copyTextFeedback(${JSON.stringify(connectUrl)},'Copied https://mnfz.tech/connect — paste it to any AI agent!','تم نسخ الرابط! أرسله لأي وكيل ذكاء اصطناعي.')">${isAr ? 'نسخ الرابط' : 'Copy Link'}</button>
                 </div>
                 <div style="font-size:12px;color:var(--m3-sub);display:flex;flex-direction:column;gap:4px">
-                    <div>${isAr ? '<strong>1.</strong> افتح إعدادات <strong>MCP / Connectors</strong> في Claude أو ChatGPT أو Cursor أو Codex (وليس مربع المحادثة).' : '<strong>1.</strong> Open <strong>MCP / Connectors settings</strong> in Claude, ChatGPT, Cursor, or Codex (not a regular chat box).'}</div>
-                    <div>${isAr ? '<strong>2.</strong> الصق <code>' + esc(publicMcpUrl) + '</code> واضغط <strong>Allow</strong> عندما تفتح نافذة منفذ.' : '<strong>2.</strong> Paste <code>' + esc(publicMcpUrl) + '</code> and click <strong>Allow</strong> when Mnfz opens.'}</div>
+                    <div>${isAr ? '<strong>1.</strong> الصق هذا الرابط في محادثة أي وكيل — سيقرأ التعليمات تلقائياً ويفهم كيف يتصل بمنفذ ومنجم.' : '<strong>1.</strong> Paste this link into any AI agent — it reads Mnfz’s instructions automatically.'}</div>
+                    <div>${isAr ? '<strong>2.</strong> سيعطيك الوكيل رابط موافقة قصير (<code>mnfz.tech/pair/…</code>) — اضغط <strong>Allow</strong> فيتصل مباشرة دون نسخ أي مفتاح سري.' : '<strong>2.</strong> Your agent replies with a short approval link (<code>mnfz.tech/pair/…</code>) — click <strong>Allow</strong> and it connects privately.'}</div>
+                </div>
+            </div>
+
+            <div class="space-panel" style="padding:11px 14px;gap:6px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <span style="font-size:12px;color:var(--m3-sub)">${isAr ? 'أو لإعدادات MCP / Connectors المدمجة:' : 'Or for built-in MCP / Connectors settings:'}</span>
+                    <div style="display:flex;align-items:center;gap:6px">
+                        <code dir="ltr" style="font-size:12px;padding:3px 8px;border-radius:8px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant)">${esc(publicMcpUrl)}</code>
+                        <button type="button" class="m3-btn tonal sm" onclick="copyTextFeedback(${JSON.stringify(publicMcpUrl)},'Copied MCP Server URL.','تم نسخ رابط MCP.')">${isAr ? 'نسخ' : 'Copy'}</button>
+                    </div>
                 </div>
             </div>
 
