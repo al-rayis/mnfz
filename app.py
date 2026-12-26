@@ -900,33 +900,90 @@ def _parse_pdf(pdf_bytes: bytes, password: str = "") -> tuple[int, list[dict]]:
             "height": height,
         })
 
-    skip_keys: set = set()
-    if total_pages >= 5:
-        zone_counts: Counter = Counter()
-        for pd in pages_raw:
-            h = pd["height"] or 1
-            seen: set = set()
-            for w in pd["words"]:
-                rel_y = w["y0"] / h
-                if rel_y < 0.08 or rel_y > 0.92:
-                    zone = "H" if rel_y < 0.08 else "F"
-                    key  = (w["text"].strip().lower(), zone)
-                    if key not in seen:
-                        zone_counts[key] += 1
-                        seen.add(key)
-        threshold = max(3, 0.6 * total_pages)
-        skip_keys = {k for k, v in zone_counts.items() if v >= threshold}
+    # Line-level repeated running header/footer detection (never flags isolated common words inside body text)
+    def _norm_margin_line(line_txt: str) -> str:
+        s = re.sub(r"[\d٠-٩]+", "#", line_txt.strip().lower())
+        s = re.sub(r"\s+", " ", s).strip(" -–—·•|:/")
+        return s
 
-    pages = []
+    page_line_maps: list[dict[tuple[int, int], list[dict]]] = []
+    page_median_h: list[float] = []
+    zone_line_counts: Counter = Counter()
+
     for pd in pages_raw:
         h = pd["height"] or 1
+        by_line: dict[tuple[int, int], list[dict]] = {}
+        heights = []
+        for w in pd["words"]:
+            wh = max(0.1, (w["y1"] or 0) - (w["y0"] or 0))
+            heights.append(wh)
+            by_line.setdefault((w["block"], w["line"]), []).append(w)
+        heights.sort()
+        med_h = heights[len(heights) // 2] if heights else 12.0
+        page_line_maps.append(by_line)
+        page_median_h.append(med_h)
+
+        if total_pages >= 4:
+            seen_keys: set[tuple[str, str]] = set()
+            for line_words in by_line.values():
+                if len(line_words) > 14:
+                    continue
+                y0_rel = min(w["y0"] for w in line_words) / h
+                y1_rel = max(w["y1"] for w in line_words) / h
+                if y0_rel < 0.068:
+                    zone = "H"
+                elif y1_rel > 0.932:
+                    zone = "F"
+                else:
+                    continue
+                norm = _norm_margin_line(" ".join(w["text"] for w in line_words))
+                if not norm:
+                    continue
+                if norm == "#" and len(line_words) > 2:
+                    continue
+                key = (norm, zone)
+                if key not in seen_keys:
+                    zone_line_counts[key] += 1
+                    seen_keys.add(key)
+
+    threshold = max(3, int(round(0.5 * total_pages))) if total_pages >= 4 else 999999
+    skip_line_keys = {k for k, v in zone_line_counts.items() if v >= threshold}
+
+    pages = []
+    for pd, by_line, med_h in zip(pages_raw, page_line_maps, page_median_h):
+        h = pd["height"] or 1
+        flagged_lines: dict[tuple[int, int], str] = {}
+        for lkey, line_words in by_line.items():
+            if len(line_words) > 14:
+                continue
+            y0_rel = min(w["y0"] for w in line_words) / h
+            y1_rel = max(w["y1"] for w in line_words) / h
+            if y0_rel < 0.068:
+                zone = "H"
+                reason = "running_header"
+            elif y1_rel > 0.932:
+                zone = "F"
+                reason = "running_footer"
+            else:
+                continue
+            norm = _norm_margin_line(" ".join(w["text"] for w in line_words))
+            if (norm, zone) in skip_line_keys:
+                if norm == "#" and len(line_words) <= 2:
+                    flagged_lines[lkey] = "page_number"
+                else:
+                    flagged_lines[lkey] = reason
+
         words = []
         for w in pd["words"]:
-            rel_y = w["y0"] / h
-            in_zone = rel_y < 0.08 or rel_y > 0.92
-            zone    = "H" if rel_y < 0.08 else "F"
-            skip    = in_zone and (w["text"].strip().lower(), zone) in skip_keys
-            words.append({**w, "skip": skip})
+            lkey = (w["block"], w["line"])
+            reason = flagged_lines.get(lkey, "")
+            wh = max(0.1, (w["y1"] or 0) - (w["y0"] or 0))
+            words.append({
+                **w,
+                "skip": bool(reason),
+                "skip_reason": reason,
+                "font_ratio": round(wh / med_h, 2) if med_h else 1.0,
+            })
         text = join_extracted_tokens([w["text"] for w in words if not w["skip"]])
         pages.append({"text": text, "words": words,
                       "width": pd["width"], "height": pd["height"]})
