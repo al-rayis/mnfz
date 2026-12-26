@@ -7,14 +7,14 @@ const STR = {
         filter: 'Show notes', all: 'All notes', mine: 'My notes', assistant: 'Suggestions', unplaced: 'Without a passage', hidden: 'Hidden', none: 'No notes',
         backTo: 'Back to page {p}', audio: 'Go to audio position', zoom: 'Zoom', zoomIn: 'Zoom in', zoomOut: 'Zoom out', paper: 'Paper',
         light: 'Light', warm: 'Warm paper', dark: 'Dark', close: 'Close', note: 'Note {n} of {t}', prev: 'Previous', next: 'Next',
-        find: 'Find in document', assistLayer: 'Assistant notes', areaTitle: 'Mark an area for an assistant', areaPick: 'Drag a box around the figure.', areaWhich: 'Assistant', areaNone: 'Connect an assistant that may suggest marks first.', areaReady: 'Give the assistant this one-time code within 5 minutes:', areaBad: 'Draw a smaller box around one figure.', you: 'You', by: 'Suggested by {a}', verified: 'Verified by you', p: 'p. {p}', verify: 'Verify', copy: 'Edit a copy', hide: 'Hide',
+        find: 'Find in document', assistLayer: 'Assistant notes', areaTitle: 'Mark an area for an assistant', areaPick: 'Drag a box around the figure.', areaWhich: 'Assistant', areaNone: 'Connect an assistant that may suggest marks first.', areaReady: 'Give the assistant this one-time code within 5 minutes:', areaBad: 'Draw a smaller box around one figure.', several: '{n} notes', you: 'You', by: 'Suggested by {a}', verified: 'Verified by you', p: 'p. {p}', verify: 'Verify', copy: 'Edit a copy', hide: 'Hide',
         restore: 'Show again', dismiss: 'Dismiss', del: 'Delete', link: 'Copy link', attach: 'Choose passage', write: 'Write a note…',
         pick: 'Drag across the words for this note.', cancel: 'Cancel', save: 'Save copy', failed: 'That did not save. Try again.', resize: 'Resize notes' },
     ar: { go: 'انتقال', page: 'صفحة', of: 'من {t}', chapters: 'الفصول', prevNote: 'الملاحظة السابقة', nextNote: 'الملاحظة التالية',
         filter: 'عرض الملاحظات', all: 'كل الملاحظات', mine: 'ملاحظاتي', assistant: 'الاقتراحات', unplaced: 'بلا مقطع', hidden: 'المخفية', none: 'لا توجد ملاحظات',
         backTo: 'العودة إلى صفحة {p}', audio: 'الانتقال إلى موضع الصوت', zoom: 'التكبير', zoomIn: 'تكبير', zoomOut: 'تصغير', paper: 'الورق',
         light: 'فاتح', warm: 'ورق دافئ', dark: 'داكن', close: 'إغلاق', note: 'ملاحظة {n} من {t}', prev: 'السابقة', next: 'التالية',
-        find: 'بحث في المستند', assistLayer: 'ملاحظات المساعد', areaTitle: 'تحديد منطقة للمساعد', areaPick: 'اسحب مربعًا حول الشكل.', areaWhich: 'المساعد', areaNone: 'اربط أولًا مساعدًا يمكنه اقتراح الملاحظات.', areaReady: 'أعطِ المساعد هذا الرمز لمرة واحدة خلال 5 دقائق:', areaBad: 'ارسم مربعًا أصغر حول شكل واحد.', you: 'أنت', by: 'اقتراح من {a}', verified: 'تحققت منه', p: 'ص {p}', verify: 'تحقّق', copy: 'تعديل نسخة', hide: 'إخفاء',
+        find: 'بحث في المستند', assistLayer: 'ملاحظات المساعد', areaTitle: 'تحديد منطقة للمساعد', areaPick: 'اسحب مربعًا حول الشكل.', areaWhich: 'المساعد', areaNone: 'اربط أولًا مساعدًا يمكنه اقتراح الملاحظات.', areaReady: 'أعطِ المساعد هذا الرمز لمرة واحدة خلال 5 دقائق:', areaBad: 'ارسم مربعًا أصغر حول شكل واحد.', several: '{n} ملاحظات', you: 'أنت', by: 'اقتراح من {a}', verified: 'تحققت منه', p: 'ص {p}', verify: 'تحقّق', copy: 'تعديل نسخة', hide: 'إخفاء',
         restore: 'إظهار', dismiss: 'تجاهل', del: 'حذف', link: 'نسخ الرابط', attach: 'اختيار المقطع', write: 'اكتب ملاحظة…',
         pick: 'اسحب فوق كلمات هذه الملاحظة.', cancel: 'إلغاء', save: 'حفظ النسخة', failed: 'لم يتم الحفظ. حاول مرة أخرى.', resize: 'تغيير حجم الملاحظات' },
 };
@@ -171,7 +171,7 @@ function card(note) {
         actions.append(btn(t('dismiss'), () => review(note, 'dismiss')));
     } else {
         box.append(h('textarea', { dir: 'auto', value: note.text || '', rows: 2, placeholder: t('write'), 'aria-label': t('write'),
-            on: { input: (e) => { note.text = e.target.value; note.ts = Date.now(); saveStickyNotes(); },
+            on: { input: (e) => { const live = stickyNotes.find((x) => x.id === note.id) || note; live.text = e.target.value; live.ts = Date.now(); saveStickyNotes(); },
                   blur: () => queueLayout() } }));
         if (!placed(note)) actions.append(btn(t('attach'), () => startReconnect(note.id)));
         actions.append(btn(t('link'), () => copyStickyNoteDeepLink(note.id)), btn(t('del'), () => deleteStickyNote(note.id)));
@@ -180,33 +180,126 @@ function card(note) {
     return box;
 }
 
+/* Plan §4: cards sit level with their words, push down, walk back up from the page bottom, and group when a page is full. */
+const EDGE = 12, GAP = 8, GROUP_H = 44, TAB = 44;
+const cache = new Map();                 // note id -> card or tab, so typing and focus survive re-layout
+const leaders = h('div', { className: 'note-leaders' });
+let openGroup = '';
+
+function nodeFor(note, all) {
+    const sig = JSON.stringify([mode(), document.documentElement.lang, note.text, note.quote, note.review, note.anchor_state, note.page, note.startIdx, note.author, all.indexOf(note), all.length]);
+    let entry = cache.get(note.id);
+    const writing = entry && document.activeElement && document.activeElement.tagName === 'TEXTAREA' && entry.node.contains(document.activeElement);
+    if (!entry || (entry.sig !== sig && !writing)) {
+        const node = mode() === 'margin' ? card(note) : h('button', { type: 'button', className: 'note-tab' + (isAssistant(note) ? ' assistant' : ''),
+            'data-note': note.id, innerHTML: `<i>${all.indexOf(note) + 1}</i>`, 'aria-label': t('note', { n: all.indexOf(note) + 1, t: all.length }),
+            on: { click: () => openSheet(note.id) } });
+        entry = { sig, node };
+        cache.set(note.id, entry);
+    }
+    return entry.node;
+}
+/* The closest neighbours merge first, so groups stay near their passages. */
+function groupToFit(items, room, gap, height) {
+    const total = () => items.reduce((sum, it) => sum + it.h, 0) + gap * Math.max(0, items.length - 1);
+    while (items.length > 1 && total() > room) {
+        let at = 0;
+        for (let i = 1; i < items.length - 1; i++) if (items[i + 1].y - items[i].y < items[at + 1].y - items[at].y) at = i;
+        items.splice(at, 2, { notes: [...items[at].notes, ...items[at + 1].notes], y: items[at].y, h: height });
+    }
+    return items;
+}
+function place(items, top, bottom, gap) {
+    let floor = top;
+    for (const it of items) { it.top = Math.max(top, it.y - it.h / 2, floor); floor = it.top + it.h + gap; }
+    let ceiling = bottom;
+    for (let i = items.length - 1; i >= 0; i--) {
+        items[i].top = Math.max(top, Math.min(items[i].top, ceiling - items[i].h));
+        ceiling = items[i].top - gap;
+    }
+    return items;
+}
+function groupNode(item) {
+    const key = item.notes.map((n) => n.id).join('|');
+    const open = openGroup === key || item.notes.some((n) => n.id === focusId);
+    if (!open) {
+        return btn(t('several', { n: item.notes.length }), () => { openGroup = key; queueLayout(false); },
+            { className: 'note-card note-group', 'data-group': String(item.notes.length), 'aria-expanded': 'false' });
+    }
+    openGroup = key;
+    return h('div', { className: 'note-panel', 'data-group': String(item.notes.length) },
+        btn(t('close'), () => { openGroup = ''; focusId = ''; queueLayout(false); }, { className: 'note-panel-close' }),
+        ...item.notes.map((n) => nodeFor(n, item.notes)));
+}
+function leader(wrap, anchorY, left, width, centre) {
+    const from = rtl() ? wrap.offsetLeft : wrap.offsetLeft + wrap.offsetWidth;
+    const to = rtl() ? left + width : left;
+    if (Math.abs(to - from) < 2) return null;
+    const top = Math.min(anchorY, centre) - 1, height = Math.abs(centre - anchorY) + 2;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    Object.assign(svg.style, { left: Math.min(from, to) + 'px', top: top + 'px', width: Math.abs(to - from) + 'px', height: height + 'px' });
+    const line = document.createElementNS(svg.namespaceURI, 'line');
+    const [y1, y2] = rtl() ? [centre - top, anchorY - top] : [anchorY - top, centre - top];
+    Object.entries({ x1: 0, y1, x2: Math.abs(to - from), y2 }).forEach(([k, v]) => line.setAttribute(k, v));
+    svg.append(line);
+    return svg;
+}
 function layout(rebuild = true) {
     layoutQueued = false;
-    if (!document.body.classList.contains('reader-active') || !pdfPages.length || !pageDOM[1]) { layer.remove(); return; }
-    if (layer.parentNode !== viewer) viewer.append(layer);
+    if (!document.body.classList.contains('reader-active') || !pdfPages.length || !pageDOM[1]) { layer.remove(); leaders.remove(); return; }
+    if (layer.parentNode !== viewer) viewer.append(leaders, layer);
     const typing = layer.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA';
     const all = ordered();
     const here = position().page;
     const near = all.filter((n) => n.page >= here - 2 && n.page <= here + 4);   // bounded however many notes exist
-    if (rebuild && !typing) {
-        layer.replaceChildren(...near.map((note) => {
-            const node = mode() === 'margin' ? card(note) : btn('', () => openSheet(note.id), {
-                className: 'note-tab' + (isAssistant(note) ? ' assistant' : ''), 'data-note': note.id,
-                innerHTML: `<i>${all.indexOf(note) + 1}</i>`, 'aria-label': t('note', { n: all.indexOf(note) + 1, t: all.length }) });
-            node.__note = note;
-            return node;
-        }));
+    if (typing) return;                                         // never move a card from under the keyboard
+    const wide = mode() === 'margin';
+    const width = wide ? marginWidth() - 24 : 36;
+    const gap = wide ? GAP : 2;
+    // Measure every card before deciding what to group.
+    const measured = near.map((n) => {
+        const node = nodeFor(n, all);
+        node.style.width = width + 'px';
+        if (!node.isConnected) layer.append(node);
+        return [n.id, wide ? node.offsetHeight || GROUP_H : TAB];
+    });
+    const heights = new Map(measured);
+    const nodes = [], lines = [];
+    for (const page of [...new Set(near.map((n) => n.page))]) {
+        const wrap = pageDOM[page].wrap;
+        const items = near.filter((n) => n.page === page).map((n) => ({ notes: [n], y: anchorY(n) * wrap.offsetHeight, h: heights.get(n.id) }));
+        const room = wrap.offsetHeight - 2 * EDGE;
+        groupToFit(items, room, gap, wide ? GROUP_H : TAB);
+        for (const it of items) {
+            if (it.notes.length === 1) it.node = nodeFor(it.notes[0], all);
+            else {
+                const first = it.notes[0];
+                const key = `g:${mode()}:${document.documentElement.lang}:${openGroup}:${focusId}:${it.notes.map((n) => n.id).join()}`;
+                if (!cache.has(key)) {
+                    cache.set(key, { node: wide ? groupNode(it) : btn('', () => openSheet(first.id), { className: 'note-tab', 'data-group': String(it.notes.length),
+                        'data-note': first.id, innerHTML: `<i>${it.notes.length}+</i>`, 'aria-label': t('several', { n: it.notes.length }) }) });
+                }
+                it.node = cache.get(key).node;
+            }
+        }
+        const left = rtl() ? wrap.offsetLeft - width - (wide ? 12 : 2) : wrap.offsetLeft + wrap.offsetWidth + (wide ? 12 : 2);
+        for (const it of items) {
+            it.node.__note = it.notes[0];
+            Object.assign(it.node.style, { left: left + 'px', width: width + 'px' });
+            if (!it.node.isConnected) layer.append(it.node);
+            if (it.node.classList.contains('note-panel')) it.h = it.node.offsetHeight;
+        }
+        for (const it of place(items, EDGE, wrap.offsetHeight - EDGE, gap)) {
+            it.node.style.top = (wrap.offsetTop + it.top) + 'px';
+            nodes.push(it.node);
+            if (wide) lines.push(leader(wrap, wrap.offsetTop + it.y, left, width, wrap.offsetTop + it.top + Math.min(it.h / 2, 24)));
+        }
     }
-    let floor = -Infinity;
-    for (const node of layer.children) {
-        const note = node.__note, wrap = pageDOM[note.page].wrap;
-        const top = Math.max(wrap.offsetTop + anchorY(note) * wrap.offsetHeight - (mode() === 'tabs' ? 14 : 0), floor);
-        const width = mode() === 'margin' ? marginWidth() - 24 : 36;
-        const left = rtl() ? wrap.offsetLeft - width - (mode() === 'margin' ? 12 : 2) : wrap.offsetLeft + wrap.offsetWidth + (mode() === 'margin' ? 12 : 2);
-        Object.assign(node.style, { top: top + 'px', left: left + 'px', width: width + 'px' });
-        floor = top + node.offsetHeight + (mode() === 'margin' ? 8 : 2);
-    }
-    for (const node of layer.children) node.classList.toggle('focused', node.dataset.note === focusId);
+    // Leave the DOM alone when nothing moved in or out, so a tap in progress is never swallowed.
+    if (nodes.length !== layer.children.length || nodes.some((n, i) => layer.children[i] !== n)) layer.replaceChildren(...nodes);
+    if (cache.size > 200) cache.clear();
+    leaders.replaceChildren(...lines.filter(Boolean));
+    for (const node of layer.querySelectorAll('[data-note]')) node.classList.toggle('focused', node.dataset.note === focusId);
     if (editNext) {
         const field = layer.querySelector(`[data-note="${CSS.escape(focusId)}"] textarea`);
         if (field) { editNext = false; field.focus({ preventScroll: true }); }
@@ -403,6 +496,7 @@ function claim(page, start, end, quote) {
     saveStickyNotes();
     repaint();
     paintStickyHighlightsOnPage(page);
+    setTimeout(() => jump(note.id, true), 80);        // now write the note beside its words
     return true;
 }
 /* Touch keeps reporting the first word it pressed, so follow the finger instead. */
@@ -575,7 +669,7 @@ if (localStorage.getItem('mnfz-paper') === 'warm' && document.documentElement.ge
 
 const baseBuild = window.buildPageContainers;
 window.buildPageContainers = function () {
-    history_ = []; zoom = 1; closeSheet(); layer.replaceChildren();
+    history_ = []; zoom = 1; openGroup = ''; closeSheet(); layer.replaceChildren(); leaders.replaceChildren(); cache.clear();
     baseBuild();
     queueLayout();
 };
@@ -587,9 +681,9 @@ window.renderPageInto = async function (n) {
 };
 let timer;
 viewer.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(() => { prune(); queueLayout(); }, 150); }, { passive: true });
-new MutationObserver(() => { if (!document.body.classList.contains('reader-active')) { closeSheet(); layer.remove(); hint?.remove(); reconnect = ''; } else queueLayout(); })
+new MutationObserver(() => { if (!document.body.classList.contains('reader-active')) { closeSheet(); layer.remove(); leaders.remove(); hint?.remove(); reconnect = ''; } else queueLayout(); })
     .observe(document.body, { attributes: true, attributeFilter: ['class'] });
-window.addEventListener('mnfz:account', () => { closeSheet(); layer.replaceChildren(); });
+window.addEventListener('mnfz:account', () => { closeSheet(); layer.replaceChildren(); leaders.replaceChildren(); cache.clear(); });
 
 document.getElementById('librarySearchInput')?.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.body.classList.remove('show-find'); });
 document.getElementById('librarySearchInput')?.addEventListener('blur', (e) => { if (!e.target.value) setTimeout(() => document.body.classList.remove('show-find'), 200); });
@@ -600,6 +694,15 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     openGoTo();
 });
+
+const baseAddNote = window.addQuickStickyNote;
+window.addQuickStickyNote = function () {
+    const before = stickyNotes.length;
+    baseAddNote();
+    const note = stickyNotes.length > before && stickyNotes[0];
+    // A note belongs to words: ask for them now. Cancel keeps it as an unplaced draft.
+    if (note && !Number.isInteger(note.startIdx)) setTimeout(() => startReconnect(note.id), 150);
+};
 
 window.MnfzReader = { relayout, claim, jump, goPage, setZoom, step, openSheet, closeSheet, paper,
     stats: () => ({ rendered: Object.values(pageDOM).filter((p) => p.rendered).length, words: viewer.querySelectorAll('.word-box').length,

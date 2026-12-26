@@ -198,7 +198,7 @@ def anchor_reader_notes(owner: str, doc_id: str, page_budget: int = 40) -> int:
     try:
         rows = [dict(r) for r in conn.execute(
             "SELECT id, page_num, start_idx, end_idx, quote FROM anchored_notes WHERE owner_key=? AND doc_id=? "
-            "AND actor_kind!='agent' AND deleted_at IS NULL AND anchor_state='legacy' AND start_idx IS NOT NULL "
+            "AND actor_kind!='agent' AND deleted_at IS NULL AND anchor_state='legacy' AND (start_idx IS NOT NULL OR quote!='') "
             "ORDER BY page_num, start_idx", (owner, doc_id))]
     finally:
         conn.close()
@@ -216,7 +216,16 @@ def anchor_reader_notes(owner: str, doc_id: str, page_budget: int = 40) -> int:
                 pages[page] = None
         data, fields = pages[page], {"anchor_state": "needs_selection"}
         start, end = row["start_idx"], row["end_idx"] if row["end_idx"] is not None else row["start_idx"]
-        if data and 0 <= start <= end < len(data["words"]):
+        if start is None:           # a voice, chat or imported note that carries only words: place it if unambiguous
+            try:
+                found = anchors.resolve_passage(data, row["quote"]) if data else None
+            except ApiError:
+                found = None
+            if found:
+                fields = {"anchor_state": "resolved", "anchor_v": anchors.ANCHOR_VERSION, "page_fp": data["page_fp"],
+                          "start_idx": found["startIdx"], "end_idx": found["endIdx"], "quote": found["quote"][:600],
+                          **{f"{k}_json": json.dumps(found[k]) for k in ("bbox", "rects", "first_rect")}}
+        elif data and 0 <= start <= end < len(data["words"]):
             full = anchors.excerpt(data["words"], start, end, limit=10_000)
             if "".join(full.split()).startswith("".join((row["quote"] or "").rstrip("…").split())):
                 try:

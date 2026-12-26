@@ -42,6 +42,12 @@ class ReaderAnchors(unittest.TestCase):
         note = self.save(id="sn_legacy", startIdx=4, endIdx=6, quote=self.words(4, 6))
         self.assertEqual(note["anchor_state"], "resolved")
 
+    def test_quote_only_note_is_placed_when_unambiguous(self):
+        note = self.save(id="sn_quote", quote=self.words(0, 3))          # the heading occurs once
+        self.assertEqual((note["anchor_state"], note["startIdx"], note["endIdx"]), ("resolved", 0, 3))
+        vague = self.save(id="sn_vague", quote=self.words(4, 4))          # one word that repeats on the page
+        self.assertEqual((vague["anchor_state"], vague["startIdx"]), ("needs_selection", None))
+
     def test_moving_a_note_recomputes_its_geometry(self):
         first = self.save(id="sn_move", startIdx=4, endIdx=6, quote=self.words(4, 6))
         second = self.save(id="sn_move", startIdx=20, endIdx=22, quote=self.words(20, 22))

@@ -62,3 +62,12 @@ body.reader-active .sp-topbar:focus-within { transform: none; opacity: 1; pointe
 .area-panel .cn-field { max-width: 260px; }
 .area-catch { position: absolute; inset: 0; z-index: 9; cursor: crosshair; touch-action: none; }
 .area-catch i { position: absolute; border: 2px solid var(--m3-primary); background: color-mix(in srgb, var(--m3-primary) 10%, transparent); }
+
+/* Groups and leader lines */
+.note-group { box-sizing: border-box; height: 44px; padding: 0 12px; overflow: hidden; white-space: nowrap; text-align: start; cursor: pointer; font-weight: 600; }
+.note-panel { position: absolute; z-index: 1; max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.note-panel .note-card { position: static !important; width: auto !important; flex: none; }
+.note-panel-close { min-height: 36px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--m3-text); cursor: pointer; flex: none; }
+.note-leaders { position: absolute; inset: 0 0 auto 0; height: 0; z-index: 5; pointer-events: none; }
+.note-leaders svg { position: absolute; overflow: visible; }
+.note-leaders line { stroke: var(--line); stroke-width: 1; }
