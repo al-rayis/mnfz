@@ -6,11 +6,11 @@ const STR = {
     en: { saving: 'Saving…', account: 'Saved to your Mnfz account', device: 'Saved on this device',
         retry: 'Saved on this device. Will try your account again.', conflict: 'This note also changed elsewhere. Both versions are kept.',
         signin: 'Sign in again to save to your account.', full: 'Library full. Open now on this device only. Remove a book to save it.',
-        unsaved: 'Open on this device. Not saved to your account yet.' },
+        unsaved: 'Open on this device. Not saved to your account yet.', failed: 'Not saved. Try again.' },
     ar: { saving: 'جارٍ الحفظ…', account: 'حُفظ في حسابك على منفذ', device: 'محفوظ على هذا الجهاز',
         retry: 'محفوظ على هذا الجهاز. سنحاول الحفظ في حسابك مرة أخرى.', conflict: 'تغيّرت هذه الملاحظة في مكان آخر أيضًا. أبقينا النسختين.',
         signin: 'سجّل الدخول من جديد للحفظ في حسابك.', full: 'المكتبة ممتلئة. الملف مفتوح على هذا الجهاز فقط. احذف كتابًا لحفظه.',
-        unsaved: 'الملف مفتوح على هذا الجهاز ولم يُحفظ في حسابك بعد.' },
+        unsaved: 'الملف مفتوح على هذا الجهاز ولم يُحفظ في حسابك بعد.', failed: 'لم يتم الحفظ. حاول مرة أخرى.' },
 };
 const t = (k) => STR[document.documentElement.lang === 'ar' ? 'ar' : 'en'][k];
 const BACKOFF = [2000, 5000, 15000, 30000, 60000];
@@ -107,7 +107,8 @@ async function syncNotes() {
 
 let inkPulled = '';         // book whose drawings were fetched since it was last refreshed
 async function syncInk() {
-    const doc = serverPdfDocId;
+    // A book reopened from the account is already identified by its content hash.
+    const doc = serverPdfDocId || (/^[0-9a-f]{64}$/.test(currentDocId || '') ? currentDocId : '');
     if (!doc) return false;
     const owner = currentLibraryOwner(), key = _inkStorageKey() + ':ack';
     const ack = read(key, []), have = new Set(_inkState.strokes.map((s) => s.id));
@@ -116,7 +117,7 @@ async function syncInk() {
     // Nothing drawn or erased here and already fetched: no request.
     if (!add.length && !remove.length && inkPulled === owner + ':' + doc) return false;
     const data = await post('/api/ink/sync', { doc_id: doc, add, remove });
-    if (owner !== currentLibraryOwner() || doc !== serverPdfDocId) return false;
+    if (owner !== currentLibraryOwner() || doc !== (serverPdfDocId || currentDocId)) return false;
     inkPulled = owner + ':' + doc;
     const server = new Map(data.strokes.map((s) => [s.id, s]));
     const added = new Set(add.map((s) => s.id));
@@ -180,5 +181,51 @@ document.addEventListener('visibilitychange', pull);
 if (channel) channel.onmessage = (e) => { if (e.data && e.data.doc === (serverPdfDocId || currentDocId)) soon(50); };
 window.addEventListener('mnfz:account', () => { clearTimeout(retryTimer); clearTimeout(debounce); attempt = 0; chip.hidden = true; });
 
-window.MnfzSync = { flush, state, saved: (value) => { if (value === 'library-full') state('full'); else if (value === 'failed') state('unsaved'); } };
+/* Mnjm and chapter edits report the same states as notes. They are not queued: the message asks to try again. */
+const rawFetch = window.fetch.bind(window);
+window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    const method = ((init && init.method) || 'GET').toUpperCase();
+    const watched = method !== 'GET' && /^\/(api\/kg\/|user\/mnjm\/|api\/docs\/[^/]+\/chapters)/.test(url)
+        && !String((init && init.body) || '').includes('"mode":"preview"');
+    if (!watched) return rawFetch(input, init);
+    state('saving');
+    try {
+        const res = await rawFetch(input, init);
+        state(res.ok ? (isSignedIn() ? 'account' : 'device') : 'failed');
+        return res;
+    } catch (error) {
+        state('failed');
+        throw error;
+    }
+};
+
+/* "Follow assistant": one window checks for changes every 3 seconds for at most 60 seconds. Off unless enabled. */
+let following = null;
+function stopFollow() {
+    clearInterval(following);
+    following = null;
+    try { localStorage.removeItem('mnfz-follow-until'); } catch (_) {}
+}
+async function follow() {
+    if (!isSignedIn() || following || Number(localStorage.getItem('mnfz-follow-until') || 0) > Date.now()) return false;
+    const until = Date.now() + 60000;
+    localStorage.setItem('mnfz-follow-until', String(until));
+    const owner = currentLibraryOwner();
+    const read = async (after) => (await rawFetch('/user/changes?after=' + after, { credentials: 'same-origin' })).json();
+    let cursor = 0, page = await read(0);
+    for (let i = 0; page.more && i < 10; i++) page = await read(page.cursor);
+    cursor = page.cursor || 0;
+    following = setInterval(async () => {
+        if (Date.now() > until || document.hidden || !navigator.onLine || owner !== currentLibraryOwner()) return stopFollow();
+        try {
+            const next = await read(cursor);
+            if (next.changes && next.changes.length) { cursor = next.cursor; inkPulled = ''; flush(); }
+        } catch (_) { stopFollow(); }
+    }, 3000);
+    return true;
+}
+window.addEventListener('mnfz:account', stopFollow);
+
+window.MnfzSync = { follow, stopFollow, following: () => !!following, flush, state, saved: (value) => { if (value === 'library-full') state('full'); else if (value === 'failed') state('unsaved'); } };
 }());

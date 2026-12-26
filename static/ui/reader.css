@@ -81,3 +81,11 @@ body.reader-active .sp-topbar:focus-within { transform: none; opacity: 1; pointe
 .sel-handle::before { content: ""; position: absolute; top: 4px; left: 14px; width: 16px; height: 16px; border-radius: 50%; background: var(--m3-primary); border: 2px solid var(--surface); box-sizing: border-box; }
 .sel-bar { top: auto; bottom: calc(96px + env(safe-area-inset-bottom)); padding: 4px; }
 #selLoupe { position: fixed; z-index: 1250; padding: 8px 14px; border-radius: 12px; background: var(--surface); color: var(--m3-text); border: 1px solid var(--line); font: 600 22px/30px var(--font-ui); pointer-events: none; box-shadow: 0 2px 8px rgb(0 0 0 / 20%); }
+
+/* "1 / 12" reads in one order in both languages. */
+.sp-page-nums { display: inline-flex; align-items: center; gap: 4px; direction: ltr; unicode-bidi: isolate; }
+/* Where the page fills the width, the round tool button starts in the lower corner, off the text. */
+@media (max-width: 1100px) {
+    .rad-dial { top: auto; bottom: calc(150px + env(safe-area-inset-bottom)); left: 6px; }
+    html[dir="rtl"] .rad-dial { left: auto; right: 6px; }
+}

@@ -5721,9 +5721,11 @@
     <div class="sp-np-right">
         <div class="sp-page-mini" title="Current Page">
             <button type="button" id="npPageLbl" class="sp-page-btn" aria-haspopup="dialog">Page</button>
+            <span class="sp-page-nums" dir="ltr">
             <input type="number" id="pageInput" min="1" value="1" aria-label="Current page number" onchange="jumpToPage()" disabled>
             <span>/</span>
             <span id="totalPages">—</span>
+            </span>
         </div>
         <button class="skip-pill-btn" id="skippedCountPill" type="button" onclick="openSkippedModal()" title="View or restore skipped text on this page"></button>
         <button class="sp-t-btn" id="footerSearchBtn" type="button" onclick="focusReaderSearch()" title="Search inside PDF (/)" aria-label="Search inside PDF">
