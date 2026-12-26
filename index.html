@@ -10754,6 +10754,7 @@ function closeStickyRail() {
     const rail = document.getElementById('stickyMarginRail');
     if (rail) rail.classList.remove('open');
     if (penModeActive) togglePenMode(false);
+    if (typeof syncRadialToolState === 'function') syncRadialToolState();
 }
 
 function togglePenMode(forced) {
@@ -13334,7 +13335,12 @@ function _initRadialToolDial() {
     syncRadialDialLang();
     syncRadialToolState();
 }
-_initRadialToolDial();
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _initRadialToolDial);
+} else {
+    _initRadialToolDial();
+}
+setTimeout(_initRadialToolDial, 0);
 
 applyProgressStyleUI();
 syncUserStatusUI();
