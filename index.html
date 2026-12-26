@@ -5454,6 +5454,10 @@
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                             <button type="button" class="m3-btn text sm" id="agentClearChatBtn" onclick="clearStandaloneAgentChat()" title="New conversation">↺</button>
+                            <button type="button" class="m3-btn tonal sm" id="agentConnectOthersBtn" onclick="openAgentGatewayModal()" style="display:inline-flex;align-items:center;gap:6px">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                <span id="agentConnectOthersLbl">Connect Agents</span>
+                            </button>
                             <button type="button" class="m3-btn tonal sm" id="agentConnectWhatsappBtn" onclick="openWhatsappConnectModal()" style="display:inline-flex;align-items:center;gap:6px">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#188038" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                                 <span id="agentConnectWhatsappLbl">Connect WhatsApp</span>
@@ -9049,6 +9053,8 @@ window.addEventListener('keydown', e => {
         if (mm && mm.classList.contains('open')) { closeMindMapModal(); e.preventDefault(); return; }
         const st = document.getElementById('statsModalOverlay');
         if (st && st.classList.contains('open')) { closeStatsModal(); e.preventDefault(); return; }
+        const gw = document.getElementById('agentGatewayModalOverlay');
+        if (gw && gw.classList.contains('open')) { closeAgentGatewayModal(); e.preventDefault(); return; }
         const wa = document.getElementById('whatsappModalOverlay');
         if (wa && wa.classList.contains('open')) { closeWhatsappConnectModal(); e.preventDefault(); return; }
         const sk = document.getElementById('skippedModalOverlay');
@@ -10471,6 +10477,7 @@ function applyAppLang(lang) {
     setTxt('spacesOpenAgentBtn', isAr ? 'فتح الوكيل' : 'Open Agent');
     setTxt('spacesNewBtn', isAr ? '+ مساحة عمل جديدة' : '+ New Workspace');
     setTxt('agentCanvasTitle', isAr ? 'وكيل منفذ' : 'Mnfz Agent');
+    setTxt('agentConnectOthersLbl', isAr ? 'ربط الوكلاء (MCP)' : 'Connect Agents');
     setTxt('agentConnectWhatsappLbl', isAr ? 'ربط واتساب' : 'Connect WhatsApp');
     setTxt('agentRecentHeading', isAr ? 'القراءات الأخيرة' : 'Recent Readings');
     setTxt('agentUploadPdfBtn', isAr ? '+ رفع PDF' : '+ Upload PDF');
@@ -15580,6 +15587,146 @@ async function renderWhatsappConnectModal() {
         </div>
     `;
 }
+
+/* ── Universal 1-Link Agent Gateway & MCP Modal (Claude, Gemini, Codex, Cursor, Muse, Instinct) ── */
+var _cachedGatewayUrl = '';
+
+async function openAgentGatewayModal() {
+    const ov = document.getElementById('agentGatewayModalOverlay');
+    if (!ov) return;
+    ov.classList.add('open');
+    await renderAgentGatewayModal();
+}
+
+function closeAgentGatewayModal() {
+    const ov = document.getElementById('agentGatewayModalOverlay');
+    if (ov) ov.classList.remove('open');
+}
+
+async function createOrRegenerateGatewayLink(regenerate = false) {
+    const isAr = document.documentElement.lang === 'ar';
+    try {
+        const res = await fetch(`/api/agent/gateway-link?regenerate=${regenerate ? 'true' : 'false'}`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        _cachedGatewayUrl = data.url || '';
+        setStatus(
+            isAr
+                ? (regenerate ? 'تم تحديث رابط بوابة الوكلاء وإلغاء الرابط السابق.' : 'تم إنشاء رابط بوابة وكيل منفذ!')
+                : (regenerate ? 'Created a new Gateway link and revoked the old one.' : 'Your Mnfz Agent Gateway link is ready!'),
+            'ok'
+        );
+        await renderAgentGatewayModal();
+    } catch (_) {
+        setStatus(isAr ? 'تعذّر إنشاء رابط البوابة.' : 'Could not create Gateway link.', 'err');
+    }
+}
+
+async function revokeGatewayToken(tokenId) {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!confirm(isAr ? 'إلغاء هذا الرابط؟ ستتوقف الوكلاء الخارجية المرتبطة به فوراً.' : 'Revoke this link? Any external agent using it will lose access immediately.')) return;
+    try {
+        await fetch(`/api/agent/tokens/${encodeURIComponent(tokenId)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+        });
+        _cachedGatewayUrl = '';
+        setStatus(isAr ? 'تم إلغاء رابط البوابة.' : 'Gateway link revoked.', 'ok');
+        await renderAgentGatewayModal();
+    } catch (_) {}
+}
+
+async function renderAgentGatewayModal() {
+    const body = document.getElementById('agentGatewayModalBody');
+    if (!body) return;
+    const isAr = document.documentElement.lang === 'ar';
+    setTxt('agentGatewayModalHeading', isAr ? 'بوابة وكيل منفذ — رابط واحد لكل الوكلاء' : 'Mnfz Agent Gateway — One Link for All Agents');
+    setTxt('agentGatewayModalSub', isAr
+        ? 'انسخ هذا الرابط والصقه في Claude أو Gemini أو ChatGPT أو Codex أو Muse ليشاركوا ملاحظاتك وكتبك مباشرة مع منفذ.'
+        : 'Copy one link and paste it into Claude, Gemini, ChatGPT, Codex, Cursor, Muse, or Instinct so they collaborate directly with your Mnfz knowledge base.');
+    setTxt('agentGatewayCloseBtn', isAr ? 'إغلاق' : 'Close');
+
+    let tokens = [];
+    try {
+        const res = await fetch('/api/agent/tokens', { credentials: 'same-origin', headers: _workspaceHeaders() });
+        if (res.ok) {
+            const d = await res.json();
+            tokens = (Array.isArray(d.tokens) ? d.tokens : []).filter(t => t.label === 'Agent Gateway Link');
+        }
+    } catch (_) {}
+
+    // Auto-mint first link smoothly if none exists yet so the user sees a ready-to-copy link immediately!
+    if (!tokens.length && !_cachedGatewayUrl) {
+        try {
+            const res = await fetch('/api/agent/gateway-link?regenerate=false', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: _workspaceHeaders(),
+            });
+            if (res.ok) {
+                const d = await res.json();
+                _cachedGatewayUrl = d.url || '';
+                tokens = [{ id: d.id, label: 'Agent Gateway Link', token_prefix: d.token_prefix }];
+            }
+        } catch (_) {}
+    }
+
+    const linkReady = !!_cachedGatewayUrl;
+    const displayUrl = _cachedGatewayUrl || `${location.origin}/mcp/••••••••••••`;
+    const mcpJson = JSON.stringify({
+        mcpServers: {
+            mnfz: { url: _cachedGatewayUrl || `${location.origin}/mcp/YOUR_LINK_TOKEN` },
+        },
+    }, null, 2);
+
+    const activeListHtml = tokens.length
+        ? tokens.map(t => `
+            <div class="space-doc-row" style="padding:8px 10px">
+                <span style="font-size:12.5px"><strong>${isAr ? 'رابط نشط' : 'Active Gateway Link'}</strong> · <code>${esc(t.token_prefix)}</code></span>
+                <button type="button" class="m3-btn text sm" onclick="revokeGatewayToken('${esc(t.id)}')">${isAr ? 'إلغاء' : 'Revoke'}</button>
+            </div>
+        `).join('')
+        : '';
+
+    body.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.55">
+            <div class="space-panel" style="padding:14px;gap:10px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <strong>${isAr ? 'رابط الاتصال المباشر (MCP + URL)' : 'Your Personal Mnfz Agent Link (MCP)'}</strong>
+                    <button type="button" class="m3-btn text sm" id="gwRegenBtn" onclick="createOrRegenerateGatewayLink(true)">${isAr ? 'توليد رابط جديد' : 'Generate new link'}</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--m3-surface);border:1.5px solid var(--m3-primary)">
+                    <code id="gwLinkUrlTxt" dir="ltr" style="flex:1;font-size:12px;word-break:break-all;color:var(--m3-text)">${esc(displayUrl)}</code>
+                    ${linkReady
+                        ? `<button type="button" class="m3-btn filled sm" id="gwCopyLinkBtn" onclick="copyTextFeedback(${JSON.stringify(_cachedGatewayUrl)},'Copied Mnfz Gateway link! Paste it into any AI agent.','تم نسخ رابط بوابة منفذ! الصقه في أي وكيل ذكاء اصطناعي.')">${isAr ? 'نسخ الرابط' : 'Copy Link'}</button>`
+                        : `<button type="button" class="m3-btn filled sm" id="gwRevealLinkBtn" onclick="createOrRegenerateGatewayLink(true)">${isAr ? 'إنشاء رابط جديد' : 'Create Link'}</button>`}
+                </div>
+                <div style="font-size:12px;color:var(--m3-sub)">
+                    ${isAr
+                        ? 'أعطِ هذا الرابط لأي وكيل (Claude، Gemini، ChatGPT، Codex، Cursor، Muse) — يستطيع قراءة كتبك والبحث فيها وحفظ أي ملاحظات مباشرة على صفحات الـ PDF داخل منفذ.'
+                        : 'Paste this single link into Claude, Gemini, ChatGPT, Codex, Cursor, Muse, or Instinct. They can read & search your books and pin notes directly onto your PDF pages in Mnfz.'}
+                </div>
+            </div>
+
+            <details class="space-panel" style="padding:11px 14px">
+                <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--m3-text)">${isAr ? 'إعداد MCP السريع (لـ Claude / Cursor / Codex / Antigravity)' : 'Optional MCP JSON config (for Claude, Cursor, Codex, Antigravity)'}</summary>
+                <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+                    <pre style="margin:0;padding:9px 11px;border-radius:10px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant);font-size:11.5px;overflow-x:auto" dir="ltr">${esc(mcpJson)}</pre>
+                    <div style="display:flex;justify-content:flex-end">
+                        <button type="button" class="m3-btn tonal sm" onclick="copyTextFeedback(${JSON.stringify(mcpJson)},'Copied MCP config JSON.','تم نسخ إعداد MCP.')">${isAr ? 'نسخ الإعداد' : 'Copy MCP JSON'}</button>
+                    </div>
+                </div>
+            </details>
+
+            ${activeListHtml ? `<div style="display:flex;flex-direction:column;gap:6px">${activeListHtml}</div>` : ''}
+        </div>
+    `;
+}
 </script>
 
 <!-- Floating / Hovering Reading Progress & Bigger Eaten-Apple Widget -->
@@ -15819,6 +15966,37 @@ async function renderWhatsappConnectModal() {
         <div class="trust-body" id="trustModalBody"></div>
         <div style="display:flex;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--m3-outline-variant);margin-top:12px">
             <button type="button" class="m3-btn filled sm" id="trustCloseBtn" onclick="closeTrustModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Universal 1-Link Agent Gateway (MCP) Modal -->
+<div class="vc-modal-overlay" id="agentGatewayModalOverlay" onclick="if(event.target===this)closeAgentGatewayModal()">
+    <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="agentGatewayModalHeading" style="max-width:560px">
+        <div class="vc-modal-head">
+            <div style="display:flex;align-items:center;gap:10px">
+                <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 54 52" aria-hidden="true" style="margin-top:-3px">
+                    <g class="bot-waves" transform="translate(12.0, 1.2) rotate(45 24 14)">
+                        <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
+                        <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
+                        <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                    </g>
+                    <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g>
+                    <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g>
+                    <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
+                    <g class="bot-eye-group"><circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/><circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/></g>
+                    <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
+                </svg>
+                <div>
+                    <h2 id="agentGatewayModalHeading">Mnfz Agent Gateway — One Link for All Agents</h2>
+                    <div class="vc-sub" id="agentGatewayModalSub">Copy one link and paste it into Claude, Gemini, ChatGPT, Codex, Cursor, Muse, or Instinct so they collaborate directly with your Mnfz knowledge base.</div>
+                </div>
+            </div>
+            <button type="button" class="m3-btn sm" onclick="closeAgentGatewayModal()" aria-label="Close">✕</button>
+        </div>
+        <div id="agentGatewayModalBody"></div>
+        <div style="display:flex;justify-content:flex-end;padding-top:12px;margin-top:12px;border-top:1px solid var(--m3-outline-variant)">
+            <button type="button" class="m3-btn filled sm" id="agentGatewayCloseBtn" onclick="closeAgentGatewayModal()">Close</button>
         </div>
     </div>
 </div>

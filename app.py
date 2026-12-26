@@ -1155,6 +1155,414 @@ async def api_whatsapp_webhook_incoming(request: Request):
     return {"ok": True, "processed": len(replies), "replies": [r for _, r in replies]}
 
 
+# ── Universal 1-Link Agent Gateway & Remote MCP Server (/mcp & /mcp/{token}) ──
+
+_MCP_SECURITY_HEADERS = {
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow",
+}
+
+_MCP_TOOLS = [
+    {
+        "name": "mnfz_list_workspaces",
+        "description": "List all of the user's Mnfz Agent Workspaces (Spaces) and known PDFs with document and note counts.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "mnfz_get_workspace",
+        "description": "Get all attached PDFs and all saved notes inside a specific Mnfz Workspace, including direct clickable page links.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"space_id": {"type": "string", "description": "Workspace ID (e.g. sp_...)"}},
+            "required": ["space_id"],
+        },
+    },
+    {
+        "name": "mnfz_search_knowledge",
+        "description": "Search across all PDFs and notes in Mnfz (or inside one workspace) and return matching excerpts with direct Mnfz page links.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Search keywords or phrase (English or Arabic)"},
+                "space_id": {"type": "string", "description": "Optional workspace ID to scope the search"},
+                "limit": {"type": "integer", "description": "Max results (default 10, max 25)"},
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "mnfz_read_pdf_pages",
+        "description": "Read extracted text from specific pages (1-15 pages per call) of a PDF stored in Mnfz.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "doc_id": {"type": "string", "description": "Document ID"},
+                "start_page": {"type": "integer", "description": "First page number (1-indexed)", "default": 1},
+                "end_page": {"type": "integer", "description": "Last page number (1-indexed)", "default": 5},
+            },
+            "required": ["doc_id"],
+        },
+    },
+    {
+        "name": "mnfz_get_chapters",
+        "description": "Get the extracted Table of Contents / chapter-to-page map for a PDF in Mnfz.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"doc_id": {"type": "string", "description": "Document ID"}},
+            "required": ["doc_id"],
+        },
+    },
+    {
+        "name": "mnfz_pin_note",
+        "description": "Pin a sticky note directly onto a PDF page or chapter (auto-resolves English & Arabic chapter names like 'Chapter 6' or 'الفصل السادس') so it appears on the user's PDF margin in Mnfz. Returns a direct clickable link.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "doc_id": {"type": "string", "description": "Document ID (if omitted, uses the user's most recent document)"},
+                "space_id": {"type": "string", "description": "Optional Workspace ID"},
+                "page": {"type": "integer", "description": "Explicit page number (optional if chapter_hint is provided)"},
+                "chapter_hint": {"type": "string", "description": "Chapter or section title/number (e.g. 'Chapter 6', '7.3 Answers', 'الفصل السادس')"},
+                "text": {"type": "string", "description": "Note body to save onto the PDF margin"},
+                "quote": {"type": "string", "description": "Optional short excerpt quote from the PDF"},
+                "tag": {"type": "string", "description": "Optional lens tag: claim, evidence, critique, question, method"},
+                "agent_name": {"type": "string", "description": "Name of the collaborating agent (e.g. Claude, Gemini, Codex, Muse)"},
+            },
+            "required": ["text"],
+        },
+    },
+    {
+        "name": "mnfz_list_notes",
+        "description": "List saved notes across Mnfz, optionally filtered by doc_id or space_id, with clickable page links.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "doc_id": {"type": "string"},
+                "space_id": {"type": "string"},
+            },
+        },
+    },
+]
+
+
+def _mcp_abs(deep_link: str) -> str:
+    if not deep_link:
+        return ""
+    return deep_link if deep_link.startswith("http") else f"{_PUBLIC_BASE_URL}{deep_link}"
+
+
+def _mcp_resolve_owner(path_token: str, request: Request, authorization: str | None) -> str:
+    cand = (path_token or "").strip()
+    if not cand and authorization and authorization.startswith("Bearer "):
+        cand = authorization[7:].strip()
+    if not cand:
+        cand = (request.headers.get("x-mnfz-token") or "").strip()
+    owner = auth.resolve_agent_token_owner(cand)
+    if not owner:
+        raise HTTPException(status_code=401, detail="Invalid or revoked Mnfz Agent Gateway link.")
+    return owner
+
+
+def _mcp_execute_tool(owner: str, name: str, args: dict) -> dict:
+    args = args or {}
+    if name == "mnfz_list_workspaces":
+        spaces = auth.list_spaces(owner)
+        docs = auth.list_owner_docs_summary(owner)
+        return {"workspaces": spaces, "documents": docs}
+
+    if name == "mnfz_get_workspace":
+        sid = str(args.get("space_id") or "").strip()
+        detail = auth.get_space_detail(owner, sid)
+        if not detail:
+            return {"error": f"Workspace '{sid}' not found"}
+        for n in detail.get("notes") or []:
+            n["url"] = _mcp_abs(n.get("deep_link", ""))
+        return {"workspace": detail}
+
+    if name == "mnfz_search_knowledge":
+        q = str(args.get("query") or "").strip()
+        sid = str(args.get("space_id") or "").strip()
+        lim = int(args.get("limit") or 10)
+        hits = auth.search_all_knowledge(owner, q, space_id=sid, limit=lim)
+        for h in hits:
+            h["url"] = _mcp_abs(h.get("deep_link", ""))
+        return {"query": q, "count": len(hits), "hits": hits}
+
+    if name == "mnfz_read_pdf_pages":
+        did = str(args.get("doc_id") or "").strip()
+        sp = int(args.get("start_page") or 1)
+        ep = int(args.get("end_page") or (sp + 4))
+        pages = auth.get_doc_pages_text(owner, did, start_page=sp, end_page=ep)
+        return {"doc_id": did, "pages": pages}
+
+    if name == "mnfz_get_chapters":
+        did = str(args.get("doc_id") or "").strip()
+        return {"doc_id": did, "chapters": auth.get_doc_chapters(owner, did)}
+
+    if name == "mnfz_pin_note":
+        did = str(args.get("doc_id") or "").strip()
+        sid = str(args.get("space_id") or "").strip()
+        if not did:
+            latest = auth.get_latest_owner_doc(owner) or {}
+            did = latest.get("doc_id") or "general_knowledge"
+            if not sid:
+                sid = latest.get("space_id") or ""
+        text = str(args.get("text") or "").strip()
+        if not text:
+            return {"error": "text is required"}
+        agent_name = str(args.get("agent_name") or "").strip()
+        body_text = f"[{agent_name}] {text}" if (agent_name and not text.startswith(f"[{agent_name}]")) else text
+        page = args.get("page")
+        note, resolved_ch = auth.upsert_anchored_note(
+            owner_key=owner,
+            doc_id=did,
+            page=int(page) if page is not None and str(page).strip() != "" else None,
+            chapter_hint=str(args.get("chapter_hint") or "").strip(),
+            text=body_text,
+            quote=str(args.get("quote") or "").strip(),
+            tag=str(args.get("tag") or "").strip(),
+            source="agent",
+            space_id=sid,
+        )
+        note["url"] = _mcp_abs(note.get("deep_link", ""))
+        return {"ok": True, "note": note, "resolved_chapter": resolved_ch, "url": note["url"]}
+
+    if name == "mnfz_list_notes":
+        did = str(args.get("doc_id") or "").strip()
+        sid = str(args.get("space_id") or "").strip()
+        notes = auth.list_anchored_notes(owner, doc_id=did, space_id=sid)
+        for n in notes:
+            n["url"] = _mcp_abs(n.get("deep_link", ""))
+        return {"count": len(notes), "notes": notes}
+
+    raise KeyError(f"Unknown tool: {name}")
+
+
+def _mcp_handle_rpc_item(owner: str, msg: dict) -> dict | None:
+    if not isinstance(msg, dict):
+        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
+    method = msg.get("method", "")
+    msg_id = msg.get("id")
+    params = msg.get("params") or {}
+
+    # JSON-RPC notification (no id) -> no response body needed
+    if msg_id is None and method.startswith("notifications/"):
+        return None
+
+    if method == "initialize":
+        proto = str(params.get("protocolVersion") or "2025-03-26")
+        return {
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "result": {
+                "protocolVersion": proto,
+                "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}},
+                "serverInfo": {"name": "mnfz-agent-gateway", "version": "1.0.0"},
+                "instructions": (
+                    "Mnfz Agent Gateway: read the user's PDFs, chapters, workspaces, and study notes, "
+                    "and pin new notes straight onto PDF pages via mnfz_pin_note. Always share the returned clickable Mnfz page URL."
+                ),
+            },
+        }
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": msg_id, "result": {}}
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": _MCP_TOOLS}}
+    if method == "tools/call":
+        tname = str(params.get("name") or "")
+        targs = params.get("arguments") or {}
+        try:
+            res = _mcp_execute_tool(owner, tname, targs)
+            return {
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {
+                    "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=2)}],
+                    "structuredContent": res,
+                    "isError": bool(res.get("error")),
+                },
+            }
+        except KeyError:
+            return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": f"Unknown tool: {tname}"}}
+        except Exception as exc:
+            return {
+                "jsonrpc": "2.0",
+                "id": msg_id,
+                "result": {"content": [{"type": "text", "text": f"Error: {exc}"}], "isError": True},
+            }
+    if method == "resources/list":
+        spaces = auth.list_spaces(owner)
+        resources = [
+            {
+                "uri": "mnfz://knowledge/summary",
+                "name": "Mnfz Knowledge Summary",
+                "description": "Overview of all Workspaces, PDFs, and recent notes in Mnfz.",
+                "mimeType": "application/json",
+            }
+        ]
+        for sp in spaces:
+            resources.append({
+                "uri": f"mnfz://workspaces/{sp['id']}",
+                "name": f"Workspace: {sp['name']}",
+                "description": sp.get("description") or f"{sp.get('doc_count', 0)} docs, {sp.get('note_count', 0)} notes",
+                "mimeType": "application/json",
+            })
+        return {"jsonrpc": "2.0", "id": msg_id, "result": {"resources": resources}}
+    if method == "resources/read":
+        uri = str(params.get("uri") or "")
+        if uri == "mnfz://knowledge/summary":
+            payload = {
+                "workspaces": auth.list_spaces(owner),
+                "documents": auth.list_owner_docs_summary(owner),
+                "recent_notes": auth.list_anchored_notes(owner)[:25],
+            }
+        elif uri.startswith("mnfz://workspaces/"):
+            sid = uri.removeprefix("mnfz://workspaces/").strip()
+            payload = auth.get_space_detail(owner, sid) or {"error": "Workspace not found"}
+        else:
+            return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32002, "message": f"Unknown resource: {uri}"}}
+        return {
+            "jsonrpc": "2.0",
+            "id": msg_id,
+            "result": {
+                "contents": [{"uri": uri, "mimeType": "application/json", "text": json.dumps(payload, ensure_ascii=False, indent=2)}]
+            },
+        }
+    return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
+
+
+def _mcp_gateway_manifest_md(owner: str, gateway_url: str) -> str:
+    spaces = auth.list_spaces(owner)
+    docs = auth.list_owner_docs_summary(owner)
+    notes = auth.list_anchored_notes(owner)[:15]
+    lines = [
+        "# Mnfz Agent Knowledge Gateway (MCP)",
+        "",
+        "This personal gateway lets any AI agent (Claude, ChatGPT, Gemini, Codex, Cursor, Antigravity, Muse, Instinct) collaborate directly with the user's **Mnfz** knowledge base — reading PDFs, searching notes, and pinning new notes straight onto PDF margins.",
+        "",
+        f"- **MCP Endpoint (Streamable HTTP / JSON-RPC 2.0):** `POST {gateway_url}`",
+        f"- **Tools:** `mnfz_list_workspaces`, `mnfz_get_workspace`, `mnfz_search_knowledge`, `mnfz_read_pdf_pages`, `mnfz_get_chapters`, `mnfz_pin_note`, `mnfz_list_notes`",
+        "",
+        f"## Workspaces ({len(spaces)})",
+    ]
+    if spaces:
+        for sp in spaces:
+            lines.append(f"- **{sp['name']}** (`{sp['id']}`) — {sp.get('doc_count', 0)} docs, {sp.get('note_count', 0)} notes")
+    else:
+        lines.append("- _(No workspaces created yet)_")
+    lines.append("")
+    lines.append(f"## Documents ({len(docs)})")
+    if docs:
+        for d in docs[:20]:
+            lines.append(f"- **{d.get('filename') or d['doc_id']}** (`doc_id: {d['doc_id']}`, {d.get('total_pages', 0)} pages)")
+    else:
+        lines.append("- _(No PDFs synced yet)_")
+    lines.append("")
+    lines.append(f"## Recent Notes ({len(notes)})")
+    if notes:
+        for n in notes:
+            url = _mcp_abs(n.get("deep_link", ""))
+            ch = f" ({n['chapter_hint']})" if n.get("chapter_hint") else ""
+            lines.append(f"- **Page {n['page']}{ch}:** {n['text'][:200]} — [Open in Mnfz]({url})")
+    else:
+        lines.append("- _(No notes saved yet)_")
+    lines.extend([
+        "",
+        "## Quick Pin-a-Note Example (JSON-RPC 2.0)",
+        "```json",
+        json.dumps({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "mnfz_pin_note",
+                "arguments": {
+                    "chapter_hint": "Chapter 6",
+                    "text": "Key takeaway shared from collaborating agent.",
+                    "agent_name": "Claude",
+                },
+            },
+        }, indent=2),
+        "```",
+    ])
+    return "\n".join(lines)
+
+
+@app.post("/api/agent/gateway-link")
+async def api_create_gateway_link(request: Request, regenerate: bool = False, authorization: str | None = Header(None)):
+    """Create or regenerate a single personal copy-pasteable MCP Gateway Link for any external agent."""
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    if regenerate:
+        for t in auth.list_agent_tokens(owner):
+            if t.get("label") == "Agent Gateway Link":
+                auth.revoke_agent_token(owner, t["id"])
+    tok = auth.create_agent_token(owner, label="Agent Gateway Link")
+    origin = str(request.base_url).rstrip("/")
+    if origin.startswith("http://") and not ("localhost" in origin or "127.0.0.1" in origin):
+        origin = "https://" + origin[len("http://"):]
+    url = f"{origin}/mcp/{tok['token']}"
+    payload = {
+        "ok": True,
+        "id": tok["id"],
+        "url": url,
+        "mcp_base_url": f"{origin}/mcp",
+        "token_prefix": tok["token_prefix"],
+    }
+    resp = _attach_sid_if_minted(payload, request, minted)
+    for k, v in _MCP_SECURITY_HEADERS.items():
+        resp.headers[k] = v
+    return resp
+
+
+@app.get("/mcp")
+@app.get("/mcp/{path_token}")
+async def mcp_gateway_get(request: Request, path_token: str = "", authorization: str | None = Header(None)):
+    owner = _mcp_resolve_owner(path_token, request, authorization)
+    accept = (request.headers.get("accept") or "").lower()
+    if "text/event-stream" in accept and "text/html" not in accept:
+        return Response(status_code=405, headers={**_MCP_SECURITY_HEADERS, "Allow": "POST, GET"})
+    origin = str(request.base_url).rstrip("/")
+    gateway_url = f"{origin}/mcp/{path_token}" if path_token else f"{origin}/mcp"
+    if "application/json" in accept and "text/html" not in accept:
+        return JSONResponse(
+            {
+                "name": "mnfz-agent-gateway",
+                "protocol": "mcp-jsonrpc-2.0",
+                "endpoint": gateway_url,
+                "tools": _MCP_TOOLS,
+                "workspaces": auth.list_spaces(owner),
+                "documents": auth.list_owner_docs_summary(owner),
+                "recent_notes": auth.list_anchored_notes(owner)[:20],
+            },
+            headers=_MCP_SECURITY_HEADERS,
+        )
+    md = _mcp_gateway_manifest_md(owner, gateway_url)
+    return Response(content=md, media_type="text/markdown; charset=utf-8", headers=_MCP_SECURITY_HEADERS)
+
+
+@app.post("/mcp")
+@app.post("/mcp/{path_token}")
+async def mcp_gateway_post(request: Request, path_token: str = "", authorization: str | None = Header(None)):
+    owner = _mcp_resolve_owner(path_token, request, authorization)
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse(
+            {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
+            status_code=400,
+            headers=_MCP_SECURITY_HEADERS,
+        )
+    if isinstance(body, list):
+        results = [r for item in body if (r := _mcp_handle_rpc_item(owner, item)) is not None]
+        if not results:
+            return Response(status_code=202, headers=_MCP_SECURITY_HEADERS)
+        return JSONResponse(results, headers=_MCP_SECURITY_HEADERS)
+    res = _mcp_handle_rpc_item(owner, body)
+    if res is None:
+        return Response(status_code=202, headers=_MCP_SECURITY_HEADERS)
+    return JSONResponse(res, headers=_MCP_SECURITY_HEADERS)
+
+
 # ── Mnfz Desktop waitlist ─────────────────────────────────────────────────────
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")

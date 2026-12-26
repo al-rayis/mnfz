@@ -1134,3 +1134,92 @@ def get_latest_owner_doc(owner_key: str) -> dict | None:
         return dict(row3) if row3 else None
     finally:
         conn.close()
+
+
+def search_all_knowledge(owner_key: str, query: str, space_id: str = "", limit: int = 12) -> list[dict]:
+    """Search across all PDFs and anchored notes owned by owner_key (or scoped to one space_id)."""
+    if space_id:
+        return search_space_content(owner_key, space_id, query, limit=limit)
+    q = (query or "").strip()
+    if not q:
+        return []
+    ql = q.lower()
+    terms = [t for t in re.split(r"\s+", ql) if len(t) >= 2] or [ql]
+    conn = get_db()
+    try:
+        # Map known filenames from space_docs
+        doc_names: dict[str, str] = {}
+        for r in conn.execute(
+            """SELECT sd.doc_id, sd.server_doc_id, sd.filename
+               FROM space_docs sd JOIN spaces s ON s.id = sd.space_id
+               WHERE s.owner_key = ?""",
+            (owner_key,),
+        ).fetchall():
+            if r["filename"]:
+                doc_names[r["doc_id"]] = r["filename"]
+                if r["server_doc_id"]:
+                    doc_names[r["server_doc_id"]] = r["filename"]
+        hits = []
+        for r in conn.execute(
+            "SELECT doc_id, page_num, text FROM doc_pages WHERE owner_key = ?", (owner_key,)
+        ).fetchall():
+            txt = r["text"] or ""
+            tl = txt.lower()
+            score = sum(tl.count(t) for t in terms)
+            if score <= 0:
+                continue
+            pos = tl.find(terms[0])
+            start = max(0, pos - 90) if pos >= 0 else 0
+            hits.append({
+                "kind": "page",
+                "score": score,
+                "doc_id": r["doc_id"],
+                "filename": doc_names.get(r["doc_id"], r["doc_id"]),
+                "page": int(r["page_num"]),
+                "snippet": txt[start:start + 260].strip(),
+                "deep_link": build_note_deep_link(r["doc_id"], int(r["page_num"])),
+            })
+        for n in list_anchored_notes(owner_key):
+            combined = f"{n.get('chapter_hint','')} {n.get('quote','')} {n.get('text','')}".lower()
+            score = sum(combined.count(t) for t in terms)
+            if score > 0:
+                hits.append({
+                    "kind": "note",
+                    "score": score + 1,
+                    "doc_id": n["doc_id"],
+                    "note_id": n["id"],
+                    "filename": doc_names.get(n["doc_id"], n["doc_id"]),
+                    "page": n["page"],
+                    "snippet": (n.get("text") or n.get("quote") or "")[:260],
+                    "deep_link": n["deep_link"],
+                })
+        hits.sort(key=lambda h: h["score"], reverse=True)
+        return hits[:max(1, min(30, int(limit or 12)))]
+    finally:
+        conn.close()
+
+
+def list_owner_docs_summary(owner_key: str) -> list[dict]:
+    """Return a concise list of all PDFs known to the agent gateway for this owner."""
+    conn = get_db()
+    try:
+        by_id: dict[str, dict] = {}
+        for r in conn.execute(
+            """SELECT sd.doc_id, sd.server_doc_id, sd.filename, sd.total_pages, sd.space_id
+               FROM space_docs sd JOIN spaces s ON s.id = sd.space_id
+               WHERE s.owner_key = ? ORDER BY sd.added_at DESC""",
+            (owner_key,),
+        ).fetchall():
+            by_id[r["doc_id"]] = dict(r)
+        for r in conn.execute(
+            "SELECT doc_id, COUNT(*) AS pages FROM doc_pages WHERE owner_key = ? GROUP BY doc_id",
+            (owner_key,),
+        ).fetchall():
+            if r["doc_id"] not in by_id:
+                by_id[r["doc_id"]] = {
+                    "doc_id": r["doc_id"], "server_doc_id": r["doc_id"],
+                    "filename": r["doc_id"], "total_pages": int(r["pages"]), "space_id": "",
+                }
+        return list(by_id.values())
+    finally:
+        conn.close()

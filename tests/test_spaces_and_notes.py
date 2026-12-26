@@ -279,6 +279,77 @@ class TestSpacesAndSyncedNotes(unittest.TestCase):
         self.assertEqual(self.client.delete("/api/whatsapp/disconnect").status_code, 200)
         self.assertEqual(self.client.get("/api/whatsapp/status").json()["status"], "pending")
 
+    def test_universal_one_link_mcp_agent_gateway(self):
+        # 1. Upload thesis PDF so the user has chapters + searchable pages
+        pdf_toc = _make_thesis_pdf_with_toc()
+        ext = self.client.post("/extract", files={"file": ("thesis.pdf", pdf_toc, "application/pdf")})
+        self.assertEqual(ext.status_code, 200)
+        doc_id = ext.json()["doc_id"]
+
+        # 2. Generate 1-click personal Gateway Link
+        gw = self.client.post("/api/agent/gateway-link")
+        self.assertEqual(gw.status_code, 200)
+        self.assertIn("no-store", gw.headers.get("cache-control", ""))
+        gw_url = gw.json()["url"]
+        token_path = "/mcp/" + gw_url.split("/mcp/")[1]
+
+        # 3. External agent (fresh client, zero cookies) visits GET /mcp/{token} -> readable Markdown manifest
+        ext_agent = TestClient(mnfz_app.app)
+        get_md = ext_agent.get(token_path)
+        self.assertEqual(get_md.status_code, 200)
+        self.assertIn("Mnfz Agent Knowledge Gateway", get_md.text)
+        self.assertIn("mnfz_pin_note", get_md.text)
+
+        # 4. External MCP client calls initialize -> tools/list -> search -> pin_note -> resources/read
+        init_res = ext_agent.post(token_path, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
+        self.assertEqual(init_res.status_code, 200)
+        self.assertEqual(init_res.json()["result"]["serverInfo"]["name"], "mnfz-agent-gateway")
+
+        list_res = ext_agent.post(token_path, json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        tool_names = {t["name"] for t in list_res.json()["result"]["tools"]}
+        self.assertIn("mnfz_pin_note", tool_names)
+        self.assertIn("mnfz_search_knowledge", tool_names)
+        self.assertIn("mnfz_read_pdf_pages", tool_names)
+
+        srch_res = ext_agent.post(token_path, json={
+            "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+            "params": {"name": "mnfz_search_knowledge", "arguments": {"query": "ORAFT"}},
+        })
+        srch_data = srch_res.json()["result"]["structuredContent"]
+        self.assertTrue(any(h["page"] == 6 and "ORAFT" in h["snippet"] for h in srch_data["hits"]))
+
+        pin_res = ext_agent.post(token_path, json={
+            "jsonrpc": "2.0", "id": 4, "method": "tools/call",
+            "params": {
+                "name": "mnfz_pin_note",
+                "arguments": {
+                    "doc_id": doc_id,
+                    "chapter_hint": "Chapter 6",
+                    "text": "Cross-check ORAFT governance assumptions.",
+                    "agent_name": "Claude",
+                },
+            },
+        })
+        pin_data = pin_res.json()["result"]["structuredContent"]
+        self.assertTrue(pin_data["ok"])
+        self.assertEqual(pin_data["note"]["page"], 6)
+        self.assertIn("[Claude]", pin_data["note"]["text"])
+        self.assertIn("page=6", pin_data["url"])
+
+        res_read = ext_agent.post(token_path, json={
+            "jsonrpc": "2.0", "id": 5, "method": "resources/read",
+            "params": {"uri": "mnfz://knowledge/summary"},
+        })
+        self.assertEqual(res_read.status_code, 200)
+        self.assertIn("ORAFT", res_read.json()["result"]["contents"][0]["text"])
+
+        # 5. Regenerating the Gateway link revokes the old one immediately (401)
+        gw2 = self.client.post("/api/agent/gateway-link?regenerate=true")
+        self.assertEqual(gw2.status_code, 200)
+        self.assertEqual(ext_agent.post(token_path, json={"jsonrpc": "2.0", "id": 6, "method": "ping"}).status_code, 401)
+        new_path = "/mcp/" + gw2.json()["url"].split("/mcp/")[1]
+        self.assertEqual(ext_agent.post(new_path, json={"jsonrpc": "2.0", "id": 7, "method": "ping"}).status_code, 200)
+
     def test_index_html_has_phase1_spaces_and_deep_link_hooks(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         # Default landing page must be Agent with Recent Readings column + Upload PDF, and ZERO Hermes jargon in UI
@@ -290,6 +361,8 @@ class TestSpacesAndSyncedNotes(unittest.TestCase):
             'id="agentStandaloneView"',
             'id="agentRecentCol"',
             'id="agentUploadPdfBtn"',
+            'id="agentConnectOthersBtn"',
+            'id="agentGatewayModalOverlay"',
             'id="agentConnectWhatsappBtn"',
             'id="whatsappModalOverlay"',
             'function renderSpacesView(',
@@ -297,6 +370,7 @@ class TestSpacesAndSyncedNotes(unittest.TestCase):
             'function syncStickyNotesToServer(',
             'function copyStickyNoteDeepLink(',
             'function handleStartupDeepLink(',
+            'function openAgentGatewayModal(',
             'function openWhatsappConnectModal(',
             'function sendAgentWorkspaceMessage(',
         ):
