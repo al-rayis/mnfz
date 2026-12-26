@@ -185,3 +185,51 @@ def hide_from_connection(owner: str, user_id: int, grant_id: str) -> int:
     for note_id in ids:
         review_note(owner, user_id, note_id, "hide")
     return len(ids)
+
+
+def anchor_reader_notes(owner: str, doc_id: str, page_budget: int = 40) -> int:
+    """Give the reader's word-range notes exact geometry from the saved PDF. Never guesses a passage."""
+    import json
+    import agent_tools
+    import anchors
+    import auth
+    from errors import ApiError
+    conn = auth.get_db()
+    try:
+        rows = [dict(r) for r in conn.execute(
+            "SELECT id, page_num, start_idx, end_idx, quote FROM anchored_notes WHERE owner_key=? AND doc_id=? "
+            "AND actor_kind!='agent' AND deleted_at IS NULL AND anchor_state='legacy' AND start_idx IS NOT NULL "
+            "ORDER BY page_num, start_idx", (owner, doc_id))]
+    finally:
+        conn.close()
+    done, pages = 0, {}
+    for row in rows:
+        page = row["page_num"]
+        if page not in pages:
+            if len(pages) >= page_budget:
+                continue
+            try:
+                pages[page] = agent_tools.pdf_page(owner, doc_id, page)
+            except ApiError as error:
+                if error.code != "PAGE_OUT_OF_RANGE":
+                    return done       # book not saved to the account yet: try again later
+                pages[page] = None
+        data, fields = pages[page], {"anchor_state": "needs_selection"}
+        start, end = row["start_idx"], row["end_idx"] if row["end_idx"] is not None else row["start_idx"]
+        if data and 0 <= start <= end < len(data["words"]):
+            full = anchors.excerpt(data["words"], start, end, limit=10_000)
+            if "".join(full.split()).startswith("".join((row["quote"] or "").rstrip("…").split())):
+                try:
+                    geometry = anchors.geometry_for_range(data, start, end)
+                    fields = {"anchor_state": "resolved", "anchor_v": anchors.ANCHOR_VERSION,
+                              "page_fp": data["page_fp"], "quote": full[:600], "end_idx": end,
+                              **{f"{k}_json": json.dumps(v) for k, v in geometry.items()}}
+                except ApiError:
+                    pass
+        conn = auth.get_db()
+        conn.execute(f"UPDATE anchored_notes SET {', '.join(k + '=?' for k in fields)} WHERE id=? AND owner_key=?",
+                     (*fields.values(), row["id"], owner))
+        conn.commit()
+        conn.close()
+        done += 1
+    return done

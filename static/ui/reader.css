@@ -1,0 +1,59 @@
+/* Mnfz reader: margin notes, note tabs and sheet, go-to panel, paper themes. */
+.viewer { position: relative; }
+body.reader-active #stickyMarginRail { display: none !important; }
+.viewer.has-margin { padding-inline-end: var(--margin-w) !important; }
+.viewer.has-tabs { padding-inline-end: 40px !important; }
+.note-margin { position: absolute; inset: 0 0 auto 0; height: 0; z-index: 6; }
+.note-card { position: absolute; box-sizing: border-box; background: var(--surface); color: var(--m3-text); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: 400 15px/23px var(--font-ui); box-shadow: 0 1px 3px rgb(45 35 22 / 8%); }
+html[lang="ar"] .note-card { font-size: 16px; line-height: 27px; }
+.note-card.assistant { border-style: dashed; border-color: var(--m3-primary); }
+.note-card.focused { box-shadow: 0 0 0 2px var(--m3-primary); }
+.note-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 18px; color: var(--m3-sub); }
+.note-quote { display: block; width: 100%; border: 0; background: transparent; padding: 0; margin: 4px 0; text-align: start; cursor: pointer; color: var(--m3-sub); font: italic 13px/19px var(--font-ui); overflow: hidden; max-height: 38px; }
+.note-card textarea { width: 100%; box-sizing: border-box; border: 0; background: transparent; resize: vertical; color: inherit; font: inherit; font-size: 16px; min-height: 46px; padding: 0; }
+.note-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.note-actions button { min-height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--line); background: transparent; color: var(--m3-text); font: 600 12px/18px var(--font-ui); cursor: pointer; }
+.note-tab { position: absolute; width: 36px; height: 44px; border: 0; padding: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
+.note-tab i { font: 700 13px/28px var(--font-ui); font-style: normal; width: 28px; height: 28px; border-radius: 8px; background: var(--m3-primary); color: var(--m3-on-primary, #fff); }
+.note-tab.assistant i { background: var(--surface); color: var(--m3-primary); border: 1px dashed var(--m3-primary); line-height: 26px; box-sizing: border-box; }
+.note-sheet { position: fixed; inset-inline: 0; bottom: 0; z-index: 1150; height: 40dvh; display: flex; flex-direction: column; background: var(--surface); color: var(--m3-text); border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; padding: 0 12px max(8px, env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgb(0 0 0 / 12%); }
+.note-grip { height: 24px; flex: none; cursor: ns-resize; touch-action: none; border: 0; background: transparent; width: 100%; }
+.note-grip::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto; }
+.note-sheet-bar { display: flex; align-items: center; gap: 4px; flex: none; }
+.note-sheet-bar span { flex: 1; text-align: center; font: 600 14px/20px var(--font-ui); }
+.note-sheet-body { overflow-y: auto; touch-action: pan-y; min-height: 0; }
+.note-sheet-body .note-card { position: static; border: 0; box-shadow: none; padding: 4px; }
+.note-sheet-body .note-actions button { min-height: 44px; }
+.assist-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; overflow: visible; }
+.assist-svg * { fill: none; stroke: var(--m3-primary); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.word-box.hl-assist { background: color-mix(in srgb, var(--m3-primary) 12%, transparent) !important; border-bottom: 2px dashed var(--m3-primary); }
+body.pen-mode-active .word-layer { touch-action: none; }
+.reconnect-hint { position: fixed; z-index: 1160; top: 64px; inset-inline: 16px; margin-inline: auto; width: max-content; max-width: calc(100% - 32px); display: flex; gap: 8px; align-items: center; background: var(--surface); color: var(--m3-text); border: 1px solid var(--m3-primary); border-radius: 24px; padding: 4px 4px 4px 16px; font: 500 14px/20px var(--font-ui); }
+#readerNavBtn { display: none; }
+body.reader-active #readerNavBtn { display: inline-grid; }
+.goto-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.goto-row > * { min-height: 44px; }
+.goto-row .h2-btn { flex: 1; }
+.goto-row input[type="range"] { flex: 1 1 100%; accent-color: var(--m3-primary); }
+.goto-row input[type="number"] { width: 92px; flex: none; }
+.h2-btn:disabled { opacity: .4; cursor: default; }
+/* Warm paper tints above the untouched PDF pixels. */
+html[data-paper="warm"] .word-layer { background: #F5E8C9; mix-blend-mode: multiply; }
+html[data-paper="warm"] body { --m3-bg: #EFE6D2; --surface: #FBF5E6; --line: #DDD0B0; }
+html[data-paper="warm"] .viewer { background: #EFE6D2 !important; }
+
+/* Paper first: one header row while reading. Settings and account stay in the menu and on Home. */
+#gotoFind { display: none; }
+@media (max-width: 720px) {
+    html body.reader-active header.sp-topbar { display: flex !important; flex-flow: row nowrap !important; align-items: center; justify-content: space-between;
+        position: static !important; transform: none !important; opacity: 1 !important; pointer-events: auto !important;
+        height: calc(52px + env(safe-area-inset-top)) !important; min-height: 0 !important; padding: env(safe-area-inset-top) 6px 0 !important; gap: 4px; }
+    html body.reader-active .sp-topbar .sp-top-left, html body.reader-active .sp-topbar .sp-top-right { display: flex !important; align-items: center; gap: 2px; margin: 0; width: auto; flex: none; }
+    html body.reader-active .sp-topbar .sp-top-center, body.reader-active .sp-topbar #accessBtn, body.reader-active .sp-topbar .sp-top-right > :not(#readerNavBtn):not(#topInspToggleBtn) { display: none !important; }
+    html body.reader-active.show-find .sp-topbar .sp-top-center { display: flex !important; position: absolute; inset-inline: 6px; top: calc(56px + env(safe-area-inset-top)); z-index: 1100; }
+    #gotoFind { display: inline-flex; }
+}
+
+/* The reader header hides for calm reading; keyboard focus always brings it back. */
+body.reader-active .sp-topbar:focus-within { transform: none; opacity: 1; pointer-events: auto; }

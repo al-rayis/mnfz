@@ -756,6 +756,8 @@ async def api_upsert_note(req: AnchoredNoteRequest, request: Request, authorizat
         end_idx=req.endIdx,
         ts_ms=req.ts,
     )
+    if sync.anchor_reader_notes(owner, req.doc_id):
+        note = next((n for n in auth.list_anchored_notes(owner, doc_id=req.doc_id) if n["id"] == note["id"]), note)
     return _attach_sid_if_minted(
         {"ok": True, "note": note, "resolved_chapter": resolved_chapter, "deep_link": note["deep_link"]},
         request,
@@ -793,6 +795,7 @@ async def api_sync_notes(req: SyncNotesRequest, request: Request, authorization:
             end_idx=item.endIdx,
             ts_ms=item.ts,
         )
+    sync.anchor_reader_notes(owner, req.doc_id)
     merged = auth.list_anchored_notes(owner, doc_id=req.doc_id)
     return _attach_sid_if_minted({"ok": True, "notes": merged}, request, minted)
 

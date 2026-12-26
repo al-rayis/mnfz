@@ -11,19 +11,22 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 HTML = (ROOT / "index.html").read_text(encoding="utf-8")
 SHELL = (ROOT / "static/ui/shell.js").read_text(encoding="utf-8")
 CONNECT = (ROOT / "static/ui/connect.js").read_text(encoding="utf-8")
+READER = (ROOT / "static/ui/reader.js").read_text(encoding="utf-8")
 
 
 def keys(source: str, lang: str) -> set[str]:
     block = source[source.index("const STR = {"):]
-    start = block.index(f"\n    {lang}: {{")
-    end = block.index("\n    },", start)
-    return set(re.findall(r"(?:^\s+|, )([A-Za-z_]+):\s*(?=['\"])", block[start:end], re.M))
+    block = block[:block.index("\n};")]
+    english, arabic = block.index("\n    en: {"), block.index("\n    ar: {")
+    part = block[english:arabic] if lang == "en" else block[arabic:]
+    part = part[part.index("{") + 1:]
+    return set(re.findall(r"(?:^\s+|, )([A-Za-z_]+):\s*(?=['\"])", part, re.M))
 
 
 class Home(unittest.TestCase):
     def test_static_assets_are_served_and_names_are_restricted(self):
         client = TestClient(server.app)
-        for name in ("shell.js", "shell.css", "connect.js"):
+        for name in ("shell.js", "shell.css", "connect.js", "reader.js", "reader.css"):
             self.assertEqual(client.get(f"/ui/{name}").status_code, 200, name)
             self.assertIn(f"/ui/{name}", client.get("/").text)
         for bad in ("../app.py", "%2e%2e%2fapp.py", "shell.py", "missing.js"):
@@ -45,14 +48,14 @@ class Home(unittest.TestCase):
             self.assertEqual(found.count(key), 1, key)
 
     def test_english_and_arabic_label_sets_match(self):
-        for source in (SHELL, CONNECT):
+        for source in (SHELL, CONNECT, READER):
             english, arabic = keys(source, "en"), keys(source, "ar")
             self.assertGreater(len(english), 20)
             self.assertEqual(english ^ arabic, set())
 
     def test_no_developer_terms_or_inline_copy_handlers(self):
-        for source in (SHELL, CONNECT):
-            strings = source[source.index("const STR = {"):source.index("const lang")]
+        for source in (SHELL, CONNECT, READER):
+            strings = source[source.index("const STR = {"):source.index("\n};", source.index("const STR = {"))]
             self.assertIsNone(re.search(r"Hermes|MCP|Ontology|Knowledge Graph|JSON|curl|\bCLI\b", strings))
         self.assertNotIn("onclick=\"copyTextFeedback(", HTML)
 

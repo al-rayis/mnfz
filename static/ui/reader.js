@@ -1,0 +1,535 @@
+/* Mnfz reader: exact margin notes, note tabs and sheet, long-document navigation, bounded rendering. */
+(function () {
+'use strict';
+const STR = {
+    en: { go: 'Go to', page: 'Page', of: 'of {t}', chapters: 'Chapters', prevNote: 'Previous note', nextNote: 'Next note',
+        filter: 'Show notes', all: 'All notes', mine: 'My notes', assistant: 'Suggestions', unplaced: 'Without a passage', hidden: 'Hidden', none: 'No notes',
+        backTo: 'Back to page {p}', audio: 'Go to audio position', zoom: 'Zoom', zoomIn: 'Zoom in', zoomOut: 'Zoom out', paper: 'Paper',
+        light: 'Light', warm: 'Warm paper', dark: 'Dark', close: 'Close', note: 'Note {n} of {t}', prev: 'Previous', next: 'Next',
+        find: 'Find in document', you: 'You', by: 'Suggested by {a}', verified: 'Verified by you', p: 'p. {p}', verify: 'Verify', copy: 'Edit a copy', hide: 'Hide',
+        restore: 'Show again', dismiss: 'Dismiss', del: 'Delete', link: 'Copy link', attach: 'Choose passage', write: 'Write a note…',
+        pick: 'Drag across the words for this note.', cancel: 'Cancel', save: 'Save copy', failed: 'That did not save. Try again.', resize: 'Resize notes' },
+    ar: { go: 'انتقال', page: 'صفحة', of: 'من {t}', chapters: 'الفصول', prevNote: 'الملاحظة السابقة', nextNote: 'الملاحظة التالية',
+        filter: 'عرض الملاحظات', all: 'كل الملاحظات', mine: 'ملاحظاتي', assistant: 'الاقتراحات', unplaced: 'بلا مقطع', hidden: 'المخفية', none: 'لا توجد ملاحظات',
+        backTo: 'العودة إلى صفحة {p}', audio: 'الانتقال إلى موضع الصوت', zoom: 'التكبير', zoomIn: 'تكبير', zoomOut: 'تصغير', paper: 'الورق',
+        light: 'فاتح', warm: 'ورق دافئ', dark: 'داكن', close: 'إغلاق', note: 'ملاحظة {n} من {t}', prev: 'السابقة', next: 'التالية',
+        find: 'بحث في المستند', you: 'أنت', by: 'اقتراح من {a}', verified: 'تحققت منه', p: 'ص {p}', verify: 'تحقّق', copy: 'تعديل نسخة', hide: 'إخفاء',
+        restore: 'إظهار', dismiss: 'تجاهل', del: 'حذف', link: 'نسخ الرابط', attach: 'اختيار المقطع', write: 'اكتب ملاحظة…',
+        pick: 'اسحب فوق كلمات هذه الملاحظة.', cancel: 'إلغاء', save: 'حفظ النسخة', failed: 'لم يتم الحفظ. حاول مرة أخرى.', resize: 'تغيير حجم الملاحظات' },
+};
+const t = (k, v) => (STR[document.documentElement.lang === 'ar' ? 'ar' : 'en'][k] || k).replace(/\{(\w)\}/g, (_, n) => v[n]);
+const h = (tag, props = {}, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+        if (k === 'on') for (const [e, fn] of Object.entries(v)) node.addEventListener(e, fn);
+        else if (k in node) node[k] = v;
+        else node.setAttribute(k, v);
+    }
+    node.append(...kids.filter(Boolean));
+    return node;
+};
+const btn = (label, run, props = {}) => h('button', { type: 'button', textContent: label, on: { click: run }, ...props });
+const rtl = () => document.documentElement.dir === 'rtl';
+const mode = () => (window.innerWidth >= 900 ? 'margin' : 'tabs');
+const marginWidth = () => (window.innerWidth >= 1100 ? 296 : 236);
+
+let focusId = '', editNext = false, focusTimer = null;
+let filter = 'all', zoom = 1, sheetId = '', reconnect = '', history_ = [], layoutQueued = false;
+const layer = h('div', { className: 'note-margin' });
+
+const isAssistant = (n) => n.origin === 'assistant';
+const placed = (n) => (Number.isInteger(n.startIdx) || (n.geometry && n.geometry.segments)) && n.anchor_state !== 'needs_selection';
+function visibleNotes() {
+    const mineVisible = new Set((typeof getVisibleStickyNotes === 'function' ? getVisibleStickyNotes() : stickyNotes).map((n) => n.id));
+    return stickyNotes.filter((n) => {
+        if (filter === 'hidden') return n.review === 'hidden';
+        if (n.review === 'hidden' || n.review === 'dismissed') return false;
+        if (!isAssistant(n) && !mineVisible.has(n.id)) return false;
+        if (filter === 'mine') return !isAssistant(n);
+        if (filter === 'assistant') return isAssistant(n);
+        if (filter === 'unplaced') return !placed(n);
+        return true;
+    });
+}
+/* Reading order: page, height on the page, first word, id. The same input always lays out the same way. */
+function anchorY(n) {
+    const data = pdfPages[n.page - 1];
+    if (!data) return 0;
+    const word = Number.isInteger(n.startIdx) ? data.words[n.startIdx] : null;
+    if (word) return word.y0 / data.height;
+    return n.bbox ? n.bbox[1] : 0;
+}
+const ordered = () => visibleNotes().filter((n) => n.page >= 1 && n.page <= pdfPages.length)
+    .sort((a, b) => a.page - b.page || anchorY(a) - anchorY(b) || (a.startIdx || 0) - (b.startIdx || 0) || String(a.id).localeCompare(String(b.id)));
+
+/* ── Page geometry ── */
+window.effectivePageScale = function (data) {
+    if (!data || !data.width) return SCALE;
+    const reserve = !stickyNotes.length ? 0 : mode() === 'margin' ? marginWidth() : 40;
+    const room = Math.max(240, viewer.clientWidth - 24 - reserve);
+    return Math.min(SCALE, room / data.width) * zoom;
+};
+function position() {
+    const top = viewer.scrollTop;
+    for (let i = 1; i <= pdfPages.length; i++) {
+        const wrap = pageDOM[i] && pageDOM[i].wrap;
+        if (wrap && wrap.offsetTop + wrap.offsetHeight > top + 1) {
+            return { page: i, frac: Math.max(0, (top - wrap.offsetTop) / wrap.offsetHeight) };
+        }
+    }
+    return { page: 1, frac: 0 };
+}
+function restore(pos, offset = 0) {
+    const wrap = pageDOM[pos.page] && pageDOM[pos.page].wrap;
+    if (wrap) viewer.scrollTop = wrap.offsetTop + pos.frac * wrap.offsetHeight - offset;
+}
+function release(n) {
+    const pd = pageDOM[n];
+    if (!pd || !pd.rendered || pd.inFlight) return;
+    if (pd.blobUrl) { URL.revokeObjectURL(pd.blobUrl); pd.blobUrl = null; }
+    if (pd.pageImage) pd.pageImage.removeAttribute('src');
+    if (pd.canvas) { pd.canvas.width = 0; pd.canvas.height = 0; }
+    pd.wordLayer.replaceChildren();
+    pd.wrap.querySelector('.assist-svg')?.remove();
+    pd.wordBoxes = []; pd.speakable = []; pd.speakMap = [];
+    pd.rendered = false;
+    pd.wrap.classList.add('loading');
+}
+/* Keep only the pages around the reader (and the one being read aloud) in memory. */
+function prune() {
+    if (!pdfPages.length) return;
+    const here = position().page;
+    for (const key of Object.keys(pageDOM)) {
+        const n = Number(key);
+        if (Math.abs(n - here) > 4 && !(n === currentPage && isPlaying)) release(n);
+    }
+}
+function sizePages() {
+    for (let i = 1; i <= pdfPages.length; i++) {
+        const pd = pageDOM[i], data = pdfPages[i - 1];
+        if (!pd) continue;
+        const scale = effectivePageScale(data);
+        const width = Math.floor(data.width * scale) + 'px';
+        if (pd.wrap.style.width === width) continue;
+        release(i);
+        pd.wrap.style.width = width;
+        pd.wrap.style.height = Math.floor(data.height * scale) + 'px';
+    }
+}
+function relayout() {
+    if (!pdfPages.length || !pageDOM[1]) return;
+    const pos = position();
+    const has = stickyNotes.length > 0;
+    viewer.classList.toggle('has-margin', has && mode() === 'margin');
+    viewer.classList.toggle('has-tabs', has && mode() === 'tabs');
+    viewer.style.setProperty('--margin-w', marginWidth() + 'px');
+    viewer.style.overflowX = zoom > 1 ? 'auto' : '';
+    sizePages();
+    restore(pos);
+    if (mode() === 'margin') closeSheet();
+    flushVisiblePageQueue();
+    queueLayout();
+}
+
+/* ── Note cards ── */
+async function review(note, action, text) {
+    try {
+        const res = await fetch(`/user/notes/${encodeURIComponent(note.id)}/review`, {
+            method: 'POST', credentials: 'same-origin', headers: _workspaceHeaders(), body: JSON.stringify({ action, text: text || '' }) });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (action === 'dismiss') stickyNotes = stickyNotes.filter((n) => n.id !== note.id);
+        else Object.assign(note, { review: data.review, rev: data.rev });
+        await syncStickyNotesToServer(currentDocId);
+        repaint();
+    } catch (_) { setStatus(t('failed'), 'err'); }
+}
+function card(note) {
+    const assistant = isAssistant(note);
+    const who = !assistant ? t('you') : note.review === 'verified' ? `${t('by', { a: note.author })} · ${t('verified')}` : t('by', { a: note.author });
+    const box = h('article', { className: 'note-card' + (assistant ? ' assistant' : ''), 'data-note': note.id },
+        h('div', { className: 'note-meta' }, h('span', { textContent: who, dir: 'auto' }), h('span', { textContent: t('p', { p: note.page }) })));
+    if (note.quote) box.append(btn('“' + note.quote + '”', () => jump(note.id), { className: 'note-quote', dir: 'auto' }));
+    const actions = h('div', { className: 'note-actions' });
+    if (assistant) {
+        const body = h('div', { className: 'note-body', dir: 'auto', textContent: note.text || note.reason || '' });
+        box.append(body);
+        if (note.review !== 'verified' && note.review !== 'hidden') actions.append(btn(t('verify'), () => review(note, 'verify')));
+        actions.append(btn(t('copy'), () => {
+            const edit = h('textarea', { dir: 'auto', value: note.text || '', 'aria-label': t('copy') });
+            body.replaceWith(edit);
+            actions.replaceChildren(btn(t('save'), () => review(note, 'edit', edit.value)), btn(t('cancel'), repaint));
+            edit.focus();
+            queueLayout(false);
+        }));
+        actions.append(note.review === 'hidden' ? btn(t('restore'), () => review(note, 'restore')) : btn(t('hide'), () => review(note, 'hide')));
+        actions.append(btn(t('dismiss'), () => review(note, 'dismiss')));
+    } else {
+        box.append(h('textarea', { dir: 'auto', value: note.text || '', rows: 2, placeholder: t('write'), 'aria-label': t('write'),
+            on: { input: (e) => { note.text = e.target.value; note.ts = Date.now(); saveStickyNotes(); },
+                  blur: () => queueLayout() } }));
+        if (!placed(note)) actions.append(btn(t('attach'), () => startReconnect(note.id)));
+        actions.append(btn(t('link'), () => copyStickyNoteDeepLink(note.id)), btn(t('del'), () => deleteStickyNote(note.id)));
+    }
+    box.append(actions);
+    return box;
+}
+
+function layout(rebuild = true) {
+    layoutQueued = false;
+    if (!document.body.classList.contains('reader-active') || !pdfPages.length || !pageDOM[1]) { layer.remove(); return; }
+    if (layer.parentNode !== viewer) viewer.append(layer);
+    const typing = layer.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA';
+    const all = ordered();
+    const here = position().page;
+    const near = all.filter((n) => n.page >= here - 2 && n.page <= here + 4);   // bounded however many notes exist
+    if (rebuild && !typing) {
+        layer.replaceChildren(...near.map((note) => {
+            const node = mode() === 'margin' ? card(note) : btn('', () => openSheet(note.id), {
+                className: 'note-tab' + (isAssistant(note) ? ' assistant' : ''), 'data-note': note.id,
+                innerHTML: `<i>${all.indexOf(note) + 1}</i>`, 'aria-label': t('note', { n: all.indexOf(note) + 1, t: all.length }) });
+            node.__note = note;
+            return node;
+        }));
+    }
+    let floor = -Infinity;
+    for (const node of layer.children) {
+        const note = node.__note, wrap = pageDOM[note.page].wrap;
+        const top = Math.max(wrap.offsetTop + anchorY(note) * wrap.offsetHeight - (mode() === 'tabs' ? 14 : 0), floor);
+        const width = mode() === 'margin' ? marginWidth() - 24 : 36;
+        const left = rtl() ? wrap.offsetLeft - width - (mode() === 'margin' ? 12 : 2) : wrap.offsetLeft + wrap.offsetWidth + (mode() === 'margin' ? 12 : 2);
+        Object.assign(node.style, { top: top + 'px', left: left + 'px', width: width + 'px' });
+        floor = top + node.offsetHeight + (mode() === 'margin' ? 8 : 2);
+    }
+    for (const node of layer.children) node.classList.toggle('focused', node.dataset.note === focusId);
+    if (editNext) {
+        const field = layer.querySelector(`[data-note="${CSS.escape(focusId)}"] textarea`);
+        if (field) { editNext = false; field.focus({ preventScroll: true }); }
+    }
+    for (const n of near) drawShapes(n.page);
+}
+function queueLayout(rebuild = true) {
+    if (layoutQueued) return;
+    layoutQueued = true;
+    requestAnimationFrame(() => layout(rebuild));
+}
+function drawShapes(page) {
+    const pd = pageDOM[page];
+    if (!pd) return;
+    pd.wrap.querySelector('.assist-svg')?.remove();
+    const shapes = visibleNotes().filter((n) => n.page === page && n.geometry && n.geometry.segments);
+    if (!shapes.length) return;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'assist-svg');
+    svg.setAttribute('viewBox', '0 0 1 1');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    for (const note of shapes) for (const seg of note.geometry.segments) {
+        const box = note.geometry.shape === 'box';
+        const el = document.createElementNS(svg.namespaceURI, box ? 'rect' : 'line');
+        (box ? ['x', 'y', 'width', 'height'] : ['x1', 'y1', 'x2', 'y2']).forEach((a, i) => el.setAttribute(a, seg[i]));
+        svg.append(el);
+    }
+    pd.wrap.append(svg);
+}
+const basePaint = window.paintStickyHighlightsOnPage;
+window.paintStickyHighlightsOnPage = function (page) {
+    basePaint(page);
+    const boxes = (pageDOM[page] && pageDOM[page].wordBoxes) || [];
+    boxes.forEach((b) => b && b.classList.remove('hl-assist'));
+    const mine = new Set(), theirs = new Set();
+    for (const n of stickyNotes) {
+        if (n.page !== page || !Number.isInteger(n.startIdx)) continue;
+        const set = isAssistant(n) ? theirs : mine;
+        for (let i = n.startIdx; i <= (Number.isInteger(n.endIdx) ? n.endIdx : n.startIdx); i++) set.add(i);
+    }
+    const shown = new Set(visibleNotes().filter((n) => n.page === page && isAssistant(n) && n.kind !== 'shape').map((n) => n.startIdx));
+    for (const i of theirs) {
+        if (!boxes[i] || mine.has(i)) continue;
+        boxes[i].classList.remove('hl-red-note');
+    }
+    for (const n of stickyNotes) {
+        if (n.page !== page || !isAssistant(n) || n.kind === 'shape' || !shown.has(n.startIdx)) continue;
+        for (let i = n.startIdx; i <= n.endIdx; i++) boxes[i]?.classList.add('hl-assist');
+    }
+};
+function repaint() {
+    for (const key of Object.keys(pageDOM)) if (pageDOM[key].rendered) paintStickyHighlightsOnPage(Number(key));
+    queueLayout();
+    if (sheetId) openSheet(sheetId);
+}
+window.renderStickyNotesRail = function (focusId) {
+    const want = stickyNotes.length > 0;
+    if (want !== (viewer.classList.contains('has-margin') || viewer.classList.contains('has-tabs'))) relayout();
+    queueLayout();
+    if (focusId) setTimeout(() => jump(focusId, true), 60);
+    else if (sheetId) openSheet(sheetId);
+};
+
+/* ── Narrow screens: a resizable, swipeable sheet that never covers the passage ── */
+let sheet, sheetBody, sheetCount, sheetHeight = 40;
+function fitViewer() {
+    viewer.style.removeProperty('height');
+    viewer.style.removeProperty('max-height');
+    if (!sheet || sheet.hidden) return;
+    const box = viewer.getBoundingClientRect();
+    const limit = sheet.getBoundingClientRect().top;
+    if (box.bottom > limit) {
+        viewer.style.setProperty('height', (limit - box.top) + 'px', 'important');
+        viewer.style.setProperty('max-height', (limit - box.top) + 'px', 'important');
+    }
+}
+function buildSheet() {
+    sheetBody = h('div', { className: 'note-sheet-body' });
+    sheetCount = h('span', { role: 'status' });
+    const grip = h('button', { type: 'button', className: 'note-grip', 'aria-label': t('resize') });
+    const size = (v) => { sheetHeight = Math.max(28, Math.min(64, v)); sheet.style.height = sheetHeight + 'dvh'; fitViewer(); };
+    grip.addEventListener('pointerdown', (e) => {
+        grip.setPointerCapture(e.pointerId);
+        const move = (ev) => size((window.innerHeight - ev.clientY) / window.innerHeight * 100);
+        const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', up);
+    });
+    grip.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); size(sheetHeight + (e.key === 'ArrowUp' ? 8 : -8)); }
+    });
+    const icon = (name, label, run) => h('button', { type: 'button', className: 'h2-icon', textContent: name, 'aria-label': label, on: { click: run } });
+    sheet = h('section', { className: 'note-sheet', id: 'noteSheet', hidden: true }, grip,
+        h('div', { className: 'note-sheet-bar' }, icon('‹', t('prev'), () => step(-1)), sheetCount, icon('›', t('next'), () => step(1)), icon('×', t('close'), closeSheet)),
+        sheetBody);
+    let startX = null, startY = 0;
+    sheetBody.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; }, { passive: true });
+    sheetBody.addEventListener('touchend', (e) => {
+        if (startX === null) return;
+        const dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
+        startX = null;
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step((dx < 0) !== rtl() ? 1 : -1);
+    });
+    sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+    document.body.append(sheet);
+}
+function openSheet(id) {
+    const all = ordered();
+    const at = all.findIndex((n) => n.id === id);
+    if (at < 0) return closeSheet();
+    if (!sheet) buildSheet();
+    const same = sheetId === id;
+    sheetId = id;
+    sheetCount.textContent = t('note', { n: at + 1, t: all.length });
+    if (!(sheetBody.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA')) sheetBody.replaceChildren(card(all[at]));
+    sheet.hidden = false;
+    fitViewer();
+    if (!same) show(all[at]);
+}
+function closeSheet() {
+    sheetId = '';
+    if (sheet) sheet.hidden = true;
+    fitViewer();
+}
+function step(by) {
+    const all = ordered();
+    if (!all.length) return;
+    let at = all.findIndex((n) => n.id === sheetId);
+    if (at < 0) {
+        const pos = position();
+        at = all.findIndex((n) => n.page > pos.page || (n.page === pos.page && anchorY(n) >= pos.frac));
+        at = (at < 0 ? all.length : at) - (by > 0 ? 1 : 0);
+    }
+    const note = all[(at + by + all.length) % all.length];
+    if (sheetId) openSheet(note.id); else jump(note.id);
+}
+
+/* ── Jumps, reconnect, go-to ── */
+function remember() {
+    history_.push(position());
+    if (history_.length > 20) history_.shift();
+}
+function show(note) {
+    const wrap = pageDOM[note.page] && pageDOM[note.page].wrap;
+    if (!wrap) return;
+    restore({ page: note.page, frac: anchorY(note) }, viewer.clientHeight * 0.3);
+    renderPageInto(note.page).then(() => {
+        paintStickyHighlightsOnPage(note.page);
+        const boxes = pageDOM[note.page].wordBoxes || [];
+        for (let i = note.startIdx; Number.isInteger(i) && i <= note.endIdx; i++) boxes[i]?.classList.add('hl-red-pulse');
+        setTimeout(() => boxes.forEach((b) => b && b.classList.remove('hl-red-pulse')), 1200);
+        queueLayout();
+    });
+    pinVisiblePage(note.page);
+}
+function jump(id, edit) {
+    const note = stickyNotes.find((n) => n.id === id);
+    if (!note || !pdfPages.length) return;
+    remember();
+    show(note);
+    if (mode() === 'tabs') { if (edit || !sheetId) openSheet(id); return; }
+    focusId = id;
+    editNext = !!edit;
+    clearTimeout(focusTimer);
+    focusTimer = setTimeout(() => { focusId = ''; queueLayout(false); }, 4000);
+    queueLayout();
+}
+window.jumpToStickyNote = async (id) => jump(id);
+
+let hint;
+function startReconnect(id) {
+    const note = stickyNotes.find((n) => n.id === id);
+    if (!note) return;
+    closeSheet();
+    reconnect = id;
+    show({ ...note, startIdx: null });
+    if (!penModeActive) togglePenMode(true);
+    hint = h('div', { className: 'reconnect-hint', role: 'status' }, h('span', { textContent: t('pick') }), btn(t('cancel'), endReconnect, { className: 'h2-btn' }));
+    document.body.append(hint);
+}
+function endReconnect() {
+    reconnect = '';
+    hint?.remove();
+    if (penModeActive) togglePenMode(false);
+}
+/* A selection made while reconnecting moves the old note instead of creating another. */
+function claim(page, start, end, quote) {
+    const note = reconnect && stickyNotes.find((n) => n.id === reconnect);
+    if (!note) return false;
+    Object.assign(note, { page, startIdx: start, endIdx: end, quote: quote.slice(0, 600), anchor_state: 'legacy', ts: Date.now() });
+    paintPenPreview(page, -1, -2);
+    endReconnect();
+    saveStickyNotes();
+    repaint();
+    paintStickyHighlightsOnPage(page);
+    return true;
+}
+/* Touch keeps reporting the first word it pressed, so follow the finger instead. */
+viewer.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'touch' || !penModeActive || !_penDrag) return;
+    const word = document.elementFromPoint(e.clientX, e.clientY)?.closest('.word-box[data-page][data-widx]');
+    if (!word || Number(word.dataset.page) !== _penDrag.page) return;
+    _penDrag.endIdx = Number(word.dataset.widx);
+    paintPenPreview(_penDrag.page, _penDrag.startIdx, _penDrag.endIdx);
+});
+
+async function chapters() {
+    const out = [];
+    try {
+        const walk = async (items, depth) => {
+            for (const item of items || []) {
+                if (out.length >= 300) return;
+                const dest = typeof item.dest === 'string' ? await pdfDoc.getDestination(item.dest) : item.dest;
+                if (dest) out.push({ title: '  '.repeat(depth) + item.title, page: (await pdfDoc.getPageIndex(dest[0])) + 1 });
+                if (depth < 2) await walk(item.items, depth + 1);
+            }
+        };
+        if (pdfDoc) await walk(await pdfDoc.getOutline(), 0);
+        if (!out.length && currentDocId) {
+            const res = await fetch(`/api/docs/${encodeURIComponent(serverPdfDocId || currentDocId)}/chapters`, { headers: _workspaceHeaders() });
+            if (res.ok) out.push(...((await res.json()).chapters || []).map((c) => ({ title: c.title, page: Number(c.page_num || c.page) })));
+        }
+    } catch (_) {}
+    return out.filter((c) => c.page >= 1 && c.page <= pdfPages.length);
+}
+function goPage(page) {
+    const n = Math.max(1, Math.min(pdfPages.length, Math.round(page) || 1));
+    if (position().page !== n) remember();
+    restore({ page: n, frac: 0 });
+    pinVisiblePage(n);
+    renderPageInto(n).then(() => queueLayout());
+}
+function paper(name) {
+    document.documentElement.setAttribute('data-theme', name === 'dark' ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-paper', name === 'warm' ? 'warm' : '');
+    try { localStorage.setItem('mnfz-m3-theme', name === 'dark' ? 'dark' : 'light'); localStorage.setItem('mnfz-paper', name === 'warm' ? 'warm' : ''); } catch (_) {}
+}
+function setZoom(value) {
+    zoom = Math.max(0.8, Math.min(2.5, Math.round(value * 100) / 100));
+    relayout();
+}
+
+let go;
+function openGoTo() {
+    if (!pdfPages.length) return;
+    if (!go) {
+        go = h('div', { className: 'h2-sheet', id: 'gotoSheet', hidden: true, role: 'dialog', 'data-sheet': '', 'aria-labelledby': 'gotoTitle' });
+        document.body.append(go);
+    }
+    const total = pdfPages.length, here = position().page;
+    const close = () => window.MnfzShell.closeLayer();
+    const then = (fn) => () => { close(); setTimeout(fn, 60); };
+    const scrub = h('input', { type: 'range', min: 1, max: total, value: here, 'aria-label': t('page') });
+    const number = h('input', { type: 'number', className: 'cn-field', min: 1, max: total, value: here, inputMode: 'numeric', 'aria-label': t('page') });
+    scrub.addEventListener('input', () => { number.value = scrub.value; });
+    scrub.addEventListener('change', () => { goPage(Number(scrub.value)); });
+    // "change" already fires on Enter and on leaving the field; Enter also closes the panel.
+    number.addEventListener('change', () => { scrub.value = number.value; goPage(Number(number.value)); });
+    number.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); then(() => goPage(Number(number.value)))(); } });
+    const list = h('select', { className: 'cn-field', 'aria-label': t('chapters'), hidden: true });
+    chapters().then((items) => {
+        if (!items.length) return;
+        list.append(h('option', { value: '', textContent: t('chapters') }), ...items.map((c) => h('option', { value: c.page, textContent: c.title })));
+        list.hidden = false;
+    });
+    list.addEventListener('change', () => { if (list.value) then(() => goPage(Number(list.value)))(); });
+    const which = h('select', { className: 'cn-field', 'aria-label': t('filter') },
+        ...['all', 'mine', 'assistant', 'unplaced', 'hidden'].map((v) => h('option', { value: v, textContent: t(v), selected: v === filter })));
+    which.addEventListener('change', () => { filter = which.value; closeSheet(); repaint(); });
+    const last = history_[history_.length - 1];
+    const audioBusy = isPlaying || !!viewer.querySelector('.word-box.hl-word');
+    go.replaceChildren(
+        h('header', {}, h('h2', { id: 'gotoTitle', textContent: t('go') }), h('button', { type: 'button', className: 'h2-icon', innerHTML: window.MnfzShell.icon('close'), 'aria-label': t('close'), on: { click: close } })),
+        h('div', { className: 'goto-row' }, scrub, number, h('span', { textContent: t('of', { t: total }) })),
+        btn(t('find'), then(() => { document.body.classList.add('show-find'); document.getElementById('librarySearchInput')?.focus(); }), { className: 'h2-btn', id: 'gotoFind' }),
+        list,
+        h('div', { className: 'goto-row' }, btn(t('prevNote'), then(() => step(-1)), { className: 'h2-btn', disabled: !ordered().length }),
+            btn(t('nextNote'), then(() => step(1)), { className: 'h2-btn', disabled: !ordered().length })),
+        which,
+        h('div', { className: 'goto-row' },
+            btn(last ? t('backTo', { p: last.page }) : t('backTo', { p: here }), then(() => { const pos = history_.pop(); if (pos) { restore(pos); renderPageInto(pos.page); pinVisiblePage(pos.page); } }), { className: 'h2-btn', disabled: !last, id: 'gotoBack' }),
+            btn(t('audio'), then(() => { remember(); restore({ page: currentPage, frac: 0 }); renderPageInto(currentPage).then(() => viewer.querySelector('.word-box.hl-word')?.scrollIntoView({ block: 'center' })); }), { className: 'h2-btn', disabled: !audioBusy })),
+        h('div', { className: 'goto-row' }, h('span', { textContent: t('zoom') }), btn('−', () => setZoom(zoom / 1.25), { className: 'h2-btn', 'aria-label': t('zoomOut') }),
+            btn('+', () => setZoom(zoom * 1.25), { className: 'h2-btn', 'aria-label': t('zoomIn') })),
+        h('div', { className: 'goto-row', role: 'group', 'aria-label': t('paper') }, ...['light', 'warm', 'dark'].map((n) => btn(t(n), () => paper(n), { className: 'h2-btn' }))));
+    window.MnfzShell.openLayer(go);
+}
+
+/* ── Wiring ── */
+const navButton = h('button', { type: 'button', className: 'menu-btn', id: 'readerNavBtn', 'aria-haspopup': 'dialog',
+    innerHTML: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3"/></svg>',
+    on: { click: openGoTo } });
+document.querySelector('.sp-top-right').prepend(navButton);
+const label = () => { navButton.setAttribute('aria-label', t('go')); navButton.title = t('go'); };
+label();
+const baseLang = window.applyAppLang;
+window.applyAppLang = function () { baseLang.apply(this, arguments); label(); sheet?.remove(); sheet = null; sheetId = ''; queueLayout(); };
+if (localStorage.getItem('mnfz-paper') === 'warm' && document.documentElement.getAttribute('data-theme') !== 'dark') document.documentElement.setAttribute('data-paper', 'warm');
+
+const baseBuild = window.buildPageContainers;
+window.buildPageContainers = function () {
+    history_ = []; zoom = 1; closeSheet(); layer.replaceChildren();
+    baseBuild();
+    queueLayout();
+};
+const baseRender = window.renderPageInto;
+window.renderPageInto = async function (n) {
+    const fresh = pageDOM[n] && !pageDOM[n].rendered;
+    await baseRender(n);
+    if (fresh && pageDOM[n] && pageDOM[n].rendered) { paintStickyHighlightsOnPage(n); prune(); queueLayout(false); }
+};
+let timer;
+viewer.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(() => { prune(); queueLayout(); }, 150); }, { passive: true });
+new MutationObserver(() => { if (!document.body.classList.contains('reader-active')) { closeSheet(); layer.remove(); hint?.remove(); reconnect = ''; } else queueLayout(); })
+    .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+window.addEventListener('mnfz:account', () => { closeSheet(); layer.replaceChildren(); });
+
+document.getElementById('librarySearchInput')?.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.body.classList.remove('show-find'); });
+document.getElementById('librarySearchInput')?.addEventListener('blur', (e) => { if (!e.target.value) setTimeout(() => document.body.classList.remove('show-find'), 200); });
+
+document.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'g' || e.ctrlKey || e.metaKey || e.altKey || !document.body.classList.contains('reader-active')) return;
+    if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable],[role="dialog"]')) return;
+    e.preventDefault();
+    openGoTo();
+});
+
+window.MnfzReader = { relayout, claim, jump, goPage, setZoom, step, openSheet, closeSheet, paper,
+    stats: () => ({ rendered: Object.values(pageDOM).filter((p) => p.rendered).length, words: viewer.querySelectorAll('.word-box').length,
+        cards: layer.children.length, zoom, back: history_.length }) };
+}());

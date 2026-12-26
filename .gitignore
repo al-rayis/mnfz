@@ -31,3 +31,4 @@ Mnfz_Mada_Application.pdf
 pdf_render_cache/
 test-results/
 playwright-report/
+.test-pdfs/

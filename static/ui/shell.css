@@ -148,3 +148,7 @@ body.a11y-reduce-motion .appmenu { transition: none; }
 .cn-check span { overflow-wrap: anywhere; min-width: 0; }
 .cn-status:empty { display: none; }
 .cn-back { align-self: center; }
+
+/* The offline desktop app has no accounts, so online-only destinations are hidden there. */
+html[data-runtime="desktop"] #agentConnectOthersBtn, html[data-runtime="desktop"] #agentConnectWhatsappBtn,
+html[data-runtime="desktop"] .appmenu a[href="/desktop"] { display: none !important; }

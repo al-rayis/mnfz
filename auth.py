@@ -884,6 +884,9 @@ def upsert_anchored_note(
                  space_id = CASE WHEN excluded.space_id != '' THEN excluded.space_id ELSE anchored_notes.space_id END,
                  page_num = excluded.page_num,
                  chapter_hint = CASE WHEN excluded.chapter_hint != '' THEN excluded.chapter_hint ELSE anchored_notes.chapter_hint END,
+                 anchor_state = CASE WHEN anchored_notes.start_idx IS NOT excluded.start_idx
+                     OR anchored_notes.end_idx IS NOT excluded.end_idx OR anchored_notes.page_num != excluded.page_num
+                     THEN 'legacy' ELSE anchored_notes.anchor_state END,
                  start_idx = excluded.start_idx,
                  end_idx = excluded.end_idx,
                  quote = excluded.quote,

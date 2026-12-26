@@ -5245,6 +5245,7 @@
         }
     </style>
 <link rel="stylesheet" href="/ui/shell.css">
+<link rel="stylesheet" href="/ui/reader.css">
 </head>
 <body>
 <input type="file" id="pdfFile" accept="application/pdf,.pdf" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px" aria-hidden="true" tabindex="-1">
@@ -11309,14 +11310,8 @@ let _resizeLayoutTimer = null;
 window.addEventListener('resize', () => {
     if (!pdfPages.length) return;
     clearTimeout(_resizeLayoutTimer);
-    _resizeLayoutTimer = setTimeout(() => {
-        const cur = currentPage || 1;
-        buildPageContainers();
-        renderPageInto(cur).then(() => {
-            paintStickyHighlightsOnPage(cur);
-            scrollToPage(cur);
-        }).catch(() => {});
-    }, 200);
+    // Re-flow in place so the reading position and note anchors survive zoom and rotation.
+    _resizeLayoutTimer = setTimeout(() => { if (window.MnfzReader) window.MnfzReader.relayout(); }, 200);
 });
 
 const STICKY_LENSES = ['claim', 'evidence', 'critique', 'link'];
@@ -12040,6 +12035,7 @@ if (viewer) {
         const hi = Math.max(startIdx, endIdx);
         const pageWords = (pdfPages[page - 1] && pdfPages[page - 1].words) || [];
         const quote = pageWords.slice(lo, hi + 1).map(w => w.text).join(' ').trim();
+        if (window.MnfzReader && window.MnfzReader.claim(page, lo, hi, quote)) return;
         const targetLayerId = (typeof getActiveAnnotationLayerId === 'function') ? getActiveAnnotationLayerId() : 'highlights';
         const autoTag = (targetLayerId === 'critical_lens' && typeof _layersState !== 'undefined') ? (_layersState.activeLens || 'critique') : '';
         const note = {
@@ -12047,7 +12043,7 @@ if (viewer) {
             page,
             startIdx: lo,
             endIdx: hi,
-            quote: quote.slice(0, 140),
+            quote: quote.slice(0, 600),
             text: '',
             tag: autoTag,
             layerId: targetLayerId,
@@ -14512,7 +14508,7 @@ async function syncStickyNotesToServer(docId) {
             body: JSON.stringify({
                 doc_id: canonId,
                 space_id: _activeSpaceId || '',
-                notes: stickyNotes.map(n => ({
+                notes: stickyNotes.filter(n => n.origin !== 'assistant').map(n => ({
                     id: n.id,
                     doc_id: canonId,
                     space_id: n.space_id || _activeSpaceId || '',
@@ -14545,30 +14541,23 @@ async function pullAndMergeServerNotes(docId) {
 function _mergeServerNotesIntoLocal(serverNotes) {
     if (!Array.isArray(serverNotes)) return;
     const byId = new Map();
-    for (const n of (stickyNotes || [])) {
-        if (n && n.id) byId.set(n.id, n);
-    }
+    const onServer = new Set(serverNotes.map(n => n && n.id));
     let changed = false;
+    for (const n of (stickyNotes || [])) {
+        // A note the server once confirmed and no longer lists was deleted or dismissed elsewhere.
+        if (n && n.id && !(n.rev && !onServer.has(n.id))) byId.set(n.id, n);
+        else changed = true;
+    }
     for (const sn of serverNotes) {
         if (!sn || !sn.id) continue;
         const existing = byId.get(sn.id);
-        if (!existing || (sn.ts || 0) > (existing.ts || 0) || (!existing.text && sn.text)) {
-            byId.set(sn.id, {
-                id: sn.id,
-                page: Number(sn.page || 1),
-                chapter_hint: sn.chapter_hint || '',
-                startIdx: Number.isInteger(sn.startIdx) ? sn.startIdx : null,
-                endIdx: Number.isInteger(sn.endIdx) ? sn.endIdx : null,
-                quote: sn.quote || '',
-                text: sn.text || '',
-                tag: sn.tag || '',
-                layerId: sn.layerId || 'highlights',
-                source: sn.source || 'user',
-                space_id: sn.space_id || '',
-                ts: sn.ts || Date.now(),
-            });
-            changed = true;
-        }
+        const newer = !existing || (sn.rev || 0) > (existing.rev || 0) || (sn.ts || 0) > (existing.ts || 0)
+            || (!existing.text && sn.text);
+        const next = newer ? { ...sn, page: Number(sn.page || 1), layerId: sn.layerId || 'highlights', ts: sn.ts || Date.now() }
+            // same version: keep local words, take the server's anchor and attribution
+            : { ...sn, ...existing, anchor_state: sn.anchor_state, origin: sn.origin, review: sn.review, rev: sn.rev };
+        if (JSON.stringify(next) !== JSON.stringify(existing)) changed = true;
+        byId.set(sn.id, next);
     }
     if (changed) {
         stickyNotes = Array.from(byId.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -16212,6 +16201,7 @@ async function submitKgImport(e) {
 
 <script src="/ui/shell.js"></script>
 <script src="/ui/connect.js"></script>
+<script src="/ui/reader.js"></script>
 <script>
 document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-wa-copy]');
