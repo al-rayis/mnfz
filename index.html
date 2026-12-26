@@ -1871,8 +1871,8 @@
         /* Floating Hovering 4-Direction Radial Tool Dial */
         .rad-dial {
             position: fixed;
-            left: 22px;
-            bottom: 108px;
+            left: 66px;
+            bottom: 138px;
             width: 54px;
             height: 54px;
             z-index: 81;
@@ -1881,20 +1881,23 @@
             justify-content: center;
             user-select: none;
             touch-action: none;
+            overflow: visible;
         }
         body.reader-active .rad-dial { display: flex; }
-        html[dir="rtl"] .rad-dial { left: auto; right: 22px; }
+        html[dir="rtl"] .rad-dial { left: auto; right: 66px; }
         .rad-ring {
             position: relative;
+            flex-shrink: 0;
             width: 54px;
             height: 54px;
+            min-width: 54px;
             border-radius: 50%;
-            background: color-mix(in srgb, var(--m3-surface) 92%, transparent);
+            background: color-mix(in srgb, var(--m3-surface) 94%, transparent);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             border: 1.5px solid var(--m3-outline-variant);
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.10);
-            transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), height 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+            transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), height 0.2s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -1903,8 +1906,9 @@
         .rad-dial.open .rad-ring,
         .rad-dial.flicking .rad-ring,
         .rad-dial:focus-within .rad-ring {
-            width: 148px;
-            height: 148px;
+            width: 156px;
+            height: 156px;
+            min-width: 156px;
             border-color: var(--m3-primary);
             box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24), 0 0 0 2px color-mix(in srgb, var(--m3-primary) 22%, transparent);
         }
@@ -1983,15 +1987,16 @@
         }
         .rad-move-handle {
             position: absolute;
-            bottom: -20px;
+            bottom: -24px;
             left: 50%;
             transform: translateX(-50%);
-            padding: 1px 8px;
+            padding: 1px 10px;
             border-radius: 999px;
             background: var(--m3-surface);
             border: 1px solid var(--m3-outline-variant);
             color: var(--m3-sub);
             font-size: 10px;
+            line-height: 1.4;
             cursor: grab;
             opacity: 0;
             pointer-events: none;
@@ -13130,9 +13135,8 @@ function _initRadialToolDial() {
         if (e.button && e.button !== 0) return;
         flick = { x0: e.clientX, y0: e.clientY, dir: null };
         dial.classList.add('flicking');
-        try { center.setPointerCapture(e.pointerId); } catch (_) {}
     });
-    center.addEventListener('pointermove', e => {
+    window.addEventListener('pointermove', e => {
         if (!flick) return;
         const dx = e.clientX - flick.x0;
         const dy = e.clientY - flick.y0;
@@ -13165,8 +13169,8 @@ function _initRadialToolDial() {
             }
         }
     };
-    center.addEventListener('pointerup', finishFlick);
-    center.addEventListener('pointercancel', () => { flick = null; dial.classList.remove('flicking'); clearPreviews(); });
+    window.addEventListener('pointerup', finishFlick);
+    window.addEventListener('pointercancel', () => { flick = null; dial.classList.remove('flicking'); clearPreviews(); });
 
     if (moveHandle) {
         let mv = null;
@@ -13345,8 +13349,8 @@ syncUserStatusUI();
         <button type="button" class="rad-center" id="radCenterBtn" title="Hover or drag Up (Pen) · Down (Note) · Left (Mark) · Right (Layers)" aria-label="Quick Tools Dial">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
         </button>
+        <div class="rad-move-handle" id="radMoveHandle" title="Drag to move dial">⠿</div>
     </div>
-    <div class="rad-move-handle" id="radMoveHandle" title="Drag to move dial">⠿</div>
 </div>
 
 <!-- Photoshop-Style Layers Drawer -->
