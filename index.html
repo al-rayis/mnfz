@@ -15170,11 +15170,8 @@ async function renderStandaloneAgentView(skipFetch = false) {
     renderAgentRecentColumn();
     if (!feed) return;
     const isAr = document.documentElement.lang === 'ar';
-    if (!skipFetch) {
-        await fetchSpacesList();
-        if (_activeSpaceId && !_standaloneAgentCtx) _standaloneAgentCtx = 'space:' + _activeSpaceId;
-    }
-    if (sel) {
+    const populateSelect = () => {
+        if (!sel) return;
         const docs = getAttachableSpaceDocs();
         const opts = [`<option value="">${isAr ? 'كل مكتبتي ومساحاتي' : 'All Library & Workspaces'}</option>`];
         for (const sp of (_spacesCache || [])) {
@@ -15185,6 +15182,13 @@ async function renderStandaloneAgentView(skipFetch = false) {
         }
         sel.innerHTML = opts.join('');
         sel.value = _standaloneAgentCtx || '';
+    };
+    populateSelect();
+    if (!skipFetch) {
+        fetchSpacesList().then(() => {
+            if (_activeSpaceId && !_standaloneAgentCtx) _standaloneAgentCtx = 'space:' + _activeSpaceId;
+            populateSelect();
+        }).catch(() => {});
     }
 
     if (!_standaloneAgentMsgs.length) {
