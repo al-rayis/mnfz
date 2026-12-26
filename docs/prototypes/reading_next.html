@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mnfz: next reading experience (prototype)</title>
+<style>
+:root { --desk:#e9e7e2; --bg:#faf9f6; --paper:#fff; --ink:#23211d; --sub:#6a655c; --line:#dedad1; --accent:#a3342b; --accent-ink:#fff; --mark:#f7dfa0; --assist:#cfe0ee; --assist-line:#3f6f95; --say:#f3c9b8;
+  --ui:"Thmanyah Sans UI","Segoe UI",system-ui,sans-serif; --serif:"Thmanyah Serif Text UI","Iowan Old Style","Palatino","Noto Naskh Arabic",serif; }
+[data-theme=warm] { --desk:#ddd1ba; --bg:#f6eddb; --paper:#fbf4e4; --ink:#352b1d; --sub:#75664c; --line:#e0d2b6; --mark:#f0d183; --assist:#cddbdc; --say:#eebf9f; }
+[data-theme=dark] { --desk:#0e0e0d; --bg:#191816; --paper:#211f1c; --ink:#ebe6dc; --sub:#a59e91; --line:#38352f; --accent:#e58a7c; --accent-ink:#2a0f0b; --mark:#665220; --assist:#27404f; --assist-line:#8fbbd9; --say:#6b3a2c; }
+* { box-sizing:border-box; }
+body { margin:0; min-height:100vh; background:var(--desk); color:var(--ink); font:14px/20px var(--ui); }
+html[lang=ar] body { font-size:15px; line-height:24px; }
+button, input, textarea { font:inherit; color:inherit; }
+button { cursor:pointer; min-height:44px; border:0; background:none; border-radius:8px; padding:0 12px; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+/* Prototype controls, deliberately apart from the app */
+.ctl { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:12px 20px; }
+.ctl strong { margin-inline-end:auto; }
+.seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+.seg button { min-height:38px; }
+.seg [aria-pressed=true] { background:var(--ink); color:var(--bg); }
+
+.stage { display:grid; grid-template-columns:minmax(0,auto) minmax(240px,320px); justify-content:center; gap:36px; padding:8px 20px 40px; align-items:start; }
+.app { position:relative; overflow:hidden; background:var(--bg); border:1px solid var(--line); display:flex; flex-direction:column; height:min(780px, calc(100vh - 100px)); min-height:560px; }
+.phone .app { width:min(390px, calc(100vw - 40px)); border-radius:28px; }
+.desk .app { width:min(1020px, calc(100vw - 420px)); border-radius:12px; }
+.why h2 { font-size:17px; line-height:24px; margin:12px 0 4px; }
+.why ol { list-style:none; margin:16px 0 0; padding:0; display:grid; gap:18px; }
+.why li b { display:block; }
+.why li span { color:var(--sub); display:block; }
+.why .try { margin-top:20px; border-top:1px solid var(--line); padding-top:14px; }
+
+.bar { display:flex; align-items:center; gap:4px; padding:4px 8px; border-bottom:1px solid var(--line); min-height:52px; }
+.bar .title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; padding-inline:4px; }
+.scroll { flex:1; overflow-y:auto; overscroll-behavior:contain; }
+.icon { width:44px; padding:0; display:grid; place-items:center; flex:none; }
+.icon svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.flip svg { transform:none; } [dir=rtl] .flip svg { transform:scaleX(-1); }
+.primary { background:var(--accent); color:var(--accent-ink); font-weight:600; padding:0 20px; }
+.quiet { border:1px solid var(--line); }
+.sub { color:var(--sub); }
+
+/* Home */
+.home { max-width:560px; margin:0 auto; padding:28px 20px 32px; }
+.brand { font:600 20px/28px var(--ui); }
+.resume { margin:28px 0 32px; }
+.resume h1 { font:600 28px/36px var(--serif); margin:4px 0 6px; text-wrap:balance; }
+html[lang=ar] .resume h1 { line-height:44px; }
+.track { height:3px; background:var(--line); margin:16px 0; } .track i { display:block; height:100%; width:30%; background:var(--accent); }
+.last { border-inline-start:3px solid var(--mark); padding-inline-start:12px; margin:0 0 20px; font-family:var(--serif); font-size:17px; line-height:27px; }
+.row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.box { display:flex; align-items:center; gap:4px; background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:4px; }
+.box input { flex:1; min-width:0; border:0; background:none; min-height:44px; padding:0 10px; font-size:16px; outline:none; }
+.box:focus-within { border-color:var(--accent); }
+.books { margin-top:28px; } .books button { display:flex; width:100%; justify-content:space-between; gap:12px; align-items:center; text-align:start; padding:0; border-top:1px solid var(--line); border-radius:0; min-height:52px; }
+
+/* Reader */
+.sheet { background:var(--paper); margin:16px auto; border:1px solid var(--line); }
+.page-view { width:min(620px, calc(100% - 24px)); padding:9% 10%; font:15px/22px var(--serif); text-align:justify; }
+.phone .page-view { font-size:8.6px; line-height:12.6px; }
+.page-view h3 { font-size:1.5em; line-height:1.3; margin:0 0 1em; text-align:start; }
+.text-view { max-width:64ch; margin:0 auto; padding:28px 22px 120px; font-family:var(--serif); }
+.text-view h3 { font-size:1.35em; line-height:1.35; margin:0 0 .8em; }
+.text-view p, .page-view p { margin:0 0 1em; }
+.s { cursor:pointer; border-radius:3px; padding:.08em 0; }
+.s.mark { background:var(--mark); }
+.s.assist { background:var(--assist); box-shadow:inset 0 -2px var(--assist-line); }
+.s.sel { outline:2px solid var(--accent); outline-offset:3px; }
+.s.flash { animation:flash 1.4s; }
+@keyframes flash { 0%,60% { background:var(--say); } }
+.w.on { background:var(--say); border-radius:3px; }
+.reading .s:not(.now) { opacity:.42; }
+.noted { font:13px/20px var(--ui); color:var(--sub); display:block; border-inline-start:2px solid var(--accent); padding-inline-start:10px; margin:8px 0; text-align:start; }
+.page-view .noted { display:none; }
+
+.dock { border-top:1px solid var(--line); background:var(--bg); padding:4px 8px calc(4px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:4px; }
+.dock .play { width:48px; min-height:48px; border-radius:50%; background:var(--ink); color:var(--bg); }
+.dock .pos { flex:1; text-align:center; color:var(--sub); font-variant-numeric:tabular-nums; }
+.dock .sugg { color:var(--assist-line); font-weight:600; }
+
+.panel { border-top:1px solid var(--line); background:var(--bg); padding:14px 16px 18px; max-height:62%; overflow-y:auto; }
+.desk .body { display:grid; grid-template-columns:minmax(0,1fr) 340px; flex:1; min-height:0; }
+.desk .body.solo { grid-template-columns:1fr; }
+.desk .panel { border-top:0; border-inline-start:1px solid var(--line); max-height:none; }
+.phone .body { display:flex; flex-direction:column; flex:1; min-height:0; }
+.panel h4 { margin:0 0 8px; font-size:15px; line-height:22px; min-height:28px; } .panel h4 .sub { font-weight:400; margin-inline-start:8px; }
+.shut { float:inline-end; margin:-8px -8px 0 4px; }
+.quote { font:16px/25px var(--serif); margin:0 0 12px; color:var(--sub); }
+.answer { font-size:15px; line-height:24px; margin:0 0 12px; }
+.cite { min-height:28px; padding:0 8px; margin-inline:2px; background:var(--assist); font-size:13px; border-radius:6px; }
+.acts { clear:both; display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+.acts button { padding:0 4px; border:1px solid var(--line); }
+textarea { width:100%; min-height:88px; background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:10px; font-size:16px; line-height:24px; resize:vertical; margin-bottom:10px; }
+.sizes { display:flex; align-items:center; gap:12px; } .sizes input { flex:1; accent-color:var(--accent); min-height:44px; }
+
+/* Assistant */
+.agent { max-width:600px; margin:0 auto; padding:24px 20px 40px; }
+.agent h1 { font-size:22px; line-height:30px; margin:0 0 4px; }
+.agent section { border-top:1px solid var(--line); padding:18px 0; }
+.agent h2 { font-size:15px; margin:0 0 8px; }
+.agent ul { margin:0; padding:0; list-style:none; }
+.agent li { display:flex; justify-content:space-between; gap:12px; align-items:center; min-height:44px; }
+.toast { position:absolute; inset-inline:16px; bottom:72px; background:var(--ink); color:var(--bg); border-radius:10px; padding:4px 6px 4px 14px; display:flex; justify-content:space-between; align-items:center; z-index:5; }
+.toast button { text-decoration:underline; }
+
+@media (max-width:1000px) { .stage { grid-template-columns:minmax(0,1fr); justify-items:center; } .why { max-width:390px; } .desk .app { width:calc(100vw - 40px); } }
+@media (max-width:700px) { .desk .body { display:flex; flex-direction:column; } .desk .panel { border-inline-start:0; border-top:1px solid var(--line); max-height:62%; } }
+@media (prefers-reduced-motion:reduce) { .s.flash { animation:none; background:var(--say); } }
+</style>
+</head>
+<body>
+<div class="ctl" id="ctl"></div>
+<main class="stage" id="stage"><div class="app" id="app"></div><aside class="why" id="why"></aside></main>
+<script>
+'use strict';
+const T = {
+  en: { proto:'Mnfz prototype, sample data', home:'Home', read:'Read', assistant:'Assistant', phone:'Phone', desk:'Desktop', light:'Light', warm:'Warm', dark:'Dark',
+    book:'On Attentive Reading', pageOf:'Page 7 of 24', left:'about 9 minutes left in this chapter', cont:'Continue', listen:'Listen', lastTime:'You stopped after this sentence:', ask:'Ask about this book', recent:'Recent', upload:'Upload PDF',
+    b2:'Notes on City Data', b3:'Introduction to Logic', p:'page', page:'Page', text:'Text', suggestions:'suggestions', none:'No suggestions', aa:'Reading comfort', size:'Text size', space:'Line spacing', highlight:'Highlight', unmark:'Unmark', note:'Note', askS:'Ask', from:'Listen',
+    answerHead:'Answer from this page', answer:['The writer says slowing down is a choice about attention, not speed.','Marking one sentence per page works because it forces you to choose.'], saveNote:'Save as note', close:'Close', saved:'Saved to your account', undo:'Undo',
+    reviewHead:'Suggestion', of:'of', by:'Study helper', why1:'Key claim of the section. Do you agree with it?', why2:'This explains how to apply the idea.', keep:'Keep', edit:'Edit', dismiss:'Dismiss', done:'All reviewed. Kept suggestions are now your notes.', kept:'Kept as your note', gone:'Dismissed', yourNote:'Write a note',
+    agentLine:'Connected. Access ends in 6 days.', can:'It can', cans:['Read On Attentive Reading','Suggest up to 3 marks per page'], cannot:'It cannot', cants:['See your private notes','Change or delete anything of yours'], activity:'What it did', paused:'Paused. It cannot read or suggest.', pause:'Pause', resume:'Resume', removeAll:'Remove its suggestions', disconnect:'Disconnect', acts:['Suggested a mark on page 7','Suggested a mark on page 7','Read pages 6 to 8'], view:'View', waiting:'Waiting', statusK:'Kept', statusD:'Dismissed', removed:'Suggestions removed', off:'Disconnected', offLine:'Not connected. Your kept notes stay.', reconnect:'Connect again' },
+  ar: { proto:'نموذج أولي لمنفذ، ببيانات تجريبية', home:'الرئيسية', read:'القراءة', assistant:'المساعد', phone:'هاتف', desk:'حاسوب', light:'فاتح', warm:'دافئ', dark:'داكن',
+    book:'في القراءة المتأنية', pageOf:'صفحة 7 من 24', left:'بقي نحو 9 دقائق في هذا الفصل', cont:'متابعة', listen:'استماع', lastTime:'توقفت بعد هذه الجملة:', ask:'اسأل عن هذا الكتاب', recent:'الأخيرة', upload:'رفع PDF',
+    b2:'ملاحظات عن بيانات المدن', b3:'مدخل إلى المنطق', p:'صفحة', page:'صفحة', text:'نص', suggestions:'اقتراحات', none:'لا اقتراحات', aa:'راحة القراءة', size:'حجم النص', space:'تباعد الأسطر', highlight:'تظليل', unmark:'إزالة', note:'ملاحظة', askS:'اسأل', from:'استمع',
+    answerHead:'إجابة من هذه الصفحة', answer:['يرى الكاتب أن التمهّل اختيار يخص الانتباه لا السرعة.','وتحديد جملة واحدة في كل صفحة ينجح لأنه يجبرك على الاختيار.'], saveNote:'حفظ كملاحظة', close:'إغلاق', saved:'حُفظ في حسابك', undo:'تراجع',
+    reviewHead:'اقتراح', of:'من', by:'مساعد الدراسة', why1:'الفكرة الرئيسية في هذا القسم. هل توافق عليها؟', why2:'هنا شرح لطريقة تطبيق الفكرة.', keep:'احتفاظ', edit:'تعديل', dismiss:'تجاهل', done:'انتهت المراجعة. ما احتفظت به أصبح من ملاحظاتك.', kept:'أصبح من ملاحظاتك', gone:'تم التجاهل', yourNote:'اكتب ملاحظة',
+    agentLine:'متصل. ينتهي الوصول بعد 6 أيام.', can:'يستطيع', cans:['قراءة «في القراءة المتأنية»','اقتراح 3 علامات في الصفحة كحد أقصى'], cannot:'لا يستطيع', cants:['رؤية ملاحظاتك الخاصة','تغيير أو حذف أي شيء يخصك'], activity:'ماذا فعل', paused:'متوقف مؤقتًا. لا يقرأ ولا يقترح.', pause:'إيقاف مؤقت', resume:'استئناف', removeAll:'إزالة اقتراحاته', disconnect:'قطع الاتصال', acts:['اقترح علامة في صفحة 7','اقترح علامة في صفحة 7','قرأ الصفحات 6 إلى 8'], view:'عرض', waiting:'بانتظارك', statusK:'محتفظ به', statusD:'متجاهل', removed:'أزيلت الاقتراحات', off:'تم قطع الاتصال', offLine:'غير متصل. ملاحظاتك المحفوظة باقية.', reconnect:'اربط من جديد' },
+};
+const TEXT = {
+  en: ['We often treat reading as a race to the last page.', 'Slowing down is less about speed than about where attention goes.', 'A reader who pauses at a hard sentence is not falling behind.',
+    'Try choosing one sentence on every page and marking only that one.', 'The limit makes you decide what the page is really saying.', 'Later, the marked sentences read like a short version of the book.'],
+  ar: ['كثيرًا ما نعامل القراءة كأنها سباق إلى الصفحة الأخيرة.', 'التمهّل لا يتعلق بالسرعة بقدر ما يتعلق بموضع الانتباه.', 'القارئ الذي يتوقف عند جملة صعبة لا يتأخر عن غيره.',
+    'جرّب أن تختار جملة واحدة في كل صفحة وتحددها وحدها.', 'هذا القيد يدفعك إلى تحديد ما تقوله الصفحة فعلًا.', 'ولاحقًا تُقرأ الجمل المحددة كأنها نسخة قصيرة من الكتاب.'],
+};
+const WHY = {
+  en: { home:['Home starts from your book', [['Continue first','Today Home opens on an empty box. Returning readers mostly want their page back.'],['Remind, then resume','The last sentence you read brings the context back in seconds.'],['Asking stays, one step lower','The box names the book it will answer from.']], 'Press Continue.'],
+    read:['Reading comes first', [['Page or Text','On a phone, a full PDF page is tiny. Text view reflows it at a comfortable size; Page stays one tap away.'],['Tap a sentence, act on it','Listen, highlight, note and ask appear together, so the round tool button can go.'],['Listening dims the rest','Only the spoken sentence stays at full strength.'],['Suggestions wait in one place','A count in the bar replaces cards beside the text. Review them one at a time, with undo.']], 'Tap a sentence, press play, then open the suggestions.'],
+    assistant:['An assistant you can check', [['Plain permissions','What it can and cannot do, in two short lists.'],['A visible history','Every action is listed and opens its passage.'],['Pause before disconnect','Stop it for now without setting it up again.']], 'Press View on a suggestion, or Pause.'], tryIt:'Try it' },
+  ar: { home:['الرئيسية تبدأ من كتابك', [['المتابعة أولًا','تفتح الرئيسية اليوم على مربع فارغ، بينما يريد القارئ العائد صفحته غالبًا.'],['تذكير ثم متابعة','آخر جملة قرأتها تعيد إليك السياق في ثوانٍ.'],['السؤال باقٍ في خطوة تالية','يذكر المربع الكتاب الذي سيجيب منه.']], 'اضغط «متابعة».'],
+    read:['القراءة أولًا', [['صفحة أو نص','صفحة PDF كاملة صغيرة جدًا على الهاتف. عرض النص يعيد ترتيبها بحجم مريح، والصفحة على بُعد لمسة.'],['المس جملة ثم اختر','الاستماع والتظليل والملاحظة والسؤال معًا، فلا حاجة إلى زر الأدوات الدائري.'],['الاستماع يخفت ما حوله','تبقى الجملة المقروءة وحدها بكامل وضوحها.'],['الاقتراحات في مكان واحد','عدد في الشريط بدل البطاقات بجانب النص، وتراجعها واحدًا واحدًا مع إمكان التراجع.']], 'المس جملة، ثم شغّل الصوت، ثم افتح الاقتراحات.'],
+    assistant:['مساعد يمكنك التحقق منه', [['صلاحيات واضحة','ما يستطيعه وما لا يستطيعه في قائمتين قصيرتين.'],['سجل ظاهر','كل فعل مدوّن ويفتح موضعه في الكتاب.'],['إيقاف مؤقت قبل القطع','أوقفه الآن دون إعادة الربط لاحقًا.']], 'اضغط «عرض» عند اقتراح، أو «إيقاف مؤقت».'], tryIt:'جرّب' },
+};
+const I = { back:'<path d="M15 5l-7 7 7 7"/>', play:'<path d="M8 5l11 7-11 7z" fill="currentColor"/>', stop:'<path d="M8 5v14M16 5v14" stroke-width="3"/>', send:'<path d="M12 19V5M6 11l6-6 6 6"/>', up:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>', who:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>' };
+const S = { lang:'en', theme:'light', dev:innerWidth < 700 ? 'phone' : 'phone', screen:'home', view:'text', size:20, lead:1.65, sel:null, panel:'', marks:new Set([2]), notes:{}, sug:[{ s:1, why:'why1', st:'' }, { s:3, why:'why2', st:'' }], agent:'on', word:-1, toast:null, flash:null };
+const app = document.getElementById('app');
+const t = (k) => T[S.lang][k];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const icon = (name, label, act, cls = '') => `<button class="icon ${cls}" data-act="${act}" aria-label="${esc(label)}"><svg viewBox="0 0 24 24" aria-hidden="true">${I[name]}</svg></button>`;
+const seg = (key, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button data-set="${key}:${v}" aria-pressed="${S[key] === v}">${esc(l)}</button>`).join('')}</div>`;
+const waiting = () => S.agent === 'gone' ? [] : S.sug.filter((x) => !x.st);
+
+/* Words get running numbers so the spoken highlight can move without a full redraw. */
+const words = () => TEXT[S.lang].flatMap((s, i) => s.split(' ').map((w) => ({ w, s:i })));
+function sentences() {
+  let n = 0;
+  const now = S.word >= 0 ? words()[S.word].s : -1;
+  return TEXT[S.lang].map((line, i) => {
+    const cls = ['s', S.marks.has(i) && 'mark', waiting().some((x) => x.s === i) && S.panel === 'review' && waiting()[0].s === i && 'assist', S.sel === i && 'sel', S.flash === i && 'flash', now === i && 'now'].filter(Boolean).join(' ');
+    const body = line.split(' ').map((w) => `<span class="w" data-w="${n++}">${esc(w)}</span>`).join(' ');
+    return `<span class="${cls}" data-s="${i}" role="button" tabindex="0">${body}</span>${S.notes[i] ? `<span class="noted">${esc(S.notes[i])}</span>` : ''} `;
+  });
+}
+function home() {
+  return `<div class="bar"><span class="title brand">${S.lang === 'ar' ? 'منفذ' : 'Mnfz'}</span>${icon('up', t('upload'), 'noop')}${icon('who', t('assistant'), 'agent')}</div>
+  <div class="scroll"><div class="home"><div class="resume"><span class="sub">${t('pageOf')}</span><h1>${t('book')}</h1><span class="sub">${t('left')}</span><div class="track"><i></i></div>
+  <p class="sub" style="margin:0 0 6px">${t('lastTime')}</p><p class="last">${esc(TEXT[S.lang][0])}</p>
+  <div class="row"><button class="primary" data-act="continue">${t('cont')}</button><button class="quiet" data-act="listenHome">${t('listen')}</button></div></div>
+  <form class="box" data-form="ask"><input aria-label="${t('ask')}" placeholder="${t('ask')}">${icon('send', t('askS'), 'askHome')}</form>
+  <div class="books"><p class="sub">${t('recent')}</p>${[['b2', 41], ['b3', 3]].map(([b, p]) => `<button data-act="continue"><span>${t(b)}</span><span class="sub">${t('p')} ${p}</span></button>`).join('')}</div></div></div>`;
+}
+function panel() {
+  if (S.panel === 'act') return `<div class="panel"><p class="quote">${esc(TEXT[S.lang][S.sel])}</p><div class="acts"><button data-act="listenS">${t('from')}</button><button data-act="mark">${S.marks.has(S.sel) ? t('unmark') : t('highlight')}</button><button data-act="write">${t('note')}</button><button data-act="askS">${t('askS')}</button></div></div>`;
+  if (S.panel === 'write') return `<div class="panel"><h4>${t('yourNote')}</h4><p class="quote">${esc(TEXT[S.lang][S.sel])}</p><textarea id="note" aria-label="${t('yourNote')}">${esc(S.draft || S.notes[S.sel] || '')}</textarea><div class="row"><button class="primary" data-act="saveNote">${t('saveNote')}</button></div></div>`;
+  if (S.panel === 'answer') return `<div class="panel"><h4>${t('answerHead')}</h4><p class="answer">${t('answer').map((a, i) => `${esc(a)} <button class="cite" data-jump="${[1, 4][i]}">${t('p')} 7</button>`).join(' ')}</p><div class="row"><button class="quiet" data-act="saveAnswer">${t('saveNote')}</button></div></div>`;
+  if (S.panel === 'aa') return `<div class="panel"><h4>${t('aa')}</h4><label class="sizes"><span>${t('size')}</span><input type="range" min="16" max="30" value="${S.size}" data-range="size"></label><label class="sizes"><span>${t('space')}</span><input type="range" min="1.4" max="2.2" step="0.05" value="${S.lead}" data-range="lead"></label>${seg('theme', ['light', 'warm', 'dark'].map((x) => [x, t(x)]))}</div>`;
+  if (S.panel === 'review') {
+    const next = waiting()[0];
+    if (!next) return `<div class="panel"><p class="answer">${S.agent === 'gone' ? t('none') : t('done')}</p></div>`;
+    return `<div class="panel"><h4><span>${t('reviewHead')} ${S.sug.indexOf(next) + 1} ${t('of')} ${S.sug.length}</span><span class="sub">${t('by')}</span></h4><p class="quote">${esc(TEXT[S.lang][next.s])}</p><p class="answer">${t(next.why)}</p><div class="row"><button class="primary" data-act="keep">${t('keep')}</button><button class="quiet" data-act="editSug">${t('edit')}</button><button data-act="dismiss">${t('dismiss')}</button></div></div>`;
+  }
+  return '';
+}
+function read() {
+  const s = sentences(), n = waiting().length, side = panel().replace('<div class="panel">', `<div class="panel">${icon('x', t('close'), 'close', 'shut')}`);
+  const inner = `<h3>${t('book')}</h3><p>${s.slice(0, 3).join('')}</p><p>${s.slice(3).join('')}</p>`;
+  return `<div class="bar">${icon('back', t('home'), 'home', 'flip')}<span class="title">${t('book')}</span>${seg('view', [['page', t('page')], ['text', t('text')]])}</div>
+  <div class="body ${side ? '' : 'solo'}"><div class="scroll ${S.word >= 0 ? 'reading' : ''}">${S.view === 'text' ? `<article class="text-view" style="font-size:${S.lang === 'ar' ? S.size + 2 : S.size}px;line-height:${S.lang === 'ar' ? S.lead + .15 : S.lead}">${inner}</article>` : `<article class="sheet page-view">${inner}</article>`}</div>${side}</div>
+  <div class="dock">${icon(S.word >= 0 ? 'stop' : 'play', t('listen'), 'play', 'play')}<span class="pos">${t('pageOf')}</span>${n ? `<button class="sugg" data-act="review">${S.lang === 'ar' ? (n === 2 ? 'اقتراحان' : 'اقتراح واحد') : n + (n === 1 ? ' suggestion' : ' suggestions')}</button>` : ''}<button data-act="aa" aria-label="${t('aa')}" style="font-family:var(--serif);font-size:19px">Aa</button></div>`;
+}
+function agent() {
+  const gone = S.agent === 'gone', list = (xs) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const status = (i) => i > 1 ? '' : S.sug[i].st === 'k' ? `<span class="sub">${t('statusK')}</span>` : S.sug[i].st ? `<span class="sub">${t('statusD')}</span>` : `<button class="quiet" data-view="${i}">${t('view')}</button>`;
+  return `<div class="bar">${icon('back', t('home'), 'home', 'flip')}<span class="title">${t('assistant')}</span></div><div class="scroll"><div class="agent"><h1>${t('by')}</h1><p class="sub">${gone ? t('offLine') : S.agent === 'paused' ? t('paused') : t('agentLine')}</p>
+  ${gone ? `<button class="primary" data-act="reconnect">${t('reconnect')}</button>` : `<div class="row" style="margin-bottom:20px"><button class="quiet" data-act="pause">${S.agent === 'paused' ? t('resume') : t('pause')}</button><button data-act="disconnect">${t('disconnect')}</button></div>
+  <section><h2>${t('can')}</h2>${list(t('cans'))}</section><section><h2>${t('cannot')}</h2>${list(t('cants'))}</section>
+  <section><h2>${t('activity')}</h2><ul>${t('acts').map((a, i) => `<li><span>${esc(a)}</span>${status(i)}</li>`).join('')}</ul>${waiting().length ? `<button data-act="removeAll" style="padding:0;text-decoration:underline">${t('removeAll')}</button>` : ''}</section>`}</div></div>`;
+}
+function render() {
+  const root = document.documentElement, old = app.querySelector('.scroll'), top = old && app.dataset.screen === S.screen ? old.scrollTop : 0;
+  const active = document.activeElement, key = active && app.contains(active) ? ['act', 'set', 's', 'range'].map((k) => active.dataset[k] !== undefined && `[data-${k}="${active.dataset[k]}"]`).find(Boolean) : '';
+  root.lang = S.lang; root.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; root.dataset.theme = S.theme;
+  document.getElementById('stage').className = 'stage ' + S.dev;
+  app.innerHTML = { home, read, assistant:agent }[S.screen]() + (S.toast ? `<div class="toast" role="status"><span>${esc(S.toast.text)}</span>${S.toast.undo ? `<button data-act="undo">${t('undo')}</button>` : ''}</div>` : '');
+  app.dataset.screen = S.screen;
+  app.querySelector('.scroll').scrollTop = top;
+  if (key) app.querySelector(key)?.focus({ preventScroll:true });
+  paintWord();
+  document.getElementById('ctl').innerHTML = `<strong>${t('proto')}</strong>${seg('screen', [['home', t('home')], ['read', t('read')], ['assistant', t('assistant')]])}${seg('dev', [['phone', t('phone')], ['desk', t('desk')]])}${seg('theme', ['light', 'warm', 'dark'].map((x) => [x, t(x)]))}${seg('lang', [['en', 'English'], ['ar', 'العربية']])}`;
+  const [head, items, hint] = WHY[S.lang][S.screen];
+  document.getElementById('why').innerHTML = `<h2>${head}</h2><ol>${items.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ol><p class="try"><b>${WHY[S.lang].tryIt}:</b> ${hint}</p>`;
+}
+let timer = null, toastTimer = null;
+function paintWord() { app.querySelectorAll('.w.on').forEach((w) => w.classList.remove('on')); if (S.word >= 0) app.querySelector(`[data-w="${S.word}"]`)?.classList.add('on'); }
+function stop() { clearInterval(timer); timer = null; S.word = -1; }
+function play(from = 0) {
+  stop();
+  S.word = Math.max(0, words().findIndex((w) => w.s === from));
+  timer = setInterval(() => {
+    const all = words(), before = all[S.word].s;
+    if (++S.word >= all.length) { stop(); return render(); }
+    if (S.screen === 'read' && all[S.word].s !== before) { app.querySelectorAll('.s').forEach((el) => el.classList.toggle('now', Number(el.dataset.s) === all[S.word].s)); app.querySelector('.s.now')?.scrollIntoView({ block:'center', behavior:matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+    paintWord();
+  }, 330);
+}
+function toast(text, undo) { clearTimeout(toastTimer); S.toast = { text, undo }; toastTimer = setTimeout(() => { S.toast = null; render(); }, 5000); }
+function jump(i) { S.screen = 'read'; S.flash = i; render(); app.querySelector(`[data-s="${i}"]`)?.scrollIntoView({ block:'center' }); setTimeout(() => { S.flash = null; }, 1400); }
+function decide(st, note) { const x = waiting()[0], had = S.notes[x.s], marked = S.marks.has(x.s); x.st = st; if (st === 'k') { S.marks.add(x.s); S.notes[x.s] = note || t(x.why); }
+  toast(st === 'k' ? t('kept') : t('gone'), () => { x.st = ''; if (had) S.notes[x.s] = had; else delete S.notes[x.s]; if (!marked) S.marks.delete(x.s); S.panel = 'review'; }); }
+let editing = false;
+const ACT = {
+  noop() {}, home() { S.screen = 'home'; S.panel = ''; S.sel = null; }, agent() { S.screen = 'assistant'; },
+  continue() { S.screen = 'read'; S.panel = ''; }, listenHome() { S.screen = 'read'; S.panel = ''; play(0); }, askHome() { S.screen = 'read'; S.panel = 'answer'; S.sel = 1; },
+  play() { S.word >= 0 ? stop() : play(S.sel ?? 0); }, listenS() { play(S.sel); S.panel = ''; S.sel = null; },
+  mark() { const i = S.sel, on = S.marks.has(i); on ? S.marks.delete(i) : S.marks.add(i); S.panel = ''; S.sel = null; toast(t('saved'), () => { on ? S.marks.add(i) : S.marks.delete(i); }); },
+  write() { S.panel = 'write'; S.draft = ''; editing = false; }, askS() { S.panel = 'answer'; }, close() { S.panel = ''; S.sel = null; editing = false; }, aa() { S.panel = S.panel === 'aa' ? '' : 'aa'; S.sel = null; },
+  saveNote() { const text = document.getElementById('note').value.trim(), i = S.sel, old = S.notes[i]; S.panel = ''; S.sel = null; if (editing) { editing = false; decide('k', text); S.panel = 'review'; return; } if (!text) return; S.notes[i] = text; toast(t('saved'), () => { if (old) S.notes[i] = old; else delete S.notes[i]; }); },
+  saveAnswer() { const i = S.sel ?? 1, old = S.notes[i]; S.notes[i] = t('answer').join(' '); S.panel = ''; S.sel = null; toast(t('saved'), () => { if (old) S.notes[i] = old; else delete S.notes[i]; }); },
+  review() { S.panel = 'review'; S.sel = null; stop(); }, keep() { decide('k'); }, dismiss() { decide('d'); }, editSug() { const x = waiting()[0]; S.sel = x.s; S.draft = t(x.why); editing = true; S.panel = 'write'; },
+  undo() { const u = S.toast.undo; S.toast = null; u(); }, pause() { S.agent = S.agent === 'paused' ? 'on' : 'paused'; }, disconnect() { S.agent = 'gone'; toast(t('off'), () => { S.agent = 'on'; }); }, reconnect() { S.agent = 'on'; },
+  removeAll() { const left = waiting(); left.forEach((x) => { x.st = 'd'; }); toast(t('removed'), () => left.forEach((x) => { x.st = ''; })); },
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act],[data-set],[data-jump],[data-view],[data-s]');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.set) { const [k, v] = d.set.split(':'); if (k === 'lang') stop(); if (k === 'screen') { S.panel = ''; S.sel = null; } S[k] = v; }
+  else if (d.act) { e.preventDefault(); ACT[d.act](); }
+  else if (d.jump) return jump(Number(d.jump));
+  else if (d.view) { const x = S.sug[d.view]; S.sug.sort((a, c) => (a === x ? -1 : c === x ? 1 : 0)); S.panel = 'review'; S.sel = null; return jump(x.s); }
+  else { S.sel = Number(d.s); S.panel = 'act'; }
+  render();
+  if (d.act === 'review' || (S.panel === 'review' && waiting()[0])) app.querySelector('.s.assist')?.scrollIntoView({ block:'center' });
+  if (S.panel === 'write') document.getElementById('note')?.focus();
+});
+document.addEventListener('keydown', (e) => { if (e.target.dataset?.s !== undefined && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.target.click(); } if (e.key === 'Escape' && S.panel) { ACT.close(); render(); } });
+document.addEventListener('submit', (e) => { e.preventDefault(); ACT.askHome(); render(); });
+document.addEventListener('input', (e) => { const k = e.target.dataset?.range; if (!k) return; S[k] = Number(e.target.value); const el = app.querySelector('.text-view'); if (el) { el.style.fontSize = (S.lang === 'ar' ? S.size + 2 : S.size) + 'px'; el.style.lineHeight = S.lang === 'ar' ? S.lead + .15 : S.lead; } });
+render();
+</script>
+</body>
+</html>
