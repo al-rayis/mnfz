@@ -28,3 +28,4 @@ MNFZ_*_PROMPT.md
 PERF_IMPROVEMENT_AGENT_PROMPT.md
 *.pptx
 Mnfz_Mada_Application.pdf
+pdf_render_cache/
