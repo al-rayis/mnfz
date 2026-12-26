@@ -105,6 +105,7 @@ async function syncNotes() {
     return { wrote: dirty.length > 0, more: remaining && dirty.length === 50, conflict: (data.conflicts || []).length > 0 };
 }
 
+let inkPulled = '';         // book whose drawings were fetched since it was last refreshed
 async function syncInk() {
     const doc = serverPdfDocId;
     if (!doc) return false;
@@ -112,8 +113,11 @@ async function syncInk() {
     const ack = read(key, []), have = new Set(_inkState.strokes.map((s) => s.id));
     const add = _inkState.strokes.filter((s) => !ack.includes(s.id)).slice(0, 200);
     const remove = ack.filter((id) => !have.has(id));
+    // Nothing drawn or erased here and already fetched: no request.
+    if (!add.length && !remove.length && inkPulled === owner + ':' + doc) return false;
     const data = await post('/api/ink/sync', { doc_id: doc, add, remove });
     if (owner !== currentLibraryOwner() || doc !== serverPdfDocId) return false;
+    inkPulled = owner + ':' + doc;
     const server = new Map(data.strokes.map((s) => [s.id, s]));
     const added = new Set(add.map((s) => s.id));
     // Keep what was drawn while waiting; keep erased what was erased while waiting.
@@ -167,9 +171,10 @@ let lastPull = 0;
 function pull() {
     if (document.hidden || !document.body.classList.contains('reader-active') || Date.now() - lastPull < 5000) return;
     lastPull = Date.now();
+    inkPulled = '';
     flush();
 }
-window.addEventListener('online', () => { attempt = 0; flush(); });
+window.addEventListener('online', () => { attempt = 0; inkPulled = ''; flush(); });
 window.addEventListener('focus', pull);
 document.addEventListener('visibilitychange', pull);
 if (channel) channel.onmessage = (e) => { if (e.data && e.data.doc === (serverPdfDocId || currentDocId)) soon(50); };

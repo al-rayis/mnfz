@@ -30,6 +30,8 @@ class Home(unittest.TestCase):
         for name in ("shell.js", "shell.css", "connect.js", "reader.js", "reader.css", "sync.js"):
             self.assertEqual(client.get(f"/ui/{name}").status_code, 200, name)
             self.assertIn(f"/ui/{name}", client.get("/").text)
+            etag = client.get(f"/ui/{name}").headers["etag"]
+            self.assertEqual(client.get(f"/ui/{name}", headers={"If-None-Match": etag}).status_code, 304, name)
         for bad in ("../app.py", "%2e%2e%2fapp.py", "shell.py", "missing.js"):
             self.assertEqual(client.get(f"/ui/{bad}").status_code, 404, bad)
 

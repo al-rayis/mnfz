@@ -1839,14 +1839,17 @@ def read_root():
 
 
 @app.get("/ui/{name}")
-def serve_ui_asset(name: str):
+def serve_ui_asset(name: str, request: Request):
     if not re.fullmatch(r"[a-z0-9_-]+\.(js|css)", name):
         raise HTTPException(status_code=404, detail="Not found")
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "ui", name)
     if not os.path.isfile(path):
         raise HTTPException(status_code=404, detail="Not found")
-    return FileResponse(path, media_type="text/css" if name.endswith(".css") else "text/javascript",
-                        headers={"Cache-Control": "no-cache"})
+    stat = os.stat(path)
+    headers = {"Cache-Control": "no-cache", "ETag": f'"{stat.st_size:x}-{stat.st_mtime_ns:x}"'}
+    if request.headers.get("if-none-match") == headers["ETag"]:     # revalidation costs headers only
+        return Response(status_code=304, headers=headers)
+    return FileResponse(path, media_type="text/css" if name.endswith(".css") else "text/javascript", headers=headers)
 
 
 @app.get("/assets/{filename}")
