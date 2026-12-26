@@ -15198,7 +15198,7 @@ async function renderStandaloneAgentView(skipFetch = false) {
         }).catch(() => {});
     }
 
-    if (!_standaloneAgentMsgs.length) {
+    if (!(_standaloneAgentMsgs && _standaloneAgentMsgs.length)) {
         feed.innerHTML = `
             <div class="agent-hero">
                 <svg class="mnfz-bot-svg" width="56" height="60" viewBox="0 0 54 52" aria-hidden="true">
@@ -15590,10 +15590,12 @@ async function renderWhatsappConnectModal() {
 
 /* ── Universal 1-Link Agent Gateway & MCP Modal (Claude, Gemini, Codex, Cursor, Muse, Instinct) ── */
 var _cachedGatewayUrl = '';
+var _gwSkipAutoMint = false;
 
 async function openAgentGatewayModal() {
     const ov = document.getElementById('agentGatewayModalOverlay');
     if (!ov) return;
+    _gwSkipAutoMint = false;
     ov.classList.add('open');
     await renderAgentGatewayModal();
 }
@@ -15636,6 +15638,7 @@ async function revokeGatewayToken(tokenId) {
             headers: _workspaceHeaders(),
         });
         _cachedGatewayUrl = '';
+        _gwSkipAutoMint = true;
         setStatus(isAr ? 'تم إلغاء رابط البوابة.' : 'Gateway link revoked.', 'ok');
         await renderAgentGatewayModal();
     } catch (_) {}
@@ -15660,8 +15663,8 @@ async function renderAgentGatewayModal() {
         }
     } catch (_) {}
 
-    // Auto-mint first link smoothly if none exists yet so the user sees a ready-to-copy link immediately!
-    if (!tokens.length && !_cachedGatewayUrl) {
+    // Auto-mint first link smoothly if none exists yet (unless user just clicked Revoke)
+    if (!tokens.length && !_cachedGatewayUrl && !_gwSkipAutoMint) {
         try {
             const res = await fetch('/api/agent/gateway-link?regenerate=false', {
                 method: 'POST',

@@ -1488,6 +1488,13 @@ def _mcp_gateway_manifest_md(owner: str, gateway_url: str) -> str:
     return "\n".join(lines)
 
 
+def _mcp_public_origin(request: Request) -> str:
+    host = (request.url.hostname or "").lower()
+    if host in ("localhost", "127.0.0.1"):
+        return str(request.base_url).rstrip("/")
+    return _PUBLIC_BASE_URL
+
+
 @app.post("/api/agent/gateway-link")
 async def api_create_gateway_link(request: Request, regenerate: bool = False, authorization: str | None = Header(None)):
     """Create or regenerate a single personal copy-pasteable MCP Gateway Link for any external agent."""
@@ -1497,9 +1504,7 @@ async def api_create_gateway_link(request: Request, regenerate: bool = False, au
             if t.get("label") == "Agent Gateway Link":
                 auth.revoke_agent_token(owner, t["id"])
     tok = auth.create_agent_token(owner, label="Agent Gateway Link")
-    origin = str(request.base_url).rstrip("/")
-    if origin.startswith("http://") and not ("localhost" in origin or "127.0.0.1" in origin):
-        origin = "https://" + origin[len("http://"):]
+    origin = _mcp_public_origin(request)
     url = f"{origin}/mcp/{tok['token']}"
     payload = {
         "ok": True,
@@ -1521,7 +1526,7 @@ async def mcp_gateway_get(request: Request, path_token: str = "", authorization:
     accept = (request.headers.get("accept") or "").lower()
     if "text/event-stream" in accept and "text/html" not in accept:
         return Response(status_code=405, headers={**_MCP_SECURITY_HEADERS, "Allow": "POST, GET"})
-    origin = str(request.base_url).rstrip("/")
+    origin = _mcp_public_origin(request)
     gateway_url = f"{origin}/mcp/{path_token}" if path_token else f"{origin}/mcp"
     if "application/json" in accept and "text/html" not in accept:
         return JSONResponse(
