@@ -180,3 +180,23 @@ test('keyboard: G opens Go to, and focusing the header reveals it', async ({ pag
   await page.locator('#readerNavBtn').focus();
   await expect.poll(async () => (await page.locator('#readerNavBtn').boundingBox())!.y).toBeGreaterThanOrEqual(0);
 });
+
+test('rotated 90, 180, 270 and cropped pages stay anchored within 1px', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors, doc } = await book(page, 'turned.pdf', `turned-${browserName}`, () => [3, 20]);
+  const worst: number[] = [];
+  for (const n of [1, 2, 3, 4]) {
+    await page.evaluate((p) => (window as any).MnfzReader.goPage(p), n);
+    await expect(page.locator(`.page-wrap[data-page="${n}"] .word-box`).first()).toBeAttached();
+    await page.waitForTimeout(300);
+    worst.push(await anchorError(page, doc, n));
+  }
+  appendFileSync(BENCH, JSON.stringify({ browser: browserName, turned_and_cropped_anchor_error_px: worst }) + '\n');
+  expect(Math.max(...worst)).toBeLessThanOrEqual(1);
+  if (browserName === 'chromium') {
+    await page.evaluate(() => (window as any).MnfzReader.goPage(1));
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/1440x900_en_light_rotated_page.png` });
+  }
+  expect(errors).toEqual([]);
+});

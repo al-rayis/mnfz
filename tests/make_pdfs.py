@@ -34,9 +34,26 @@ def build(pages: int, bilingual: bool = False) -> bytes:
     return data
 
 
+def build_turned() -> bytes:
+    """Page 1 rotated 90, page 2 rotated 180, page 3 rotated 270, page 4 cropped."""
+    doc = fitz.open()
+    for n in range(4):
+        page = doc.new_page(width=420, height=595)
+        for row in range(14):
+            page.insert_text((60, 80 + row * 24), " ".join(EN[(n + row + i) % len(EN)] for i in range(6)), fontsize=11)
+        if n < 3:
+            page.set_rotation((90, 180, 270)[n])
+        else:
+            page.set_cropbox(fitz.Rect(30, 40, 400, 560))
+    data = doc.tobytes(deflate=True, garbage=3)
+    doc.close()
+    return data
+
+
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     (out / "bilingual-220.pdf").write_bytes(build(220, bilingual=True))
     (out / "annotated-320.pdf").write_bytes(build(320))
+    (out / "turned.pdf").write_bytes(build_turned())
     print(*(f"{p.name} {p.stat().st_size}" for p in sorted(out.glob("*.pdf"))), sep="\n")

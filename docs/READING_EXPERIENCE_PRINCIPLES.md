@@ -33,3 +33,9 @@ Mnfz is a reading-first study environment. Every design and engineering decision
      - **Smart Page Scanner:** Automatic keyword/regex highlights on each page (e.g., citations, statistics, definitions, equations).
      - **Custom AI Action:** A one-click page coaching button running the reader's exact prompt on the active page.
    - Offline-first by default: even with no cloud API key, Mnfz parses common layer requests into working custom layers immediately.
+
+## Reader budgets (redesign)
+- Side margin for notes only at widths of 960px and up with at least 640px of paper left; otherwise numbered tabs and a sheet that shrinks the viewer.
+- Full pages kept in memory: visible pages plus 1 (phone), 2 (tablet) or 4 (desktop) neighbours, and the page being read aloud.
+- A note or mark is tied to exact words or a reader-drawn box. A passage is never guessed.
+- "Saved to your account" appears only after the server acknowledges the write.

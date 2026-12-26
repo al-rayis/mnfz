@@ -142,3 +142,11 @@ git push mnfz HEAD:main
 - **Never commit** `.env`, `.dev.vars`, `mnfz_users.db`, `voice_clones/`, `audio_cache/`, or any OAuth/API credentials.
 - Always check `git status` before committing.
 - Never print secret values in logs, code, or chat responses.
+
+## Redesign modules
+- Server: `anchors.py` (word order and geometry), `identity.py` (sessions, grants), `agent_web.py` (OAuth, pairing, MCP, HTTP),
+  `agent_tools.py` (one tool registry), `sync.py`, `migrations.py`, `errors.py`, `consent_pages.py`.
+  A new module must be added to `modal_app.py`, `Dockerfile` and `macos/build.py` (`tests/test_packaging.py` checks).
+- Web: `static/ui/{shell,connect,reader,sync}.js` and `.css`, loaded after the main script in `index.html`.
+- Tests: `bash scripts/test.sh` (disposable storage) and `npx playwright test` (Chromium and WebKit).
+- Assistants connect by OAuth or device pairing only. Never add secret-bearing URLs.
