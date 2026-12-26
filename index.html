@@ -934,14 +934,14 @@
         .agent-quick-chip:hover{border-color:var(--m3-primary);color:var(--m3-primary)}
 
         /* Dedicated Standalone Mnfz Agent Experience (Default Landing Page) */
-        .agent-standalone{display:none;grid-template-columns:minmax(0,1fr) 290px;gap:20px;height:calc(100vh - 154px);min-height:480px;max-width:1160px;width:100%;margin:0 auto;padding:6px 4px 12px;box-sizing:border-box}
+        .agent-standalone{display:none;grid-template-columns:minmax(0,1fr) 280px;gap:24px;height:calc(100vh - 154px);min-height:460px;max-width:1080px;width:100%;margin:0 auto;padding:12px 12px 14px;box-sizing:border-box;align-items:stretch}
         .agent-standalone.show{display:grid}
         @media (max-width: 960px){.agent-standalone{grid-template-columns:1fr;height:auto}}
-        .agent-main-col{display:flex;flex-direction:column;min-width:0;min-height:460px}
-        .agent-recent-col{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant);overflow-y:auto;max-height:100%}
+        .agent-main-col{display:flex;flex-direction:column;min-width:0;min-height:440px}
+        .agent-recent-col{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant);align-self:start;max-height:calc(100vh - 184px);overflow-y:auto}
         .agent-recent-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
         .agent-recent-hdr h3{margin:0;font-size:14px;font-weight:700;color:var(--m3-text)}
-        .agent-recent-list{display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto}
+        .agent-recent-list{display:flex;flex-direction:column;gap:8px}
         .agent-recent-item{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:12px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant);cursor:pointer;text-align:start;transition:border-color .15s ease,transform .15s ease}
         .agent-recent-item:hover{border-color:var(--m3-primary);transform:translateY(-1px)}
         .agent-recent-icon{width:34px;height:40px;border-radius:8px;background:var(--m3-primary-container);color:var(--m3-primary);font-size:10px;font-weight:800;display:grid;place-items:center;flex-shrink:0;overflow:hidden}
@@ -949,13 +949,13 @@
         .agent-recent-meta{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
         .agent-recent-title{font-size:13px;font-weight:600;color:var(--m3-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .agent-recent-sub{font-size:11.5px;color:var(--m3-sub)}
-        .agent-recent-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--m3-outline-variant);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--m3-muted)}
+        .agent-recent-foot{margin-top:6px;padding-top:10px;border-top:1px solid var(--m3-outline-variant);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--m3-muted)}
         .agent-top-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 0 12px;border-bottom:1px solid var(--m3-outline-variant)}
         .agent-ctx-select{padding:6px 11px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface-container-low);color:var(--m3-text);font:inherit;font-size:12.5px;font-weight:600;max-width:220px}
-        .agent-feed{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:18px 4px}
-        .agent-hero{margin:auto;text-align:center;max-width:540px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 12px}
-        .agent-hero h2{margin:0;font-size:23px;font-weight:700;color:var(--m3-text);letter-spacing:-0.01em}
-        .agent-hero p{margin:0;font-size:13.5px;color:var(--m3-sub);line-height:1.55}
+        .agent-feed{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:16px 4px}
+        .agent-hero{margin:auto;text-align:center;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 8px}
+        .agent-hero h2{margin:0;font-size:22px;font-weight:700;color:var(--m3-text);letter-spacing:-0.01em}
+        .agent-hero p{margin:0;font-size:13.5px;color:var(--m3-sub);line-height:1.5}
         .agent-starter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;margin-top:8px}
         @media (max-width: 720px){.agent-starter-grid{grid-template-columns:1fr}}
         .agent-starter-card{text-align:start;padding:12px 14px;border-radius:14px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface-container-low);color:var(--m3-text);font:inherit;font-size:12.5px;line-height:1.45;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
@@ -5316,8 +5316,8 @@
         <nav class="m3-rail-nav">
             <button class="m3-rail-dest active" id="railDestSpaces" type="button" onclick="showLibraryHome();setLibraryFilter('agent')">
                 <span class="m3-rail-pill" style="overflow:visible">
-                    <svg class="mnfz-bot-svg" width="24" height="26" viewBox="0 0 54 52" aria-hidden="true" style="margin-top:-3px">
-                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
+                    <svg class="mnfz-bot-svg" width="24" height="26" viewBox="0 0 50 52" aria-hidden="true" style="margin-top:-3px">
+                <g class="bot-waves" transform="translate(5.5, 0.8) rotate(18 24 14)">
                     <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
                         <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.6" stroke-linecap="round"/>
                         <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.7" stroke-linecap="round"/>
@@ -5436,8 +5436,8 @@
                 <div class="agent-main-col">
                     <div class="agent-top-bar">
                         <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 54 52" aria-hidden="true" style="margin-top:-4px">
-                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
+                            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 50 52" aria-hidden="true" style="margin-top:-4px">
+                <g class="bot-waves" transform="translate(5.5, 0.8) rotate(18 24 14)">
                     <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                                 <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                                 <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
@@ -15194,8 +15194,8 @@ async function renderStandaloneAgentView(skipFetch = false) {
     if (!_standaloneAgentMsgs.length) {
         feed.innerHTML = `
             <div class="agent-hero">
-                <svg class="mnfz-bot-svg" width="56" height="60" viewBox="0 0 54 52" aria-hidden="true">
-                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
+                <svg class="mnfz-bot-svg" width="56" height="60" viewBox="0 0 50 52" aria-hidden="true">
+                <g class="bot-waves" transform="translate(5.5, 0.8) rotate(18 24 14)">
                     <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                     <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                     <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
@@ -15626,8 +15626,8 @@ async function renderWhatsappConnectModal() {
 <aside class="sb-pane" id="studyBuddyPane" aria-label="Study Buddy">
     <div class="sb-hdr">
         <div class="sb-hdr-title">
-            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 54 52" aria-hidden="true">
-                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
+            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 50 52" aria-hidden="true">
+                <g class="bot-waves" transform="translate(5.5, 0.8) rotate(18 24 14)">
                     <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                 <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                 <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
@@ -15828,8 +15828,8 @@ async function renderWhatsappConnectModal() {
     <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="whatsappModalHeading" style="max-width:580px">
         <div class="vc-modal-head">
             <div style="display:flex;align-items:center;gap:10px">
-                <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 54 52" aria-hidden="true" style="margin-top:-3px">
-                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
+                <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 50 52" aria-hidden="true" style="margin-top:-3px">
+                <g class="bot-waves" transform="translate(5.5, 0.8) rotate(18 24 14)">
                     <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                     <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                     <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
