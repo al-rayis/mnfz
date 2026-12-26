@@ -26,6 +26,11 @@ import auth  # noqa: E402
 import identity  # noqa: E402
 
 
+# Many browser tests pair from one address; the real limits are covered by the unit tests.
+_limit = identity.rate_limit
+identity.rate_limit = lambda bucket, limit, window: _limit(bucket, limit * 100, window)
+
+
 @server.app.get("/__test__/login")
 def test_login(response: Response, user: str = "a"):
     found = auth.get_or_create_user({"sub": f"test-{user}", "email": f"{user}@example.test", "name": user.upper()})

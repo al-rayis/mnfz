@@ -6,14 +6,14 @@ const STR = {
         filter: 'Show notes', all: 'All notes', mine: 'My notes', assistant: 'Suggestions', unplaced: 'Without a passage', hidden: 'Hidden', none: 'No notes',
         backTo: 'Back to page {p}', audio: 'Go to audio position', zoom: 'Zoom', zoomIn: 'Zoom in', zoomOut: 'Zoom out', paper: 'Paper',
         light: 'Light', warm: 'Warm paper', dark: 'Dark', close: 'Close', note: 'Note {n} of {t}', prev: 'Previous', next: 'Next',
-        find: 'Find in document', you: 'You', by: 'Suggested by {a}', verified: 'Verified by you', p: 'p. {p}', verify: 'Verify', copy: 'Edit a copy', hide: 'Hide',
+        find: 'Find in document', assistLayer: 'Assistant notes', areaTitle: 'Mark an area for an assistant', areaPick: 'Drag a box around the figure.', areaWhich: 'Assistant', areaNone: 'Connect an assistant that may suggest marks first.', areaReady: 'Give the assistant this one-time code within 5 minutes:', areaBad: 'Draw a smaller box around one figure.', you: 'You', by: 'Suggested by {a}', verified: 'Verified by you', p: 'p. {p}', verify: 'Verify', copy: 'Edit a copy', hide: 'Hide',
         restore: 'Show again', dismiss: 'Dismiss', del: 'Delete', link: 'Copy link', attach: 'Choose passage', write: 'Write a note…',
         pick: 'Drag across the words for this note.', cancel: 'Cancel', save: 'Save copy', failed: 'That did not save. Try again.', resize: 'Resize notes' },
     ar: { go: 'انتقال', page: 'صفحة', of: 'من {t}', chapters: 'الفصول', prevNote: 'الملاحظة السابقة', nextNote: 'الملاحظة التالية',
         filter: 'عرض الملاحظات', all: 'كل الملاحظات', mine: 'ملاحظاتي', assistant: 'الاقتراحات', unplaced: 'بلا مقطع', hidden: 'المخفية', none: 'لا توجد ملاحظات',
         backTo: 'العودة إلى صفحة {p}', audio: 'الانتقال إلى موضع الصوت', zoom: 'التكبير', zoomIn: 'تكبير', zoomOut: 'تصغير', paper: 'الورق',
         light: 'فاتح', warm: 'ورق دافئ', dark: 'داكن', close: 'إغلاق', note: 'ملاحظة {n} من {t}', prev: 'السابقة', next: 'التالية',
-        find: 'بحث في المستند', you: 'أنت', by: 'اقتراح من {a}', verified: 'تحققت منه', p: 'ص {p}', verify: 'تحقّق', copy: 'تعديل نسخة', hide: 'إخفاء',
+        find: 'بحث في المستند', assistLayer: 'ملاحظات المساعد', areaTitle: 'تحديد منطقة للمساعد', areaPick: 'اسحب مربعًا حول الشكل.', areaWhich: 'المساعد', areaNone: 'اربط أولًا مساعدًا يمكنه اقتراح الملاحظات.', areaReady: 'أعطِ المساعد هذا الرمز لمرة واحدة خلال 5 دقائق:', areaBad: 'ارسم مربعًا أصغر حول شكل واحد.', you: 'أنت', by: 'اقتراح من {a}', verified: 'تحققت منه', p: 'ص {p}', verify: 'تحقّق', copy: 'تعديل نسخة', hide: 'إخفاء',
         restore: 'إظهار', dismiss: 'تجاهل', del: 'حذف', link: 'نسخ الرابط', attach: 'اختيار المقطع', write: 'اكتب ملاحظة…',
         pick: 'اسحب فوق كلمات هذه الملاحظة.', cancel: 'إلغاء', save: 'حفظ النسخة', failed: 'لم يتم الحفظ. حاول مرة أخرى.', resize: 'تغيير حجم الملاحظات' },
 };
@@ -33,6 +33,7 @@ const rtl = () => document.documentElement.dir === 'rtl';
 const mode = () => (window.innerWidth >= 900 ? 'margin' : 'tabs');
 const marginWidth = () => (window.innerWidth >= 1100 ? 296 : 236);
 
+let assistantsHidden = localStorage.getItem('mnfz-assist-hidden') === '1';
 let focusId = '', editNext = false, focusTimer = null;
 let filter = 'all', zoom = 1, sheetId = '', reconnect = '', history_ = [], layoutQueued = false;
 const layer = h('div', { className: 'note-margin' });
@@ -44,6 +45,7 @@ function visibleNotes() {
     return stickyNotes.filter((n) => {
         if (filter === 'hidden') return n.review === 'hidden';
         if (n.review === 'hidden' || n.review === 'dismissed') return false;
+        if (assistantsHidden && isAssistant(n)) return false;
         if (!isAssistant(n) && !mineVisible.has(n.id)) return false;
         if (filter === 'mine') return !isAssistant(n);
         if (filter === 'assistant') return isAssistant(n);
@@ -245,6 +247,7 @@ window.paintStickyHighlightsOnPage = function (page) {
     const shown = new Set(visibleNotes().filter((n) => n.page === page && isAssistant(n) && n.kind !== 'shape').map((n) => n.startIdx));
     for (const i of theirs) {
         if (!boxes[i] || mine.has(i)) continue;
+        boxes[i].classList.remove('hl-auto-match');
         boxes[i].classList.remove('hl-red-note');
     }
     for (const n of stickyNotes) {
@@ -474,7 +477,7 @@ function openGoTo() {
     which.addEventListener('change', () => { filter = which.value; closeSheet(); repaint(); });
     const last = history_[history_.length - 1];
     const audioBusy = isPlaying || !!viewer.querySelector('.word-box.hl-word');
-    go.replaceChildren(
+    go.replaceChildren(...[
         h('header', {}, h('h2', { id: 'gotoTitle', textContent: t('go') }), h('button', { type: 'button', className: 'h2-icon', innerHTML: window.MnfzShell.icon('close'), 'aria-label': t('close'), on: { click: close } })),
         h('div', { className: 'goto-row' }, scrub, number, h('span', { textContent: t('of', { t: total }) })),
         btn(t('find'), then(() => { document.body.classList.add('show-find'); document.getElementById('librarySearchInput')?.focus(); }), { className: 'h2-btn', id: 'gotoFind' }),
@@ -485,10 +488,75 @@ function openGoTo() {
         h('div', { className: 'goto-row' },
             btn(last ? t('backTo', { p: last.page }) : t('backTo', { p: here }), then(() => { const pos = history_.pop(); if (pos) { restore(pos); renderPageInto(pos.page); pinVisiblePage(pos.page); } }), { className: 'h2-btn', disabled: !last, id: 'gotoBack' }),
             btn(t('audio'), then(() => { remember(); restore({ page: currentPage, frac: 0 }); renderPageInto(currentPage).then(() => viewer.querySelector('.word-box.hl-word')?.scrollIntoView({ block: 'center' })); }), { className: 'h2-btn', disabled: !audioBusy })),
+        h('label', { className: 'cn-check' }, h('input', { type: 'checkbox', checked: !assistantsHidden, on: { change: (e) => setAssistants(!e.target.checked) } }), h('span', { textContent: t('assistLayer') })),
+        isSignedIn() && !isDesktop ? btn(t('areaTitle'), then(pickArea), { className: 'h2-btn' }) : null,
         h('div', { className: 'goto-row' }, h('span', { textContent: t('zoom') }), btn('−', () => setZoom(zoom / 1.25), { className: 'h2-btn', 'aria-label': t('zoomOut') }),
             btn('+', () => setZoom(zoom * 1.25), { className: 'h2-btn', 'aria-label': t('zoomIn') })),
-        h('div', { className: 'goto-row', role: 'group', 'aria-label': t('paper') }, ...['light', 'warm', 'dark'].map((n) => btn(t(n), () => paper(n), { className: 'h2-btn' }))));
+        h('div', { className: 'goto-row', role: 'group', 'aria-label': t('paper') }, ...['light', 'warm', 'dark'].map((n) => btn(t(n), () => paper(n), { className: 'h2-btn' })))].filter(Boolean));
     window.MnfzShell.openLayer(go);
+}
+
+/* ── One tap hides every assistant mark ── */
+function setAssistants(hidden) {
+    assistantsHidden = hidden;
+    try { localStorage.setItem('mnfz-assist-hidden', hidden ? '1' : ''); } catch (_) {}
+    closeSheet();
+    repaint();
+    groupToggle();
+}
+function groupToggle() {
+    const stack = document.getElementById('lyStackList');
+    if (!stack) return;
+    document.getElementById('assistToggle')?.remove();
+    const box = h('input', { type: 'checkbox', checked: !assistantsHidden, on: { change: () => setAssistants(!box.checked) } });
+    stack.before(h('label', { className: 'cn-check', id: 'assistToggle' }, box, h('span', { textContent: t('assistLayer') })));
+}
+const baseLayers = window.renderLayersDrawer;
+window.renderLayersDrawer = function () { baseLayers.apply(this, arguments); groupToggle(); };
+
+/* ── A rectangle the reader draws: one assistant may mark exactly that, once ── */
+async function pickArea() {
+    const res = await fetch('/user/connections', { credentials: 'same-origin' });
+    const list = res.ok ? (await res.json()).connections.filter((c) => c.scopes.includes('annotations:suggest')) : [];
+    const panel = h('div', { className: 'reconnect-hint area-panel', role: 'status' });
+    const cancel = () => { panel.remove(); document.querySelector('.area-catch')?.remove(); };
+    document.querySelector('.area-panel')?.remove();
+    document.body.append(panel);
+    if (!list.length) { panel.append(h('span', { textContent: t('areaNone') }), btn(t('close'), cancel, { className: 'h2-btn' })); return; }
+    const who = h('select', { className: 'cn-field', 'aria-label': t('areaWhich') }, ...list.map((c) => h('option', { value: c.id, textContent: c.label })));
+    const text = h('span', { textContent: t('areaPick') });
+    panel.append(text, who, btn(t('cancel'), cancel, { className: 'h2-btn' }));
+    const page = position().page;
+    renderPageInto(page).then(() => {
+        const wrap = pageDOM[page].wrap;
+        const catcher = h('div', { className: 'area-catch' });
+        const frame = h('i');
+        catcher.append(frame);
+        wrap.append(catcher);
+        let from = null, box = null;
+        const at = (e) => { const r = catcher.getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; };
+        catcher.addEventListener('pointerdown', (e) => { catcher.setPointerCapture(e.pointerId); from = at(e); });
+        catcher.addEventListener('pointermove', (e) => {
+            if (!from) return;
+            const to = at(e);
+            box = [Math.min(from[0], to[0]), Math.min(from[1], to[1]), Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])].map((v) => Math.round(v * 1e6) / 1e6);
+            Object.assign(frame.style, { left: box[0] * 100 + '%', top: box[1] * 100 + '%', width: box[2] * 100 + '%', height: box[3] * 100 + '%' });
+        });
+        catcher.addEventListener('pointerup', async () => {
+            from = null;
+            if (!box) return;
+            const reply = await fetch('/user/selections', { method: 'POST', credentials: 'same-origin', headers: _workspaceHeaders(),
+                body: JSON.stringify({ grant_id: who.value, doc_id: serverPdfDocId || currentDocId, page, bbox: box }) });
+            if (!reply.ok) { text.textContent = t('areaBad'); return; }
+            const data = await reply.json();
+            catcher.remove();
+            const code = h('input', { className: 'cn-field', readOnly: true, dir: 'ltr', 'aria-label': t('areaReady'),
+                value: JSON.stringify({ selection_id: data.selection_id, page, page_fp: data.page_fp }) });
+            text.textContent = t('areaReady');
+            who.replaceWith(code);
+            code.select();
+        });
+    });
 }
 
 /* ── Wiring ── */
