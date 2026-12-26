@@ -79,14 +79,29 @@ class GoogleAuthRequest(BaseModel):
     nonce: str = ""
 
 
+NONCE_COOKIE = "mnfz_signin"
+
+
+@router.get("/auth/nonce")
+def signin_nonce(request: Request):
+    """The server picks the value Google must echo back, and keeps it in this browser only."""
+    nonce = secrets.token_urlsafe(24)
+    resp = JSONResponse({"nonce": nonce}, headers=_NO_STORE)
+    _cookie(resp, request, NONCE_COOKIE, nonce, 600)
+    return resp
+
+
 @router.post("/auth/google")
 def google_auth(req: GoogleAuthRequest, request: Request):
     payload = auth.verify_google_token(req.credential)
     if payload is None:
         return JSONResponse({"error": "Invalid Google token"}, status_code=401)
-    if req.nonce and payload.get("nonce") != req.nonce:
-        return JSONResponse({"error": "Nonce mismatch"}, status_code=401)
-    return _signed_in(request, auth.get_or_create_user(payload))
+    expected = request.cookies.get(NONCE_COOKIE, "")
+    if not expected or not secrets.compare_digest(str(payload.get("nonce", "")).encode(), expected.encode()):
+        return JSONResponse({"error": "This sign-in expired. Please try again."}, status_code=401)
+    resp = _signed_in(request, auth.get_or_create_user(payload))
+    resp.delete_cookie(NONCE_COOKIE, path="/")        # one sign-in per value
+    return resp
 
 
 @router.post("/auth/session/upgrade")

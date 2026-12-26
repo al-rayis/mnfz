@@ -1469,7 +1469,7 @@ async def mnjm_standalone_page(request: Request):
     <form class="card" id="importForm" aria-label="Import assistant reply into Mnjm">
       <h2>Import from Any Assistant</h2>
       <div class="sub">Paste JSON or bullet lines (<code>- [Concept] Name: summary (p. 6)</code>, <code>A -> SUPPORTS -> B</code>, <code>Note (p. 6): ...</code>).</div>
-      <textarea id="importText" rows="4" required placeholder="- [Method] ORAFT: Grounded learning loop (p. 6)&#10;- Bridging Ontology -> SUPPORTS -> ORAFT"></textarea>
+      <textarea id="importText" rows="4" required placeholder="- [Method] ORAFT: Grounded learning loop (p. 6)&#10;- Bridging Ontology -> supports -> ORAFT"></textarea>
       <div class="row" style="justify-content:space-between">
         <input id="importAgent" value="External Assistant" aria-label="Assistant name" style="flex:1;max-width:200px" />
         <button type="submit" class="btn btn-pri">Import to Mnjm</button>

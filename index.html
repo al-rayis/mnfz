@@ -10087,7 +10087,7 @@ function handleGoogleCredential(response) {
     fetch('/auth/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ credential: response.credential, nonce: response.nonce || '' })
+        body: JSON.stringify({ credential: response.credential })
     })
     .then(r => r.json())
     .then(data => {
@@ -10300,20 +10300,14 @@ document.addEventListener('keydown', function(e) {
     updateAuthUI();
 })();
 
-function startGoogleLogin() {
+async function startGoogleLogin() {
     try {
         const meta = document.querySelector('meta[name="google-client-id"]');
         const CLIENT_ID = meta ? meta.content : '';
         if (!CLIENT_ID) { alert('Google sign-in is not configured on this server.'); return; }
-        // crypto.randomUUID() is missing on older iOS/Android WebViews — fall back.
-        let nonce;
-        try { nonce = crypto.randomUUID(); } catch (_) {
-            const a = new Uint8Array(16);
-            (window.crypto || window.msCrypto).getRandomValues(a);
-            nonce = Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
-        }
-        try { localStorage.setItem('mnfz_nonce', nonce); } catch (_) {}
-        try { sessionStorage.setItem('mnfz_nonce', nonce); } catch (_) {}
+        const issued = await fetch('/auth/nonce', { credentials: 'same-origin' });
+        if (!issued.ok) throw new Error('HTTP ' + issued.status);
+        const { nonce } = await issued.json();
         // Always use the canonical apex origin registered with Google.
         const redirectUri = window.location.origin;
         const scope = 'email profile';
@@ -10341,10 +10335,7 @@ function startGoogleLogin() {
     if (!credential) return;
     // Clean URL
     history.replaceState(null, '', window.location.pathname);
-    let nonce = '';
-    try { nonce = localStorage.getItem('mnfz_nonce') || sessionStorage.getItem('mnfz_nonce') || ''; } catch (_) {}
-    try { localStorage.removeItem('mnfz_nonce'); sessionStorage.removeItem('mnfz_nonce'); } catch (_) {}
-    handleGoogleCredential({ credential: credential, nonce: nonce });
+    handleGoogleCredential({ credential: credential });
 })();
 </script>
 
@@ -15659,7 +15650,7 @@ function renderKgModal() {
                             ? 'الصق رد أي مساعد (JSON أو نقاط مثل <code>- [Concept] الاسم: ملخص</code> أو <code>أ -> SUPPORTS -> ب</code> أو <code>Note (p. 6): ...</code>) وسيدمجها منجم تلقائياً دون تكرار.'
                             : 'Paste any assistant reply (JSON or lines like <code>- [Concept] Name: summary (p. 6)</code>, <code>A -> SUPPORTS -> B</code>, <code>Note (p. 6): ...</code>) — Mnjm validates and deduplicates automatically.'}
                     </div>
-                    <textarea id="kgImportText" rows="4" dir="auto" placeholder="${isAr ? '- [Method] ORAFT: ملخص الفكرة (p. 6)\n- الفكرة أ -> SUPPORTS -> ORAFT' : '- [Method] ORAFT: Grounded learning loop (p. 6)\n- Bridging Ontology -> SUPPORTS -> ORAFT'}" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12px"></textarea>
+                    <textarea id="kgImportText" rows="4" dir="auto" placeholder="${isAr ? '- [Method] ORAFT: ملخص الفكرة (p. 6)\n- الفكرة أ -> supports -> ORAFT' : '- [Method] ORAFT: Grounded learning loop (p. 6)\n- Bridging Ontology -> supports -> ORAFT'}" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12px"></textarea>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
                         <input id="kgImportAgent" type="text" value="External Assistant" aria-label="Assistant name" style="flex:1;min-width:140px;max-width:220px;padding:7px 9px;border-radius:9px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12px" />
                         <button type="submit" class="m3-btn filled sm" id="kgImportBtn">${isAr ? 'استيراد إلى منجم' : 'Import to Mnjm'}</button>
