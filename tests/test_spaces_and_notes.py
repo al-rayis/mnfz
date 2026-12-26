@@ -1,0 +1,192 @@
+"""Tests for Phase 1: Research Spaces, PDF TOC/chapter resolution, synced anchored notes, and deep links."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import fitz  # PyMuPDF
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import auth  # noqa: E402
+import app as mnfz_app  # noqa: E402
+
+
+def _make_thesis_pdf_with_toc() -> bytes:
+    """Create a 7-page PDF with an embedded TOC containing English & Arabic chapters."""
+    doc = fitz.open()
+    titles = [
+        (1, "Chapter 1: Introduction", 1),
+        (1, "Chapter 2: Literature Review", 2),
+        (1, "Chapter 3: Methodology", 3),
+        (1, "Chapter 4: Microservice Composition", 4),
+        (1, "Chapter 5: Semantic Data Fusion", 5),
+        (1, "Chapter 6: GeoReason and ORAFT", 6),
+        (1, "Chapter 7: Answers to Research Questions", 7),
+    ]
+    for _, title, pno in titles:
+        page = doc.new_page(width=595, height=842)
+        page.insert_text((60, 90), title, fontsize=16)
+        page.insert_text((60, 140), f"Body paragraph for {title} on page {pno}.", fontsize=11)
+    doc.set_toc(titles)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def _make_heading_only_pdf() -> bytes:
+    """Create a 3-page PDF without an embedded TOC, relying on fallback heading detection."""
+    doc = fitz.open()
+    for pno, heading in [(1, "Chapter 1 Overview"), (2, "Chapter 2 Experiments"), (3, "Chapter 3 Discussion")]:
+        page = doc.new_page(width=595, height=842)
+        page.insert_text((60, 80), heading, fontsize=18)
+        page.insert_text((60, 140), "Standard body sentence written in eleven point font.", fontsize=11)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+class TestSpacesAndSyncedNotes(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old_db = auth.DB_PATH
+        auth.DB_PATH = os.path.join(self._tmp.name, "test_spaces.db")
+        auth.init_db()
+        self.client = TestClient(mnfz_app.app)
+        self.other_client = TestClient(mnfz_app.app)
+
+    def tearDown(self):
+        auth.DB_PATH = self._old_db
+        self._tmp.cleanup()
+
+    def test_extract_returns_toc_and_fallback_chapters(self):
+        # 1. PDF with embedded TOC
+        pdf_toc = _make_thesis_pdf_with_toc()
+        r = self.client.post("/extract", files={"file": ("thesis.pdf", pdf_toc, "application/pdf")})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertEqual(body["total_pages"], 7)
+        chapters = body.get("chapters") or []
+        self.assertGreaterEqual(len(chapters), 7)
+        ch6 = next(c for c in chapters if "Chapter 6" in c["title"])
+        self.assertEqual(ch6["page"], 6)
+
+        # 2. PDF without embedded TOC (fallback heading scan)
+        pdf_head = _make_heading_only_pdf()
+        r2 = self.client.post("/extract", files={"file": ("no_toc.pdf", pdf_head, "application/pdf")})
+        self.assertEqual(r2.status_code, 200)
+        chapters2 = r2.json().get("chapters") or []
+        self.assertTrue(any("Chapter 2" in c["title"] and c["page"] == 2 for c in chapters2))
+
+    def test_chapter_resolution_en_and_ar(self):
+        owner = "u:test_ch"
+        doc_id = "doc_thesis_1"
+        auth.save_doc_chapters(owner, doc_id, [
+            {"title": "Chapter 1: Intro", "page": 1, "level": 1},
+            {"title": "Chapter 6: GeoReason and ORAFT", "page": 182, "level": 1},
+            {"title": "7.3 Answers to the research questions", "page": 204, "level": 2},
+            {"title": "الفصل السادس: المنهجية والنتائج", "page": 95, "level": 1},
+        ])
+        self.assertEqual(auth.resolve_chapter_to_page(owner, doc_id, "Chapter 6")[0], 182)
+        self.assertEqual(auth.resolve_chapter_to_page(owner, doc_id, "chapter six")[0], 182)
+        self.assertEqual(auth.resolve_chapter_to_page(owner, doc_id, "7.3 Answers")[0], 204)
+        self.assertEqual(auth.resolve_chapter_to_page(owner, doc_id, "الفصل 6")[0], 95)
+        self.assertEqual(auth.resolve_chapter_to_page(owner, doc_id, "الفصل السادس")[0], 95)
+
+    def test_spaces_crud_chapter_note_pinning_deep_link_and_isolation(self):
+        # Upload thesis PDF to establish session + chapters
+        pdf_toc = _make_thesis_pdf_with_toc()
+        ext = self.client.post("/extract", files={"file": ("thesis.pdf", pdf_toc, "application/pdf")})
+        self.assertEqual(ext.status_code, 200)
+        doc_id = ext.json()["doc_id"]
+
+        # Create a Space
+        cr = self.client.post("/api/spaces", json={
+            "name": "PhD Thesis",
+            "description": "Chapters 1-7 and defense prep",
+            "color": "#1a73e8",
+        })
+        self.assertEqual(cr.status_code, 200)
+        space_id = cr.json()["space"]["id"]
+
+        # Attach PDF to Space
+        att = self.client.post(f"/api/spaces/{space_id}/docs", json={
+            "doc_id": doc_id,
+            "server_doc_id": doc_id,
+            "filename": "thesis.pdf",
+            "total_pages": 7,
+        })
+        self.assertEqual(att.status_code, 200)
+
+        # Pin an agent note to "Chapter 6" WITHOUT specifying page -> resolves to page 6!
+        pin = self.client.post("/api/notes", json={
+            "doc_id": doc_id,
+            "space_id": space_id,
+            "chapter_hint": "Chapter 6",
+            "text": "Compare ORAFT governance against baseline.",
+            "source": "agent",
+            "tag": "critique",
+        })
+        self.assertEqual(pin.status_code, 200)
+        pin_data = pin.json()
+        self.assertEqual(pin_data["note"]["page"], 6)
+        self.assertIn("Chapter 6", pin_data["resolved_chapter"])
+        self.assertIn(f"doc={doc_id}", pin_data["deep_link"])
+        self.assertIn("page=6", pin_data["deep_link"])
+        note_id = pin_data["note"]["id"]
+
+        # Space detail aggregates docs + notes
+        detail = self.client.get(f"/api/spaces/{space_id}")
+        self.assertEqual(detail.status_code, 200)
+        sp = detail.json()["space"]
+        self.assertEqual(sp["doc_count"], 1)
+        self.assertEqual(sp["note_count"], 1)
+        self.assertEqual(sp["notes"][0]["id"], note_id)
+
+        # Two-way sync merges local note + existing server agent note
+        sync = self.client.post("/api/notes/sync", json={
+            "doc_id": doc_id,
+            "space_id": space_id,
+            "notes": [
+                {"id": "sn_local_1", "doc_id": doc_id, "page": 2, "text": "Local margin highlight", "source": "user"},
+            ],
+        })
+        self.assertEqual(sync.status_code, 200)
+        synced_ids = {n["id"] for n in sync.json()["notes"]}
+        self.assertIn(note_id, synced_ids)
+        self.assertIn("sn_local_1", synced_ids)
+
+        # Strict isolation: another visitor CANNOT read or delete this Space or its notes
+        other_get = self.other_client.get(f"/api/spaces/{space_id}")
+        self.assertEqual(other_get.status_code, 404)
+        other_notes = self.other_client.get(f"/api/notes?doc_id={doc_id}")
+        self.assertEqual(other_notes.json()["notes"], [])
+
+        # Delete note & Space cleanly
+        self.assertEqual(self.client.delete(f"/api/notes/{note_id}").status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/spaces/{space_id}").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/spaces/{space_id}").status_code, 404)
+
+    def test_index_html_has_phase1_spaces_and_deep_link_hooks(self):
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        for marker in (
+            'id="railDestSpaces"',
+            'id="spacesHomeSection"',
+            'function renderSpacesView(',
+            'function submitSpaceChapterNote(',
+            'function syncStickyNotesToServer(',
+            'function copyStickyNoteDeepLink(',
+            'function handleStartupDeepLink(',
+        ):
+            self.assertIn(marker, html, f"Missing Phase 1 marker in index.html: {marker}")
+
+
+if __name__ == "__main__":
+    unittest.main()

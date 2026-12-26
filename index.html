@@ -891,6 +891,36 @@
         .page-loader-retry{margin-top:8px;padding:6px 14px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-primary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;pointer-events:auto}
         .page-loader-retry:hover{background:var(--m3-primary-container)}
 
+        /* ── Phase 1: Spaces Workspace, Anchored Notes & Deep-Link Highlight ── */
+        .spaces-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:12px}
+        .space-card{position:relative;display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:16px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant);cursor:pointer;text-align:start;transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+        .space-card:hover{transform:translateY(-2px);box-shadow:var(--m3-shadow-pop);border-color:var(--m3-primary)}
+        .space-card-bar{width:36px;height:5px;border-radius:999px}
+        .space-card-title{font-size:16px;font-weight:700;color:var(--m3-text);line-height:1.3}
+        .space-card-desc{font-size:12.5px;color:var(--m3-sub);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+        .space-card-meta{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--m3-muted);margin-top:auto;padding-top:6px}
+        .space-detail-wrap{display:flex;flex-direction:column;gap:18px;margin-top:10px}
+        .space-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 18px;border-radius:16px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant)}
+        .space-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px}
+        @media (max-width: 900px){.space-cols{grid-template-columns:1fr}}
+        .space-panel{padding:16px;border-radius:16px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant);display:flex;flex-direction:column;gap:12px}
+        .space-panel h3{margin:0;font-size:14.5px;font-weight:700;color:var(--m3-text);display:flex;align-items:center;justify-content:space-between;gap:8px}
+        .space-doc-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant)}
+        .space-doc-name{font-size:13px;font-weight:600;color:var(--m3-text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+        .space-doc-name:hover{color:var(--m3-primary);text-decoration:underline}
+        .space-note-item{display:flex;flex-direction:column;gap:6px;padding:11px 13px;border-radius:12px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant)}
+        .space-note-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--m3-sub)}
+        .space-note-body{font-size:13px;color:var(--m3-text);line-height:1.5;white-space:pre-wrap}
+        .space-pin-form{display:grid;grid-template-columns:1fr 140px;gap:8px;padding:12px;border-radius:12px;background:var(--m3-surface);border:1px dashed var(--m3-outline-variant)}
+        @media (max-width: 640px){.space-pin-form{grid-template-columns:1fr}}
+        .space-pin-form input,.space-pin-form select,.space-pin-form textarea{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface-container-low);color:var(--m3-text);font:inherit;font-size:12.5px}
+        .space-pin-form textarea{grid-column:1 / -1;resize:vertical;min-height:54px}
+        .m3-note-src{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:var(--m3-primary-container);color:var(--m3-primary)}
+        .m3-sticky-link{border:none;background:transparent;color:#6E540C;cursor:pointer;font-size:12px;padding:2px 5px;border-radius:6px;line-height:1}
+        .m3-sticky-link:hover{background:rgba(110,84,12,.12)}
+        .m3-sticky-card.deep-link-focus{outline:2.5px solid var(--m3-primary)!important;box-shadow:0 0 0 6px color-mix(in srgb,var(--m3-primary) 22%,transparent)!important;animation:mnfzNotePulse 1.3s ease}
+        @keyframes mnfzNotePulse{0%{transform:scale(1)}35%{transform:scale(1.025)}100%{transform:scale(1)}}
+
         /* ── Word overlay ── */
         .word-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:auto;z-index:3}
         .word-box{position:absolute;cursor:pointer;border-radius:2px;
@@ -5235,6 +5265,13 @@
                 <span class="m3-rail-lbl" id="railLblBooks">Books</span>
             </button>
 
+            <button class="m3-rail-dest" id="railDestSpaces" type="button" onclick="showLibraryHome();setLibraryFilter('spaces')">
+                <span class="m3-rail-pill">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                </span>
+                <span class="m3-rail-lbl" id="railLblSpaces">Spaces</span>
+            </button>
+
             <button class="m3-rail-dest" id="railDestVoices" type="button" onclick="showLibraryHome();setLibraryFilter('voices')">
                 <span class="m3-rail-pill">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
@@ -5303,6 +5340,20 @@
                         <button type="button" class="m3-trust-link" id="preUploadHelpBtn" onclick="openTrustModal('help')">Help</button>
                     </span>
                 </div>
+            </section>
+
+            <!-- Shelf 2.5: Research Spaces (group related PDFs + unified notes + deep links) -->
+            <section class="home-section" id="spacesHomeSection" aria-labelledby="spacesHomeTitle" style="display:none">
+                <div class="section-heading">
+                    <div>
+                        <h2 id="spacesHomeTitle">Spaces</h2>
+                        <p id="spacesHomeSub" style="margin:3px 0 0;font-size:13px;color:var(--m3-sub)">Group related books, papers, and agent notes in one research workspace with deep links straight to each page.</p>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                        <button type="button" class="m3-btn filled sm" id="spacesNewBtn" onclick="promptCreateSpace()">+ New Space</button>
+                    </div>
+                </div>
+                <div id="spacesViewBody"></div>
             </section>
 
             <!-- Shelf 3: Saved Voice Profiles (shown in Voices view) -->
@@ -6627,6 +6678,7 @@ function syncRailNavActive() {
     const map = {
         railDestAll: libraryFilter === 'all' || libraryFilter === 'continue' || libraryFilter === 'arabic',
         railDestBooks: libraryFilter === 'books',
+        railDestSpaces: libraryFilter === 'spaces',
         railDestVoices: libraryFilter === 'voices',
     };
     Object.entries(map).forEach(([id, on]) => {
@@ -6640,6 +6692,7 @@ function renderFilterChips() {
     const chips = [
         { key: 'all', label: isAr ? 'الكل' : 'All' },
         { key: 'books', label: isAr ? 'الكتب' : 'Books' },
+        { key: 'spaces', label: isAr ? 'المساحات' : 'Spaces' },
         { key: 'continue', label: isAr ? 'قيد القراءة' : 'In Progress' },
         { key: 'voices', label: isAr ? 'الأصوات' : 'Voice Profiles' },
         { key: 'arabic', label: isAr ? 'العربية' : 'Arabic' },
@@ -6826,16 +6879,28 @@ function syncSpotifyInspectorAndPlayer() {
 function renderLibraryHome() {
     if (!libraryHome) return;
     renderFilterChips();
-    const items = filteredLibraryItems();
-    renderContinueShelf(items);
-    renderRecentGrid(items);
+    const isSpacesView = libraryFilter === 'spaces';
+    const spacesSec = document.getElementById('spacesHomeSection');
+    const recentSec = document.getElementById('recentSection');
+    const continueSec = document.getElementById('continueSection');
+    if (spacesSec) spacesSec.style.display = isSpacesView ? '' : 'none';
+    if (isSpacesView) {
+        if (recentSec) recentSec.style.display = 'none';
+        if (continueSec) continueSec.style.display = 'none';
+        if (typeof renderSpacesView === 'function') renderSpacesView();
+    } else {
+        if (recentSec) recentSec.style.display = '';
+        const items = filteredLibraryItems();
+        renderContinueShelf(items);
+        renderRecentGrid(items);
+    }
     const query = (librarySearchInput?.value || '').trim().toLowerCase();
     const matchingVoices = (typeof vcStore !== 'undefined' && vcStore.profiles)
         ? vcStore.profiles.filter(p => !query || (p.name || '').toLowerCase().includes(query))
         : [];
     const vcSec = document.getElementById('voiceCloneHomeSection');
     if (vcSec) {
-        const showVoices = (libraryFilter === 'voices') || (query.length > 0 && matchingVoices.length > 0);
+        const showVoices = !isSpacesView && ((libraryFilter === 'voices') || (query.length > 0 && matchingVoices.length > 0));
         vcSec.style.display = showVoices ? '' : 'none';
     }
     if (typeof renderVcProfilesSection === 'function') renderVcProfilesSection();
@@ -6848,6 +6913,7 @@ function scheduleCurrentDocPersist(patch) {
     currentDocMeta = {
         ...(currentDocMeta || {
             id: currentDocId,
+            serverDocId: serverPdfDocId || (currentDocMeta && currentDocMeta.serverDocId) || '',
             fileName: currentFileName,
             fileSize: currentFileSize,
             totalPages: pdfPages.length || 0,
@@ -8188,6 +8254,10 @@ async function loadPDF(explicitFile, options = {}) {
         uploadBarSet(1);
 
         serverPdfDocId = data.doc_id || '';
+        window.currentDocChapters = Array.isArray(data.chapters) ? data.chapters : [];
+        if (currentDocId && window.currentDocChapters.length && typeof syncDocChaptersToServer === 'function') {
+            syncDocChaptersToServer(currentDocId, window.currentDocChapters);
+        }
         pdfPages = data.pages;
         if (typeof _restoredSkipSpans !== 'undefined') _restoredSkipSpans.clear();
         for (const p of pdfPages) {
@@ -8228,6 +8298,7 @@ async function loadPDF(explicitFile, options = {}) {
         currentDocMeta = {
             ...(currentDocMeta || {}),
             id: currentDocId,
+            serverDocId: serverPdfDocId || (currentDocMeta && currentDocMeta.serverDocId) || '',
             fileName: currentFileName,
             fileSize: currentFileSize,
             lastModified: file.lastModified || Date.now(),
@@ -10252,7 +10323,13 @@ function applyAppLang(lang) {
     setAttr('railUploadBtn', 'aria-label', isAr ? 'فتح كتاب PDF' : 'Open PDF Book');
     setTxt('railLblAll', isAr ? 'المكتبة' : 'Library');
     setTxt('railLblBooks', isAr ? 'الكتب' : 'Books');
+    setTxt('railLblSpaces', isAr ? 'المساحات' : 'Spaces');
     setTxt('railLblVoices', isAr ? 'الأصوات' : 'Voices');
+    setTxt('spacesHomeTitle', isAr ? 'المساحات البحثية' : 'Spaces');
+    setTxt('spacesHomeSub', isAr
+        ? 'اجمع الكتب والأوراق المرتبطة وملاحظات الوكيل في مساحة واحدة مع روابط مباشرة تفتح الصفحة والملاحظة فوراً.'
+        : 'Group related books, papers, and agent notes in one research workspace with deep links straight to each page.');
+    setTxt('spacesNewBtn', isAr ? '+ مساحة جديدة' : '+ New Space');
     setTxt('railLblStudio', isAr ? 'الاستوديو' : 'Studio');
 
     // Center Library Canvas
@@ -11412,9 +11489,15 @@ function undoDeleteStickyNote() {
     renderStickyNotesRail();
 }
 
-function saveStickyNotes() {
+let _stickySyncTimer = null;
+
+function saveStickyNotes(skipServerSync = false) {
     try { localStorage.setItem(stickyStorageKey(), JSON.stringify(stickyNotes)); } catch (_) {}
     updatePenBadge();
+    if (!skipServerSync && currentDocId && typeof syncStickyNotesToServer === 'function') {
+        clearTimeout(_stickySyncTimer);
+        _stickySyncTimer = setTimeout(() => syncStickyNotesToServer(currentDocId), 420);
+    }
 }
 
 function updatePenBadge() {
@@ -11445,6 +11528,9 @@ function loadStickyNotesForCurrentDoc() {
     }
     renderStickyNotesRail();
     if (typeof renderLayersDrawer === 'function') renderLayersDrawer();
+    if (currentDocId && typeof pullAndMergeServerNotes === 'function') {
+        pullAndMergeServerNotes(currentDocId);
+    }
 }
 
 function setPenModeOff() {
@@ -11642,7 +11728,8 @@ function deleteStickyNote(noteId) {
     const pageNum = removed.page;
     _lastDeletedSticky = { note: removed, index: idx };
     stickyNotes.splice(idx, 1);
-    saveStickyNotes();
+    saveStickyNotes(true);
+    if (typeof deleteServerStickyNote === 'function') deleteServerStickyNote(noteId);
     paintStickyHighlightsOnPage(pageNum);
     renderStickyNotesRail();
     const toast = document.getElementById('stickyUndoToast');
@@ -11682,14 +11769,21 @@ function renderStickyNotesRail(focusNoteId = null) {
         const lyBadge = (ly && ly.id !== 'highlights')
             ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:#5C460B"><span style="width:7px;height:7px;border-radius:999px;background:${esc(ly.color || '#0B57D0')}"></span>${esc(layerDisplayName(ly, isAr))}</span>`
             : '';
+        const srcBadge = (n.source && n.source !== 'user')
+            ? `<span class="m3-note-src">${n.source === 'voice_note' ? (isAr ? 'صوتية' : 'Voice') : (n.source === 'hermes' ? 'Hermes' : (isAr ? 'الوكيل' : 'Agent'))}</span>`
+            : '';
+        const chBadge = n.chapter_hint ? `<span style="font-size:10px;color:#6E540C;font-weight:600;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(n.chapter_hint)}">${esc(n.chapter_hint)}</span>` : '';
         return `
         <div class="m3-sticky-card" data-snid="${esc(n.id)}">
             <div class="m3-sticky-meta">
                 <button class="m3-sticky-pg" type="button" onclick="jumpToStickyNote('${esc(n.id)}')">
                     ${isAr ? `صفحة ${n.page}` : `Page ${n.page}`}
                 </button>
-                ${lyBadge}
-                <button class="m3-sticky-del" type="button" onclick="deleteStickyNote('${esc(n.id)}')" title="${isAr ? 'حذف الملاحظة' : 'Delete note'}" aria-label="Delete note">✕</button>
+                ${chBadge}${srcBadge}${lyBadge}
+                <span style="display:inline-flex;align-items:center;gap:2px;margin-inline-start:auto">
+                    <button class="m3-sticky-link" type="button" onclick="copyStickyNoteDeepLink('${esc(n.id)}')" title="${isAr ? 'نسخ رابط الصفحة والملاحظة' : 'Copy direct page & note link'}" aria-label="Copy link">🔗</button>
+                    <button class="m3-sticky-del" type="button" onclick="deleteStickyNote('${esc(n.id)}')" title="${isAr ? 'حذف الملاحظة' : 'Delete note'}" aria-label="Delete note">✕</button>
+                </span>
             </div>
             ${n.quote ? `<div class="m3-sticky-quote" dir="auto" onclick="jumpToStickyNote('${esc(n.id)}')">“${esc(n.quote)}”</div>` : ''}
             <textarea class="m3-sticky-ta" dir="auto" rows="2" placeholder="${isAr ? 'اكتب ملاحظتك هنا…' : 'Write a sticky note…'}">${esc(n.text)}</textarea>
@@ -12643,6 +12737,7 @@ function acceptBuddyNoteAction(quote, text) {
         endIdx: null,
         quote: (quote || '').slice(0, 140),
         text: text || '',
+        source: 'agent',
         ts: Date.now(),
     };
     stickyNotes.unshift(note);
@@ -14183,6 +14278,478 @@ setTimeout(() => { _initRadialToolDial(); _initBottomPlayerReveal(); }, 0);
 
 applyProgressStyleUI();
 syncUserStatusUI();
+
+/* ═══════════════════════════════════════════════════════
+   Phase 1: Research Spaces, Synced Anchored Notes & Deep Links
+═══════════════════════════════════════════════════════ */
+let _spacesCache = [];
+let _activeSpaceId = '';
+let _activeSpaceDetail = null;
+const _SPACE_COLORS = ['#1a73e8', '#188038', '#9334e6', '#d93025', '#e37400', '#00897b'];
+
+function _workspaceHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    if (typeof _authToken !== 'undefined' && _authToken) h['Authorization'] = 'Bearer ' + _authToken;
+    return h;
+}
+
+async function syncDocChaptersToServer(docId, chapters) {
+    if (!docId || !Array.isArray(chapters) || !chapters.length) return;
+    try {
+        await fetch(`/api/docs/${encodeURIComponent(docId)}/chapters`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({ chapters }),
+        });
+    } catch (_) {}
+}
+
+async function syncStickyNotesToServer(docId) {
+    if (!docId || !Array.isArray(stickyNotes)) return;
+    try {
+        const res = await fetch('/api/notes/sync', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({
+                doc_id: docId,
+                space_id: _activeSpaceId || '',
+                notes: stickyNotes.map(n => ({
+                    id: n.id,
+                    doc_id: docId,
+                    space_id: n.space_id || _activeSpaceId || '',
+                    page: Number(n.page || 1),
+                    chapter_hint: n.chapter_hint || '',
+                    startIdx: Number.isInteger(n.startIdx) ? n.startIdx : null,
+                    endIdx: Number.isInteger(n.endIdx) ? n.endIdx : null,
+                    quote: n.quote || '',
+                    text: n.text || '',
+                    tag: n.tag || '',
+                    layerId: n.layerId || 'highlights',
+                    source: n.source || 'user',
+                    ts: n.ts || Date.now(),
+                })),
+            }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.notes) && docId === currentDocId) {
+            _mergeServerNotesIntoLocal(data.notes);
+        }
+    } catch (_) {}
+}
+
+async function pullAndMergeServerNotes(docId) {
+    if (!docId) return;
+    await syncStickyNotesToServer(docId);
+}
+
+function _mergeServerNotesIntoLocal(serverNotes) {
+    if (!Array.isArray(serverNotes)) return;
+    const byId = new Map();
+    for (const n of (stickyNotes || [])) {
+        if (n && n.id) byId.set(n.id, n);
+    }
+    let changed = false;
+    for (const sn of serverNotes) {
+        if (!sn || !sn.id) continue;
+        const existing = byId.get(sn.id);
+        if (!existing || (sn.ts || 0) > (existing.ts || 0) || (!existing.text && sn.text)) {
+            byId.set(sn.id, {
+                id: sn.id,
+                page: Number(sn.page || 1),
+                chapter_hint: sn.chapter_hint || '',
+                startIdx: Number.isInteger(sn.startIdx) ? sn.startIdx : null,
+                endIdx: Number.isInteger(sn.endIdx) ? sn.endIdx : null,
+                quote: sn.quote || '',
+                text: sn.text || '',
+                tag: sn.tag || '',
+                layerId: sn.layerId || 'highlights',
+                source: sn.source || 'user',
+                space_id: sn.space_id || '',
+                ts: sn.ts || Date.now(),
+            });
+            changed = true;
+        }
+    }
+    if (changed) {
+        stickyNotes = Array.from(byId.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        try { localStorage.setItem(stickyStorageKey(), JSON.stringify(stickyNotes)); } catch (_) {}
+        updatePenBadge();
+        for (let p = 1; p <= pdfPages.length; p++) paintStickyHighlightsOnPage(p);
+        renderStickyNotesRail();
+    }
+}
+
+async function deleteServerStickyNote(noteId) {
+    if (!noteId) return;
+    try {
+        await fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+        });
+    } catch (_) {}
+}
+
+function buildDeepLinkUrl(docId, pageNum, noteId = '', spaceId = '') {
+    const u = new URL(location.origin + '/');
+    if (docId) u.searchParams.set('doc', docId);
+    if (pageNum) u.searchParams.set('page', String(Math.max(1, Number(pageNum) || 1)));
+    if (noteId) u.searchParams.set('note', noteId);
+    if (spaceId) u.searchParams.set('space', spaceId);
+    return u.toString();
+}
+
+async function copyStickyNoteDeepLink(noteId) {
+    const isAr = document.documentElement.lang === 'ar';
+    const n = (stickyNotes || []).find(x => x.id === noteId);
+    if (!n || !currentDocId) return;
+    const url = buildDeepLinkUrl(currentDocId, n.page || 1, n.id, n.space_id || _activeSpaceId || '');
+    try {
+        await navigator.clipboard.writeText(url);
+        setStatus(isAr ? `تم نسخ الرابط المباشر لصفحة ${n.page}.` : `Copied direct link to Page ${n.page}.`, 'ok');
+    } catch (_) {
+        prompt(isAr ? 'انسخ الرابط المباشر:' : 'Copy direct link:', url);
+    }
+}
+
+function highlightStickyNoteCard(noteId) {
+    if (!noteId) return;
+    const rail = document.getElementById('stickyMarginRail');
+    if (rail) rail.classList.add('open');
+    renderStickyNotesRail();
+    requestAnimationFrame(() => {
+        const card = document.querySelector(`.m3-sticky-card[data-snid="${CSS.escape(noteId)}"]`);
+        if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.add('deep-link-focus');
+            setTimeout(() => card.classList.remove('deep-link-focus'), 2200);
+        }
+    });
+}
+
+async function openDocAtDeepLink(docId, pageNum = 1, noteId = '') {
+    const isAr = document.documentElement.lang === 'ar';
+    const targetPage = Math.max(1, Number(pageNum) || 1);
+    const match = (libraryItems || []).find(it => it.id === docId || it.serverDocId === docId);
+    if (!match) {
+        setStatus(
+            isAr
+                ? `الرابط يشير إلى صفحة ${targetPage} من ملف غير محفوظ على هذا الجهاز بعد — افتح ملف PDF أولاً.`
+                : `This link points to page ${targetPage} of a PDF not saved in this browser yet — open the PDF first.`,
+            'busy'
+        );
+        return false;
+    }
+    await openLibraryItem(match.id, false);
+    if (pdfPages.length) {
+        const clamped = Math.max(1, Math.min(targetPage, pdfPages.length));
+        await renderPageInto(clamped);
+        setActivePage(clamped, true);
+        pinVisiblePage(clamped, 1600);
+        pageInput.value = clamped;
+        await pullAndMergeServerNotes(match.id);
+        if (noteId) highlightStickyNoteCard(noteId);
+    }
+    return true;
+}
+
+async function fetchSpacesList() {
+    try {
+        const res = await fetch('/api/spaces', { credentials: 'same-origin', headers: _workspaceHeaders() });
+        if (!res.ok) return _spacesCache;
+        const data = await res.json();
+        _spacesCache = Array.isArray(data.spaces) ? data.spaces : [];
+    } catch (_) {}
+    return _spacesCache;
+}
+
+async function openSpaceDetail(spaceId) {
+    _activeSpaceId = spaceId || '';
+    _activeSpaceDetail = null;
+    if (_activeSpaceId) {
+        try {
+            const res = await fetch(`/api/spaces/${encodeURIComponent(_activeSpaceId)}`, {
+                credentials: 'same-origin',
+                headers: _workspaceHeaders(),
+            });
+            if (res.ok) {
+                const data = await res.json();
+                _activeSpaceDetail = data.space || null;
+            }
+        } catch (_) {}
+    }
+    renderSpacesView(true);
+}
+
+async function promptCreateSpace() {
+    const isAr = document.documentElement.lang === 'ar';
+    const name = prompt(isAr ? 'اسم المساحة البحثية (مثلاً: رسالة الدكتوراه، أوراق الذكاء الاصطناعي):' : 'Space name (e.g., PhD Thesis, Arabic NLP Papers):');
+    if (!name || !name.trim()) return;
+    const desc = prompt(isAr ? 'وصف مختصر (اختياري):' : 'Short description (optional):') || '';
+    const color = _SPACE_COLORS[_spacesCache.length % _SPACE_COLORS.length];
+    try {
+        const res = await fetch('/api/spaces', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({ name: name.trim(), description: desc.trim(), color }),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        setStatus(isAr ? `تم إنشاء المساحة «${name.trim()}».` : `Created Space "${name.trim()}".`, 'ok');
+        await fetchSpacesList();
+        if (data.space && data.space.id) await openSpaceDetail(data.space.id);
+        else renderSpacesView(true);
+    } catch (e) {
+        setStatus(isAr ? 'تعذّر إنشاء المساحة.' : 'Could not create Space.', 'err');
+    }
+}
+
+async function deleteSpaceById(spaceId) {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!confirm(isAr ? 'حذف هذه المساحة؟ ستبقى ملفات PDF والملاحظات محفوظة.' : 'Delete this Space? Your PDFs and notes remain safely saved.')) return;
+    try {
+        await fetch(`/api/spaces/${encodeURIComponent(spaceId)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+        });
+        if (_activeSpaceId === spaceId) { _activeSpaceId = ''; _activeSpaceDetail = null; }
+        await fetchSpacesList();
+        renderSpacesView(true);
+        setStatus(isAr ? 'تم حذف المساحة.' : 'Space deleted.', 'ok');
+    } catch (_) {}
+}
+
+async function attachLibraryDocToActiveSpace(docId) {
+    if (!_activeSpaceId || !docId) return;
+    const item = (libraryItems || []).find(it => it.id === docId);
+    try {
+        await fetch(`/api/spaces/${encodeURIComponent(_activeSpaceId)}/docs`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({
+                doc_id: docId,
+                server_doc_id: (item && item.serverDocId) || '',
+                filename: (item && item.fileName) || docId,
+                total_pages: (item && item.totalPages) || 0,
+            }),
+        });
+        await openSpaceDetail(_activeSpaceId);
+    } catch (_) {}
+}
+
+async function detachDocFromActiveSpace(docId) {
+    if (!_activeSpaceId || !docId) return;
+    try {
+        await fetch(`/api/spaces/${encodeURIComponent(_activeSpaceId)}/docs/${encodeURIComponent(docId)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+        });
+        await openSpaceDetail(_activeSpaceId);
+    } catch (_) {}
+}
+
+async function submitSpaceChapterNote(e) {
+    if (e) e.preventDefault();
+    if (!_activeSpaceId) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const docSel = document.getElementById('spacePinDocSel');
+    const targetInp = document.getElementById('spacePinTarget');
+    const textInp = document.getElementById('spacePinText');
+    const docId = (docSel && docSel.value) || '';
+    const targetRaw = ((targetInp && targetInp.value) || '').trim();
+    const text = ((textInp && textInp.value) || '').trim();
+    if (!docId || !text) {
+        setStatus(isAr ? 'اختر ملف PDF واكتب نص الملاحظة.' : 'Choose a PDF and enter your note text.', 'err');
+        return;
+    }
+    const purePage = /^\d+$/.test(targetRaw) ? Number(targetRaw) : null;
+    try {
+        const res = await fetch('/api/notes', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({
+                doc_id: docId,
+                space_id: _activeSpaceId,
+                page: purePage,
+                chapter_hint: purePage ? '' : targetRaw,
+                text,
+                source: 'user',
+            }),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (textInp) textInp.value = '';
+        if (targetInp) targetInp.value = '';
+        const pg = data.note ? data.note.page : 1;
+        const ch = data.resolved_chapter ? ` (${data.resolved_chapter})` : '';
+        setStatus(isAr ? `تم تثبيت الملاحظة على صفحة ${pg}${ch}.` : `Pinned note to Page ${pg}${ch}.`, 'ok');
+        await openSpaceDetail(_activeSpaceId);
+    } catch (_) {
+        setStatus(isAr ? 'تعذّر حفظ الملاحظة.' : 'Could not save note.', 'err');
+    }
+}
+
+async function renderSpacesView(skipFetch = false) {
+    const body = document.getElementById('spacesViewBody');
+    if (!body) return;
+    const isAr = document.documentElement.lang === 'ar';
+    if (!skipFetch) {
+        await fetchSpacesList();
+        if (_activeSpaceId && !_activeSpaceDetail) {
+            await openSpaceDetail(_activeSpaceId);
+            return;
+        }
+    }
+    if (_activeSpaceId && _activeSpaceDetail) {
+        const sp = _activeSpaceDetail;
+        const attachedIds = new Set((sp.docs || []).map(d => d.doc_id));
+        const unattachedLib = (libraryItems || []).filter(it => !attachedIds.has(it.id));
+        const docsHtml = (sp.docs && sp.docs.length)
+            ? sp.docs.map(d => `
+                <div class="space-doc-row">
+                    <span class="space-doc-name" dir="auto" onclick="openDocAtDeepLink('${esc(d.doc_id)}', 1)">${esc((d.filename || d.doc_id).replace(/\.pdf$/i, ''))}</span>
+                    <span style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0">
+                        <button type="button" class="m3-btn tonal sm" onclick="openDocAtDeepLink('${esc(d.doc_id)}', 1)">${isAr ? 'فتح' : 'Open'}</button>
+                        <button type="button" class="m3-btn text sm" onclick="detachDocFromActiveSpace('${esc(d.doc_id)}')" title="${isAr ? 'إزالة من المساحة' : 'Remove from Space'}">✕</button>
+                    </span>
+                </div>
+            `).join('')
+            : `<div style="font-size:12.5px;color:var(--m3-muted)">${isAr ? 'لا توجد ملفات PDF في هذه المساحة بعد. أضف ملفاً من مكتبتك أدناه.' : 'No PDFs in this Space yet. Attach one from your library below.'}</div>`;
+        const attachPicker = unattachedLib.length
+            ? `<div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+                <select id="spaceAddDocSel" style="flex:1;padding:7px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px">
+                    ${unattachedLib.map(it => `<option value="${esc(it.id)}">${esc((it.fileName || it.id).replace(/\.pdf$/i, ''))}</option>`).join('')}
+                </select>
+                <button type="button" class="m3-btn tonal sm" onclick="attachLibraryDocToActiveSpace(document.getElementById('spaceAddDocSel').value)">${isAr ? '+ إضافة' : '+ Attach'}</button>
+               </div>`
+            : `<div style="font-size:12px;color:var(--m3-muted)">${isAr ? 'افتح ملف PDF جديداً ثم أضفه إلى هذه المساحة.' : 'Open a PDF in Library to attach more documents here.'}</div>`;
+
+        const pinDocOpts = (sp.docs && sp.docs.length)
+            ? sp.docs.map(d => `<option value="${esc(d.doc_id)}">${esc((d.filename || d.doc_id).replace(/\.pdf$/i, ''))}</option>`).join('')
+            : (libraryItems || []).map(it => `<option value="${esc(it.id)}">${esc((it.fileName || it.id).replace(/\.pdf$/i, ''))}</option>`).join('');
+
+        const notesHtml = (sp.notes && sp.notes.length)
+            ? sp.notes.map(n => {
+                const docLabel = (n.filename || (libraryItems.find(it => it.id === n.doc_id)?.fileName) || n.doc_id).replace(/\.pdf$/i, '');
+                const srcTag = (n.source && n.source !== 'user')
+                    ? `<span class="m3-note-src">${n.source === 'voice_note' ? (isAr ? 'صوتية' : 'Voice') : (n.source === 'hermes' ? 'Hermes' : (isAr ? 'الوكيل' : 'Agent'))}</span>`
+                    : '';
+                return `
+                <div class="space-note-item">
+                    <div class="space-note-head">
+                        <span dir="auto" style="font-weight:700;color:var(--m3-text)">${esc(docLabel)} · ${isAr ? `صفحة ${n.page}` : `Page ${n.page}`}${n.chapter_hint ? ` · ${esc(n.chapter_hint)}` : ''}</span>
+                        <span style="display:inline-flex;align-items:center;gap:6px">
+                            ${srcTag}
+                            <button type="button" class="m3-btn tonal sm" onclick="openDocAtDeepLink('${esc(n.doc_id)}', ${Number(n.page || 1)}, '${esc(n.id)}')">${isAr ? 'انتقال للصفحة' : 'Open page'}</button>
+                        </span>
+                    </div>
+                    ${n.quote ? `<div style="font-size:12px;color:var(--m3-sub);font-style:italic" dir="auto">“${esc(n.quote)}”</div>` : ''}
+                    <div class="space-note-body" dir="auto">${esc(n.text)}</div>
+                </div>`;
+            }).join('')
+            : `<div style="font-size:12.5px;color:var(--m3-muted)">${isAr ? 'لا توجد ملاحظات في هذه المساحة بعد. أضف ملاحظة لفصل معيّن أو أثناء القراءة وستظهر هنا وعلى صفحة الـ PDF تلقائياً.' : 'No notes in this Space yet. Pin a note to a chapter below or highlight while reading — every note syncs straight onto the PDF page.'}</div>`;
+
+        body.innerHTML = `
+            <div class="space-detail-wrap">
+                <div class="space-detail-head">
+                    <div>
+                        <button type="button" class="m3-btn text sm" onclick="_activeSpaceId='';_activeSpaceDetail=null;renderSpacesView(true)" style="padding:0 4px;margin-bottom:4px">
+                            ${isAr ? '→ كل المساحات' : '← All Spaces'}
+                        </button>
+                        <div style="display:flex;align-items:center;gap:10px">
+                            <span style="width:12px;height:12px;border-radius:999px;background:${esc(sp.color || '#1a73e8')}"></span>
+                            <h3 style="margin:0;font-size:19px" dir="auto">${esc(sp.name)}</h3>
+                        </div>
+                        ${sp.description ? `<p style="margin:4px 0 0;font-size:13px;color:var(--m3-sub)" dir="auto">${esc(sp.description)}</p>` : ''}
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <button type="button" class="m3-btn text sm" onclick="deleteSpaceById('${esc(sp.id)}')">${isAr ? 'حذف المساحة' : 'Delete Space'}</button>
+                    </div>
+                </div>
+                <div class="space-cols">
+                    <div class="space-panel">
+                        <h3><span>${isAr ? 'المستندات في هذه المساحة' : 'Documents in Space'} (${(sp.docs || []).length})</span></h3>
+                        ${docsHtml}
+                        ${attachPicker}
+                    </div>
+                    <div class="space-panel">
+                        <h3><span>${isAr ? 'كل الملاحظات والروابط المباشرة' : 'All Notes & Page Links'} (${(sp.notes || []).length})</span></h3>
+                        ${pinDocOpts ? `
+                        <form class="space-pin-form" onsubmit="submitSpaceChapterNote(event)">
+                            <select id="spacePinDocSel" aria-label="Target PDF">${pinDocOpts}</select>
+                            <input id="spacePinTarget" type="text" placeholder="${isAr ? 'فصل أو صفحة (مثلاً: الفصل 6)' : 'Chapter 6 or page #'}" />
+                            <textarea id="spacePinText" dir="auto" placeholder="${isAr ? 'أضف ملاحظة لتثبيتها تلقائياً على صفحة الـ PDF…' : 'Write a note to pin directly onto that PDF page…'}"></textarea>
+                            <div style="grid-column:1 / -1;display:flex;justify-content:flex-end">
+                                <button type="submit" class="m3-btn filled sm">${isAr ? 'تثبيت على الـ PDF' : 'Pin Note to PDF'}</button>
+                            </div>
+                        </form>` : ''}
+                        ${notesHtml}
+                    </div>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    if (!_spacesCache.length) {
+        body.innerHTML = `
+            <div class="space-panel" style="align-items:flex-start;margin-top:10px">
+                <strong style="font-size:15px">${isAr ? 'أنشئ أول مساحة بحثية لك' : 'Create your first Research Space'}</strong>
+                <span style="font-size:13px;color:var(--m3-sub);line-height:1.55">
+                    ${isAr
+                        ? 'اجمع أوراقك وكتبك المرتبطة في مساحة واحدة. أي ملاحظة تضيفها لفصل معيّن تنتقل تلقائياً إلى صفحة الـ PDF مع رابط مباشر يعيدك إليها فوراً.'
+                        : 'Group related PDFs, books, and papers into one Space. Notes pinned to a chapter automatically land on the exact PDF page with a direct deep link back.'}
+                </span>
+                <button type="button" class="m3-btn filled sm" onclick="promptCreateSpace()">${isAr ? '+ إنشاء مساحة جديدة' : '+ Create Space'}</button>
+            </div>
+        `;
+        return;
+    }
+
+    body.innerHTML = `<div class="spaces-grid">
+        ${_spacesCache.map(sp => `
+            <button type="button" class="space-card" onclick="openSpaceDetail('${esc(sp.id)}')">
+                <span class="space-card-bar" style="background:${esc(sp.color || '#1a73e8')}"></span>
+                <span class="space-card-title" dir="auto">${esc(sp.name)}</span>
+                ${sp.description ? `<span class="space-card-desc" dir="auto">${esc(sp.description)}</span>` : ''}
+                <span class="space-card-meta">
+                    <span>${Number(sp.doc_count || 0)} ${isAr ? 'مستندات' : (sp.doc_count === 1 ? 'document' : 'documents')}</span>
+                    <span>·</span>
+                    <span>${Number(sp.note_count || 0)} ${isAr ? 'ملاحظات' : (sp.note_count === 1 ? 'note' : 'notes')}</span>
+                </span>
+            </button>
+        `).join('')}
+    </div>`;
+}
+
+async function handleStartupDeepLink() {
+    try {
+        const sp = new URLSearchParams(location.search);
+        const docId = sp.get('doc') || '';
+        const pageNum = parseInt(sp.get('page') || '1', 10) || 1;
+        const noteId = sp.get('note') || '';
+        const spaceId = sp.get('space') || '';
+        if (docId) {
+            if (spaceId) _activeSpaceId = spaceId;
+            await refreshLibrary();
+            await openDocAtDeepLink(docId, pageNum, noteId);
+        } else if (spaceId) {
+            await refreshLibrary();
+            showLibraryHome();
+            setLibraryFilter('spaces');
+            await openSpaceDetail(spaceId);
+        }
+    } catch (_) {}
+}
+setTimeout(handleStartupDeepLink, 350);
 </script>
 
 <!-- Floating / Hovering Reading Progress & Bigger Eaten-Apple Widget -->

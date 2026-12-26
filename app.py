@@ -608,6 +608,229 @@ async def get_prefs(authorization: str | None = Header(None)):
     return {"preferences": prefs}
 
 
+# ── Spaces, Chapters & Synced Anchored Notes (Phase 1) ───────────────────────
+
+def _workspace_owner(request: Request, authorization: str | None = None, *, mint: bool = True) -> tuple[str, str | None]:
+    """Resolve owner_key for Spaces, Chapters & Anchored Notes.
+    Works seamlessly in Desktop ('local'), signed-in Cloud ('u:<id>'),
+    and anonymous Cloud sessions ('s:<mnfz_sid>')."""
+    if DESKTOP:
+        return "local", None
+    if authorization and authorization.startswith("Bearer "):
+        payload = auth.verify_app_token(authorization[7:])
+        if payload and payload.get("sub"):
+            return f"u:{payload['sub']}", None
+    sid = _client_sid(request)
+    if sid:
+        return f"s:{sid}", None
+    if mint:
+        new_sid = uuid.uuid4().hex
+        return f"s:{new_sid}", new_sid
+    return "", None
+
+
+def _attach_sid_if_minted(payload: dict, request: Request, minted_sid: str | None, status_code: int = 200):
+    resp = JSONResponse(payload, status_code=status_code)
+    if minted_sid:
+        _set_sid_cookie(resp, request, minted_sid)
+    return resp
+
+
+class SpaceCreateRequest(BaseModel):
+    name: str
+    description: str = ""
+    color: str = "#1a73e8"
+
+
+class SpaceUpdateRequest(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    color: str | None = None
+
+
+class SpaceAddDocRequest(BaseModel):
+    doc_id: str
+    server_doc_id: str = ""
+    filename: str = ""
+    total_pages: int = 0
+
+
+class ChapterItem(BaseModel):
+    title: str
+    page: int
+    level: int = 1
+
+
+class SaveChaptersRequest(BaseModel):
+    chapters: list[ChapterItem] = []
+
+
+class AnchoredNoteRequest(BaseModel):
+    id: str = ""
+    doc_id: str
+    space_id: str = ""
+    page: int | None = None
+    chapter_hint: str = ""
+    startIdx: int | None = None
+    endIdx: int | None = None
+    quote: str = ""
+    text: str = ""
+    tag: str = ""
+    layerId: str = "highlights"
+    source: str = "user"
+    ts: int | None = None
+
+
+class SyncNotesRequest(BaseModel):
+    doc_id: str
+    space_id: str = ""
+    notes: list[AnchoredNoteRequest] = []
+
+
+@app.get("/api/spaces")
+async def api_list_spaces(request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    spaces = auth.list_spaces(owner)
+    return _attach_sid_if_minted({"spaces": spaces}, request, minted)
+
+
+@app.post("/api/spaces")
+async def api_create_space(req: SpaceCreateRequest, request: Request, authorization: str | None = Header(None)):
+    if not (req.name or "").strip():
+        return JSONResponse({"error": "Space name is required."}, status_code=400)
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    space = auth.create_space(owner, req.name, req.description, req.color)
+    return _attach_sid_if_minted({"ok": True, "space": space}, request, minted)
+
+
+@app.get("/api/spaces/{space_id}")
+async def api_get_space(space_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    detail = auth.get_space_detail(owner, space_id)
+    if detail is None:
+        return _attach_sid_if_minted({"error": "Space not found"}, request, minted, status_code=404)
+    return _attach_sid_if_minted({"space": detail}, request, minted)
+
+
+@app.patch("/api/spaces/{space_id}")
+async def api_update_space(space_id: str, req: SpaceUpdateRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    updated = auth.update_space(owner, space_id, name=req.name, description=req.description, color=req.color)
+    if updated is None:
+        return _attach_sid_if_minted({"error": "Space not found"}, request, minted, status_code=404)
+    return _attach_sid_if_minted({"ok": True, "space": updated}, request, minted)
+
+
+@app.delete("/api/spaces/{space_id}")
+async def api_delete_space(space_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    ok = auth.delete_space(owner, space_id)
+    if not ok:
+        return _attach_sid_if_minted({"error": "Space not found"}, request, minted, status_code=404)
+    return _attach_sid_if_minted({"ok": True}, request, minted)
+
+
+@app.post("/api/spaces/{space_id}/docs")
+async def api_add_doc_to_space(space_id: str, req: SpaceAddDocRequest, request: Request, authorization: str | None = Header(None)):
+    if not (req.doc_id or "").strip():
+        return JSONResponse({"error": "doc_id is required."}, status_code=400)
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    ok = auth.add_doc_to_space(owner, space_id, req.doc_id, req.filename, req.server_doc_id, req.total_pages)
+    if not ok:
+        return _attach_sid_if_minted({"error": "Space not found"}, request, minted, status_code=404)
+    return _attach_sid_if_minted({"ok": True}, request, minted)
+
+
+@app.delete("/api/spaces/{space_id}/docs/{doc_id}")
+async def api_remove_doc_from_space(space_id: str, doc_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    ok = auth.remove_doc_from_space(owner, space_id, doc_id)
+    return _attach_sid_if_minted({"ok": ok}, request, minted)
+
+
+@app.get("/api/docs/{doc_id}/chapters")
+async def api_get_doc_chapters(doc_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    chapters = auth.get_doc_chapters(owner, doc_id)
+    return _attach_sid_if_minted({"doc_id": doc_id, "chapters": chapters}, request, minted)
+
+
+@app.post("/api/docs/{doc_id}/chapters")
+async def api_save_doc_chapters(doc_id: str, req: SaveChaptersRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    saved = auth.save_doc_chapters(owner, doc_id, [c.model_dump() for c in req.chapters])
+    return _attach_sid_if_minted({"ok": True, "count": saved}, request, minted)
+
+
+@app.get("/api/notes")
+async def api_list_notes(request: Request, doc_id: str = "", space_id: str = "", authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    notes = auth.list_anchored_notes(owner, doc_id=doc_id, space_id=space_id)
+    return _attach_sid_if_minted({"notes": notes}, request, minted)
+
+
+@app.post("/api/notes")
+async def api_upsert_note(req: AnchoredNoteRequest, request: Request, authorization: str | None = Header(None)):
+    if not (req.doc_id or "").strip():
+        return JSONResponse({"error": "doc_id is required."}, status_code=400)
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    note, resolved_chapter = auth.upsert_anchored_note(
+        owner_key=owner,
+        doc_id=req.doc_id,
+        page=req.page,
+        text=req.text,
+        quote=req.quote,
+        tag=req.tag,
+        layer_id=req.layerId,
+        source=req.source,
+        space_id=req.space_id,
+        chapter_hint=req.chapter_hint,
+        note_id=req.id,
+        start_idx=req.startIdx,
+        end_idx=req.endIdx,
+        ts_ms=req.ts,
+    )
+    return _attach_sid_if_minted(
+        {"ok": True, "note": note, "resolved_chapter": resolved_chapter, "deep_link": note["deep_link"]},
+        request,
+        minted,
+    )
+
+
+@app.delete("/api/notes/{note_id}")
+async def api_delete_note(note_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    ok = auth.delete_anchored_note(owner, note_id)
+    return _attach_sid_if_minted({"ok": ok}, request, minted)
+
+
+@app.post("/api/notes/sync")
+async def api_sync_notes(req: SyncNotesRequest, request: Request, authorization: str | None = Header(None)):
+    """Two-way merge: upserts client notes for doc_id and returns the unified list (including agent/Space notes)."""
+    if not (req.doc_id or "").strip():
+        return JSONResponse({"error": "doc_id is required."}, status_code=400)
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    for item in req.notes[:300]:
+        auth.upsert_anchored_note(
+            owner_key=owner,
+            doc_id=req.doc_id,
+            page=item.page,
+            text=item.text,
+            quote=item.quote,
+            tag=item.tag,
+            layer_id=item.layerId,
+            source=item.source,
+            space_id=item.space_id or req.space_id,
+            chapter_hint=item.chapter_hint,
+            note_id=item.id,
+            start_idx=item.startIdx,
+            end_idx=item.endIdx,
+            ts_ms=item.ts,
+        )
+    merged = auth.list_anchored_notes(owner, doc_id=req.doc_id)
+    return _attach_sid_if_minted({"ok": True, "notes": merged}, request, minted)
+
+
 # ── Mnfz Desktop waitlist ─────────────────────────────────────────────────────
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -992,7 +1215,56 @@ class _PdfError(Exception):
         self.code = code
 
 
-def _read_pdf(pdf_bytes: bytes, password: str = "") -> list[tuple[list, float, float]]:
+def _extract_toc_from_doc(doc) -> list[dict]:
+    chapters: list[dict] = []
+    try:
+        toc = doc.get_toc(simple=True) or []
+        for entry in toc[:300]:
+            if len(entry) >= 3:
+                lvl, title, page = int(entry[0] or 1), clean_extracted_text(str(entry[1] or "")), int(entry[2] or 1)
+                if title and page >= 1:
+                    chapters.append({"title": title[:240], "page": page, "level": max(1, min(6, lvl))})
+    except Exception:
+        pass
+    return chapters
+
+
+_HEADING_FALLBACK_RE = re.compile(
+    r"^(?:chapter\s+\d+|ch\.?\s*\d+|section\s+\d+|part\s+\d+|\d+(?:\.\d+){0,2}\.?\s+[A-Z\u0600-\u06FF]|"
+    r"الفصل\s+\S+|الباب\s+\S+|المبحث\s+\S+|الوحدة\s+\S+)",
+    re.IGNORECASE,
+)
+
+
+def _infer_chapters_from_pages(pages: list[dict]) -> list[dict]:
+    """Fallback chapter/section scan for PDFs without an embedded outline."""
+    chapters: list[dict] = []
+    seen: set[tuple[str, int]] = set()
+    for p_idx, p in enumerate(pages, start=1):
+        by_line: dict[tuple[int, int], list[dict]] = {}
+        for w in p.get("words") or []:
+            if w.get("skip"):
+                continue
+            by_line.setdefault((w["block"], w["line"]), []).append(w)
+        for line_words in by_line.values():
+            if not (1 <= len(line_words) <= 14):
+                continue
+            line_txt = " ".join(w["text"] for w in line_words).strip()
+            if len(line_txt) < 3 or len(line_txt) > 140:
+                continue
+            avg_ratio = sum(float(w.get("font_ratio") or 1.0) for w in line_words) / len(line_words)
+            if _HEADING_FALLBACK_RE.match(line_txt) or (avg_ratio >= 1.25 and len(line_words) <= 10):
+                key = (line_txt.lower(), p_idx)
+                if key not in seen:
+                    seen.add(key)
+                    lvl = 1 if (avg_ratio >= 1.3 or re.match(r"^(?:chapter|الفصل|الباب|\d+\s+)", line_txt, re.I)) else 2
+                    chapters.append({"title": line_txt, "page": p_idx, "level": lvl})
+                    if len(chapters) >= 200:
+                        return chapters
+    return chapters
+
+
+def _read_pdf_with_toc(pdf_bytes: bytes, password: str = "") -> tuple[list[tuple[list, float, float]], list[dict]]:
     with _fitz_lock:
         try:
             doc = fitz.open(stream=pdf_bytes, filetype="pdf")
@@ -1003,19 +1275,29 @@ def _read_pdf(pdf_bytes: bytes, password: str = "") -> list[tuple[list, float, f
                 doc.close()
                 raise _PdfError(422, "This PDF is password-protected.", "password_required")
         total = len(doc)
+        toc_chapters = _extract_toc_from_doc(doc)
     try:
         pages = []
         # Locked per page so a long upload can't hold up other users' page images.
         for index in range(total):
             with _fitz_lock:
                 pages.append(_page_words(doc, index))
-        return pages
+        return pages, toc_chapters
     finally:
         with _fitz_lock:
             doc.close()
 
+
+def _read_pdf(pdf_bytes: bytes, password: str = "") -> list[tuple[list, float, float]]:
+    pages, _ = _read_pdf_with_toc(pdf_bytes, password=password)
+    return pages
+
 def _parse_pdf(pdf_bytes: bytes, password: str = "") -> tuple[int, list[dict]]:
     raw_pages = _read_pdf(pdf_bytes, password=password)
+    return _parse_pdf_from_raw(raw_pages)
+
+
+def _parse_pdf_from_raw(raw_pages: list[tuple[list, float, float]]) -> tuple[int, list[dict]]:
     total_pages = len(raw_pages)
 
     pages_raw = []
@@ -1137,12 +1419,15 @@ def _parse_pdf(pdf_bytes: bytes, password: str = "") -> tuple[int, list[dict]]:
                       "width": pd["width"], "height": pd["height"]})
     return total_pages, pages
 
-def _parse_and_encode(pdf_bytes: bytes, doc_id: str, password: str = "") -> tuple[list[dict], bytes]:
+def _parse_and_encode(pdf_bytes: bytes, doc_id: str, password: str = "") -> tuple[list[dict], list[dict], bytes]:
     """Encodes here, page by page: FastAPI would encode a large result on the event loop."""
-    total_pages, pages = _parse_pdf(pdf_bytes, password=password)
+    raw_pages, toc_chapters = _read_pdf_with_toc(pdf_bytes, password=password)
+    total_pages, pages = _parse_pdf_from_raw(raw_pages)
+    chapters = toc_chapters or _infer_chapters_from_pages(pages)
     word_count = sum(len(p["words"]) for p in pages)
     encoded = ",".join(json.dumps(page, ensure_ascii=False, separators=(",", ":")) for page in pages)
-    return pages, f'{{"doc_id":"{doc_id}","total_pages":{total_pages},"word_count":{word_count},"pages":[{encoded}]}}'.encode("utf-8")
+    chapters_json = json.dumps(chapters, ensure_ascii=False, separators=(",", ":"))
+    return pages, chapters, f'{{"doc_id":"{doc_id}","total_pages":{total_pages},"word_count":{word_count},"chapters":{chapters_json},"pages":[{encoded}]}}'.encode("utf-8")
 
 def _render_page_image(entry: dict, page_num: int, scale: float, prefer_fast: bool = False) -> tuple[bytes, str] | None:
     doc = entry.get("doc")
@@ -1178,10 +1463,17 @@ async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
     existing_sid = _client_sid(request)
     sid = existing_sid or uuid.uuid4().hex
     try:
-        pages, body = await anyio.to_thread.run_sync(_parse_and_encode, pdf_bytes, doc_id, password)
+        pages, chapters, body = await anyio.to_thread.run_sync(_parse_and_encode, pdf_bytes, doc_id, password)
     except _PdfError as err:
         return JSONResponse({"error": err.message, "code": err.code}, status_code=err.status)
     remember_pdf_for_render(doc_id, pdf_bytes, sid, password=password)
+    try:
+        owner_key, _ = _workspace_owner(request, authorization, mint=False)
+        effective_owner = owner_key or (f"s:{sid}" if not DESKTOP else "local")
+        if chapters:
+            auth.save_doc_chapters(effective_owner, doc_id, chapters)
+    except Exception:
+        pass
 
     if PREWARM_PARAGRAPHS > 0:
         background_tasks.add_task(_prewarm_document, pages, _saved_voice(authorization))

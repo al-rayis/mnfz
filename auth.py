@@ -2,10 +2,12 @@
 Google OAuth authentication, JWT tokens, and SQLite user database for Mnfz.
 """
 import os
+import re
 import sqlite3
 import time
 import json
 import threading
+import uuid
 import jwt
 from jwt import PyJWTError
 from google.oauth2 import id_token as google_id_token
@@ -86,6 +88,60 @@ def init_db():
             lang       TEXT DEFAULT 'en',
             updated_at REAL NOT NULL DEFAULT (unixepoch())
         );
+
+        CREATE TABLE IF NOT EXISTS spaces (
+            id          TEXT PRIMARY KEY,
+            owner_key   TEXT NOT NULL,
+            name        TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            color       TEXT NOT NULL DEFAULT '#1a73e8',
+            created_at  REAL NOT NULL DEFAULT (unixepoch()),
+            updated_at  REAL NOT NULL DEFAULT (unixepoch())
+        );
+
+        CREATE TABLE IF NOT EXISTS space_docs (
+            space_id      TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
+            doc_id        TEXT NOT NULL,
+            server_doc_id TEXT NOT NULL DEFAULT '',
+            filename      TEXT NOT NULL DEFAULT '',
+            total_pages   INTEGER NOT NULL DEFAULT 0,
+            added_at      REAL NOT NULL DEFAULT (unixepoch()),
+            PRIMARY KEY (space_id, doc_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS doc_chapters (
+            owner_key TEXT NOT NULL,
+            doc_id    TEXT NOT NULL,
+            seq       INTEGER NOT NULL,
+            title     TEXT NOT NULL,
+            page_num  INTEGER NOT NULL,
+            level     INTEGER NOT NULL DEFAULT 1,
+            PRIMARY KEY (owner_key, doc_id, seq)
+        );
+
+        CREATE TABLE IF NOT EXISTS anchored_notes (
+            id           TEXT PRIMARY KEY,
+            owner_key    TEXT NOT NULL,
+            doc_id       TEXT NOT NULL,
+            space_id     TEXT NOT NULL DEFAULT '',
+            page_num     INTEGER NOT NULL DEFAULT 1,
+            chapter_hint TEXT NOT NULL DEFAULT '',
+            start_idx    INTEGER,
+            end_idx      INTEGER,
+            quote        TEXT NOT NULL DEFAULT '',
+            text         TEXT NOT NULL DEFAULT '',
+            tag          TEXT NOT NULL DEFAULT '',
+            layer_id     TEXT NOT NULL DEFAULT 'highlights',
+            source       TEXT NOT NULL DEFAULT 'user',
+            created_at   REAL NOT NULL DEFAULT (unixepoch()),
+            updated_at   REAL NOT NULL DEFAULT (unixepoch())
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_spaces_owner ON spaces(owner_key);
+        CREATE INDEX IF NOT EXISTS idx_space_docs_doc ON space_docs(doc_id);
+        CREATE INDEX IF NOT EXISTS idx_doc_chapters_lookup ON doc_chapters(owner_key, doc_id);
+        CREATE INDEX IF NOT EXISTS idx_anchored_notes_owner_doc ON anchored_notes(owner_key, doc_id);
+        CREATE INDEX IF NOT EXISTS idx_anchored_notes_space ON anchored_notes(owner_key, space_id);
     """)
     conn.commit()
     conn.close()
@@ -290,3 +346,413 @@ def get_waitlist_entries(product: str | None = None) -> list[dict]:
         entries = [e for e in entries if e.get("product") == product]
     entries.sort(key=lambda e: e.get("created_at", 0), reverse=True)
     return entries
+
+
+# ── Spaces, Document Chapters, and Anchored Notes (Phase 1) ──────────────────
+
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+_WORD_NUMS = {
+    "one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
+    "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+    "eleven": "11", "twelve": "12",
+    "الاول": "1", "الأول": "1", "الثاني": "2", "الثالث": "3", "الرابع": "4",
+    "الخامس": "5", "السادس": "6", "السابع": "7", "الثامن": "8", "التاسع": "9",
+    "العاشر": "10",
+}
+
+
+def _norm_chapter_query(s: str) -> str:
+    txt = (s or "").translate(_AR_DIGITS).strip().lower()
+    txt = re.sub(r"[\u064b-\u065f\u0670]", "", txt)
+    for word, digit in _WORD_NUMS.items():
+        txt = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", digit, txt)
+    txt = re.sub(r"\s+", " ", txt)
+    return txt
+
+
+def build_note_deep_link(doc_id: str, page_num: int, note_id: str = "", space_id: str = "") -> str:
+    from urllib.parse import urlencode
+    params = {"doc": doc_id, "page": max(1, int(page_num or 1))}
+    if note_id:
+        params["note"] = note_id
+    if space_id:
+        params["space"] = space_id
+    return "/?" + urlencode(params)
+
+
+def list_spaces(owner_key: str) -> list[dict]:
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            """SELECT s.*,
+                      (SELECT COUNT(*) FROM space_docs sd WHERE sd.space_id = s.id) AS doc_count,
+                      (SELECT COUNT(*) FROM anchored_notes n
+                       WHERE n.owner_key = s.owner_key
+                         AND (n.space_id = s.id
+                              OR n.doc_id IN (SELECT sd2.doc_id FROM space_docs sd2 WHERE sd2.space_id = s.id))) AS note_count
+               FROM spaces s
+               WHERE s.owner_key = ?
+               ORDER BY s.updated_at DESC, s.created_at DESC""",
+            (owner_key,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def create_space(owner_key: str, name: str, description: str = "", color: str = "#1a73e8") -> dict:
+    sid = "sp_" + uuid.uuid4().hex[:12]
+    now = time.time()
+    clean_name = (name or "").strip()[:120] or "Untitled Space"
+    clean_desc = (description or "").strip()[:500]
+    clean_color = (color or "#1a73e8").strip()[:24]
+    conn = get_db()
+    try:
+        conn.execute(
+            """INSERT INTO spaces (id, owner_key, name, description, color, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (sid, owner_key, clean_name, clean_desc, clean_color, now, now),
+        )
+        conn.commit()
+        return {
+            "id": sid, "owner_key": owner_key, "name": clean_name,
+            "description": clean_desc, "color": clean_color,
+            "created_at": now, "updated_at": now, "doc_count": 0, "note_count": 0,
+        }
+    finally:
+        conn.close()
+
+
+def update_space(owner_key: str, space_id: str, name: str | None = None,
+                 description: str | None = None, color: str | None = None) -> dict | None:
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT * FROM spaces WHERE id = ? AND owner_key = ?", (space_id, owner_key)
+        ).fetchone()
+        if not row:
+            return None
+        new_name = (name.strip()[:120] if isinstance(name, str) and name.strip() else row["name"])
+        new_desc = (description.strip()[:500] if isinstance(description, str) else row["description"])
+        new_color = (color.strip()[:24] if isinstance(color, str) and color.strip() else row["color"])
+        now = time.time()
+        conn.execute(
+            "UPDATE spaces SET name = ?, description = ?, color = ?, updated_at = ? WHERE id = ? AND owner_key = ?",
+            (new_name, new_desc, new_color, now, space_id, owner_key),
+        )
+        conn.commit()
+        return {**dict(row), "name": new_name, "description": new_desc, "color": new_color, "updated_at": now}
+    finally:
+        conn.close()
+
+
+def delete_space(owner_key: str, space_id: str) -> bool:
+    conn = get_db()
+    try:
+        cur = conn.execute("DELETE FROM spaces WHERE id = ? AND owner_key = ?", (space_id, owner_key))
+        conn.execute("UPDATE anchored_notes SET space_id = '' WHERE owner_key = ? AND space_id = ?", (owner_key, space_id))
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def get_space_detail(owner_key: str, space_id: str) -> dict | None:
+    conn = get_db()
+    try:
+        srow = conn.execute(
+            "SELECT * FROM spaces WHERE id = ? AND owner_key = ?", (space_id, owner_key)
+        ).fetchone()
+        if not srow:
+            return None
+        docs = [
+            dict(r) for r in conn.execute(
+                "SELECT * FROM space_docs WHERE space_id = ? ORDER BY added_at DESC", (space_id,)
+            ).fetchall()
+        ]
+        doc_ids = [d["doc_id"] for d in docs]
+        doc_names = {d["doc_id"]: d["filename"] for d in docs}
+        notes = list_anchored_notes(owner_key, space_id=space_id, extra_doc_ids=doc_ids)
+        for n in notes:
+            if not n.get("filename"):
+                n["filename"] = doc_names.get(n["doc_id"], "")
+        return {
+            **dict(srow),
+            "docs": docs,
+            "notes": notes,
+            "doc_count": len(docs),
+            "note_count": len(notes),
+        }
+    finally:
+        conn.close()
+
+
+def add_doc_to_space(owner_key: str, space_id: str, doc_id: str,
+                     filename: str = "", server_doc_id: str = "", total_pages: int = 0) -> bool:
+    conn = get_db()
+    try:
+        srow = conn.execute(
+            "SELECT id FROM spaces WHERE id = ? AND owner_key = ?", (space_id, owner_key)
+        ).fetchone()
+        if not srow:
+            return False
+        now = time.time()
+        conn.execute(
+            """INSERT INTO space_docs (space_id, doc_id, server_doc_id, filename, total_pages, added_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(space_id, doc_id) DO UPDATE SET
+                 server_doc_id = CASE WHEN excluded.server_doc_id != '' THEN excluded.server_doc_id ELSE space_docs.server_doc_id END,
+                 filename = CASE WHEN excluded.filename != '' THEN excluded.filename ELSE space_docs.filename END,
+                 total_pages = CASE WHEN excluded.total_pages > 0 THEN excluded.total_pages ELSE space_docs.total_pages END""",
+            (space_id, doc_id.strip()[:160], (server_doc_id or "").strip()[:128],
+             (filename or "").strip()[:240], max(0, int(total_pages or 0)), now),
+        )
+        conn.execute("UPDATE spaces SET updated_at = ? WHERE id = ?", (now, space_id))
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
+def remove_doc_from_space(owner_key: str, space_id: str, doc_id: str) -> bool:
+    conn = get_db()
+    try:
+        srow = conn.execute(
+            "SELECT id FROM spaces WHERE id = ? AND owner_key = ?", (space_id, owner_key)
+        ).fetchone()
+        if not srow:
+            return False
+        cur = conn.execute("DELETE FROM space_docs WHERE space_id = ? AND doc_id = ?", (space_id, doc_id))
+        conn.execute("UPDATE spaces SET updated_at = ? WHERE id = ?", (time.time(), space_id))
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def save_doc_chapters(owner_key: str, doc_id: str, chapters: list[dict]) -> int:
+    if not doc_id or not chapters:
+        return 0
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM doc_chapters WHERE owner_key = ? AND doc_id = ?", (owner_key, doc_id))
+        rows = []
+        for idx, ch in enumerate(chapters[:300]):
+            title = str(ch.get("title") or "").strip()[:240]
+            try:
+                page = max(1, int(ch.get("page") or ch.get("page_num") or 1))
+            except (TypeError, ValueError):
+                page = 1
+            try:
+                level = max(1, min(6, int(ch.get("level") or 1)))
+            except (TypeError, ValueError):
+                level = 1
+            if title:
+                rows.append((owner_key, doc_id, idx, title, page, level))
+        if rows:
+            conn.executemany(
+                "INSERT INTO doc_chapters (owner_key, doc_id, seq, title, page_num, level) VALUES (?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+        conn.commit()
+        return len(rows)
+    finally:
+        conn.close()
+
+
+def get_doc_chapters(owner_key: str, doc_id: str) -> list[dict]:
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            "SELECT seq, title, page_num AS page, level FROM doc_chapters WHERE owner_key = ? AND doc_id = ? ORDER BY seq ASC",
+            (owner_key, doc_id),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def resolve_chapter_to_page(owner_key: str, doc_id: str, chapter_hint: str) -> tuple[int | None, str]:
+    """Resolve a human chapter reference ('Chapter 6', 'الفصل 6', '7.3 Answers') into (page_num, matched_title)."""
+    hint = (chapter_hint or "").strip()
+    if not hint:
+        return None, ""
+    chapters = get_doc_chapters(owner_key, doc_id)
+    if not chapters:
+        return None, ""
+    q = _norm_chapter_query(hint)
+    # 1. Exact or substring title match
+    for ch in chapters:
+        nt = _norm_chapter_query(ch["title"])
+        if q == nt or (len(q) >= 3 and q in nt):
+            return int(ch["page"]), ch["title"]
+    # 2. Numeric chapter match (e.g. "chapter 6", "ch 6", "الفصل السادس", "6")
+    m = re.search(r"(?:chapter|ch\.?|section|part|unit|الفصل|الباب|الوحدة|القسم)?\s*(\d+(?:\.\d+)*)", q)
+    if m:
+        num = m.group(1)
+        pat = re.compile(rf"(?:^|\b)(?:chapter|ch\.?|section|part|unit|الفصل|الباب|الوحدة|القسم)?\s*{re.escape(num)}(?:\b|[:.\-–—\s]|$)")
+        for ch in chapters:
+            nt = _norm_chapter_query(ch["title"])
+            if pat.search(nt):
+                return int(ch["page"]), ch["title"]
+    # 3. Token overlap fallback
+    q_tokens = {t for t in re.split(r"[^\w\u0600-\u06FF]+", q) if len(t) >= 2}
+    if q_tokens:
+        best_score, best_ch = 0, None
+        for ch in chapters:
+            nt_tokens = {t for t in re.split(r"[^\w\u0600-\u06FF]+", _norm_chapter_query(ch["title"])) if len(t) >= 2}
+            score = len(q_tokens & nt_tokens)
+            if score > best_score:
+                best_score, best_ch = score, ch
+        if best_ch and best_score >= max(1, len(q_tokens) // 2):
+            return int(best_ch["page"]), best_ch["title"]
+    return None, ""
+
+
+def _serialize_note(row: dict) -> dict:
+    d = dict(row)
+    return {
+        "id": d["id"],
+        "doc_id": d["doc_id"],
+        "space_id": d.get("space_id") or "",
+        "page": int(d.get("page_num") or 1),
+        "chapter_hint": d.get("chapter_hint") or "",
+        "startIdx": d.get("start_idx"),
+        "endIdx": d.get("end_idx"),
+        "quote": d.get("quote") or "",
+        "text": d.get("text") or "",
+        "tag": d.get("tag") or "",
+        "layerId": d.get("layer_id") or "highlights",
+        "source": d.get("source") or "user",
+        "ts": int(float(d.get("updated_at") or d.get("created_at") or time.time()) * 1000),
+        "deep_link": build_note_deep_link(d["doc_id"], int(d.get("page_num") or 1), d["id"], d.get("space_id") or ""),
+    }
+
+
+def upsert_anchored_note(
+    owner_key: str,
+    doc_id: str,
+    page: int | None = None,
+    text: str = "",
+    quote: str = "",
+    tag: str = "",
+    layer_id: str = "highlights",
+    source: str = "user",
+    space_id: str = "",
+    chapter_hint: str = "",
+    note_id: str = "",
+    start_idx: int | None = None,
+    end_idx: int | None = None,
+    ts_ms: int | None = None,
+) -> tuple[dict, str]:
+    """Create or update an anchored note. Resolves chapter_hint -> page_num when page is omitted."""
+    resolved_title = ""
+    if chapter_hint and (page is None or int(page) <= 0):
+        res_page, resolved_title = resolve_chapter_to_page(owner_key, doc_id, chapter_hint)
+        page_num = res_page if res_page is not None else 1
+    else:
+        page_num = max(1, int(page or 1))
+        if chapter_hint:
+            _, resolved_title = resolve_chapter_to_page(owner_key, doc_id, chapter_hint)
+
+    nid = (note_id or "").strip()[:80] or f"sn_{int(time.time()*1000)}_{uuid.uuid4().hex[:6]}"
+    now = (ts_ms / 1000.0) if ts_ms else time.time()
+    clean_source = source if source in ("user", "agent", "voice_note", "hermes") else "user"
+    conn = get_db()
+    try:
+        conn.execute(
+            """INSERT INTO anchored_notes
+               (id, owner_key, doc_id, space_id, page_num, chapter_hint, start_idx, end_idx,
+                quote, text, tag, layer_id, source, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 space_id = CASE WHEN excluded.space_id != '' THEN excluded.space_id ELSE anchored_notes.space_id END,
+                 page_num = excluded.page_num,
+                 chapter_hint = CASE WHEN excluded.chapter_hint != '' THEN excluded.chapter_hint ELSE anchored_notes.chapter_hint END,
+                 start_idx = excluded.start_idx,
+                 end_idx = excluded.end_idx,
+                 quote = excluded.quote,
+                 text = excluded.text,
+                 tag = excluded.tag,
+                 layer_id = excluded.layer_id,
+                 source = excluded.source,
+                 updated_at = excluded.updated_at
+               WHERE anchored_notes.owner_key = excluded.owner_key""",
+            (
+                nid, owner_key, doc_id.strip()[:160], (space_id or "").strip()[:64],
+                page_num, (resolved_title or chapter_hint or "").strip()[:180],
+                start_idx, end_idx,
+                (quote or "")[:600], (text or "")[:4000], (tag or "")[:32],
+                (layer_id or "highlights")[:48], clean_source, now, now,
+            ),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT * FROM anchored_notes WHERE id = ? AND owner_key = ?", (nid, owner_key)
+        ).fetchone()
+        return _serialize_note(row), resolved_title
+    finally:
+        conn.close()
+
+
+def list_anchored_notes(
+    owner_key: str,
+    doc_id: str = "",
+    space_id: str = "",
+    extra_doc_ids: list[str] | None = None,
+) -> list[dict]:
+    conn = get_db()
+    try:
+        if doc_id:
+            rows = conn.execute(
+                """SELECT * FROM anchored_notes
+                   WHERE owner_key = ? AND doc_id = ?
+                   ORDER BY updated_at DESC, created_at DESC""",
+                (owner_key, doc_id),
+            ).fetchall()
+        elif space_id:
+            doc_ids = list(extra_doc_ids or [])
+            if not doc_ids:
+                doc_ids = [
+                    r["doc_id"] for r in conn.execute(
+                        "SELECT doc_id FROM space_docs WHERE space_id = ?", (space_id,)
+                    ).fetchall()
+                ]
+            if doc_ids:
+                placeholders = ",".join("?" for _ in doc_ids)
+                rows = conn.execute(
+                    f"""SELECT * FROM anchored_notes
+                        WHERE owner_key = ? AND (space_id = ? OR doc_id IN ({placeholders}))
+                        ORDER BY updated_at DESC, created_at DESC""",
+                    (owner_key, space_id, *doc_ids),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """SELECT * FROM anchored_notes
+                       WHERE owner_key = ? AND space_id = ?
+                       ORDER BY updated_at DESC, created_at DESC""",
+                    (owner_key, space_id),
+                ).fetchall()
+        else:
+            rows = conn.execute(
+                """SELECT * FROM anchored_notes
+                   WHERE owner_key = ?
+                   ORDER BY updated_at DESC, created_at DESC
+                   LIMIT 500""",
+                (owner_key,),
+            ).fetchall()
+        return [_serialize_note(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def delete_anchored_note(owner_key: str, note_id: str) -> bool:
+    conn = get_db()
+    try:
+        cur = conn.execute(
+            "DELETE FROM anchored_notes WHERE id = ? AND owner_key = ?", (note_id, owner_key)
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
