@@ -1869,13 +1869,13 @@
             line-height: 1;
         }
         .ly-btn-badge.show { display: inline-flex; }
-        /* Floating Sculpted 3D Circular Radial Tool Puck */
+        /* Floating Sculpted 3D Circular Radial Tool Puck — sleek & lightweight */
         .rad-dial {
             position: fixed;
-            left: 56px;
-            top: 116px;
-            width: 58px;
-            height: 58px;
+            left: 44px;
+            top: 240px;
+            width: 46px;
+            height: 46px;
             z-index: 81;
             display: none;
             align-items: center;
@@ -1885,7 +1885,7 @@
             overflow: visible;
             perspective: 520px;
             opacity: 0.62;
-            transition: opacity 0.22s ease;
+            transition: opacity 0.2s ease;
         }
         body.reader-active .rad-dial { display: flex; }
         .rad-dial:hover,
@@ -1895,22 +1895,22 @@
         .rad-dial:focus-within {
             opacity: 1;
         }
-        html[dir="rtl"] .rad-dial { left: auto; right: 56px; }
+        html[dir="rtl"] .rad-dial { left: auto; right: 44px; }
         .rad-ring {
             position: relative;
             flex-shrink: 0;
-            width: 58px;
-            height: 58px;
-            min-width: 58px;
+            width: 46px;
+            height: 46px;
+            min-width: 46px;
             border-radius: 50%;
             background: linear-gradient(145deg, #FFFFFF 0%, #E7EEF8 52%, #CEDAF0 100%);
-            border: 2px solid rgba(255, 255, 255, 0.92);
+            border: 1.5px solid rgba(255, 255, 255, 0.92);
             box-shadow:
-                0 14px 30px rgba(11, 87, 208, 0.22),
-                0 6px 12px rgba(0, 0, 0, 0.16),
-                inset 0 2px 4px rgba(255, 255, 255, 0.96),
-                inset 0 -6px 11px rgba(11, 45, 105, 0.18);
-            transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.24s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease;
+                0 10px 22px rgba(11, 87, 208, 0.20),
+                0 4px 8px rgba(0, 0, 0, 0.14),
+                inset 0 2px 3px rgba(255, 255, 255, 0.95),
+                inset 0 -4px 8px rgba(11, 45, 105, 0.16);
+            transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -1920,20 +1920,20 @@
             background: linear-gradient(145deg, #3A3F49 0%, #262A32 58%, #1A1D23 100%);
             border-color: rgba(168, 199, 250, 0.34);
             box-shadow:
-                0 16px 32px rgba(0, 0, 0, 0.58),
-                0 4px 12px rgba(11, 87, 208, 0.28),
-                inset 0 2px 3px rgba(255, 255, 255, 0.18),
-                inset 0 -6px 11px rgba(0, 0, 0, 0.58);
+                0 12px 26px rgba(0, 0, 0, 0.55),
+                0 3px 10px rgba(11, 87, 208, 0.25),
+                inset 0 2px 2px rgba(255, 255, 255, 0.18),
+                inset 0 -4px 9px rgba(0, 0, 0, 0.55);
         }
         /* Sculpted diagonal glossy sheen + subtle 45deg precision grooves on the disc */
         .rad-ring::before {
             content: '';
             position: absolute;
-            inset: 5px;
+            inset: 4px;
             border-radius: 50%;
             background:
-                linear-gradient(45deg, transparent 49.2%, rgba(11, 45, 105, 0.13) 49.7%, rgba(255, 255, 255, 0.55) 50.3%, transparent 50.8%),
-                linear-gradient(-45deg, transparent 49.2%, rgba(11, 45, 105, 0.13) 49.7%, rgba(255, 255, 255, 0.55) 50.3%, transparent 50.8%);
+                linear-gradient(45deg, transparent 49.2%, rgba(11, 45, 105, 0.12) 49.7%, rgba(255, 255, 255, 0.55) 50.3%, transparent 50.8%),
+                linear-gradient(-45deg, transparent 49.2%, rgba(11, 45, 105, 0.12) 49.7%, rgba(255, 255, 255, 0.55) 50.3%, transparent 50.8%);
             pointer-events: none;
             z-index: 3;
             opacity: 0.85;
@@ -1953,15 +1953,16 @@
         .rad-dial:hover .rad-ring,
         .rad-dial.open .rad-ring,
         .rad-dial.flicking .rad-ring,
+        .rad-dial.moving .rad-ring,
         .rad-dial:focus-within .rad-ring {
-            width: 158px;
-            height: 158px;
-            min-width: 158px;
+            width: 128px;
+            height: 128px;
+            min-width: 128px;
             box-shadow:
-                0 20px 40px rgba(11, 87, 208, 0.28),
-                0 8px 16px rgba(0, 0, 0, 0.18),
-                inset 0 2px 4px rgba(255, 255, 255, 0.95),
-                inset 0 -6px 12px rgba(11, 45, 105, 0.18);
+                0 16px 32px rgba(11, 87, 208, 0.25),
+                0 6px 14px rgba(0, 0, 0, 0.16),
+                inset 0 2px 3px rgba(255, 255, 255, 0.95),
+                inset 0 -5px 10px rgba(11, 45, 105, 0.16);
         }
         /* Physical weighted 3D tilt when hovered / pressed */
         .rad-ring.tilt-up { transform: rotateX(12deg) translateY(1px); }
@@ -2016,17 +2017,17 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 2px;
-            font-size: 9.5px;
+            gap: 1.5px;
+            font-size: 8.5px;
             font-weight: 800;
             letter-spacing: 0.01em;
             line-height: 1;
             pointer-events: none;
         }
-        .rad-petal.up .rad-petal-content { top: 12px; left: 50%; transform: translateX(-50%); }
-        .rad-petal.down .rad-petal-content { bottom: 12px; left: 50%; transform: translateX(-50%); }
-        .rad-petal.left .rad-petal-content { left: 12px; top: 50%; transform: translateY(-50%); }
-        .rad-petal.right .rad-petal-content { right: 12px; top: 50%; transform: translateY(-50%); }
+        .rad-petal.up .rad-petal-content { top: 8px; left: 50%; transform: translateX(-50%); }
+        .rad-petal.down .rad-petal-content { bottom: 8px; left: 50%; transform: translateX(-50%); }
+        .rad-petal.left .rad-petal-content { left: 8px; top: 50%; transform: translateY(-50%); }
+        .rad-petal.right .rad-petal-content { right: 8px; top: 50%; transform: translateY(-50%); }
         /* Rich Mnfz Theme Blue with glossy sheen when hovered, held, or active */
         .rad-petal:hover,
         .rad-petal.preview,
@@ -2044,16 +2045,16 @@
         .rad-center {
             position: relative;
             z-index: 5;
-            width: 46px;
-            height: 46px;
+            width: 34px;
+            height: 34px;
             border-radius: 50%;
             border: 1.5px solid rgba(255, 255, 255, 0.85);
             background: linear-gradient(145deg, #2B7AF7 0%, #0B57D0 58%, #0842A0 100%);
             color: #FFFFFF;
             box-shadow:
-                0 6px 14px rgba(11, 87, 208, 0.38),
-                inset 0 2px 3px rgba(255, 255, 255, 0.45),
-                inset 0 -3px 6px rgba(0, 0, 0, 0.26);
+                0 5px 12px rgba(11, 87, 208, 0.36),
+                inset 0 1.5px 2.5px rgba(255, 255, 255, 0.45),
+                inset 0 -2.5px 5px rgba(0, 0, 0, 0.24);
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -2068,27 +2069,33 @@
         .rad-center.tool-active {
             box-shadow:
                 0 0 0 3px rgba(11, 87, 208, 0.28),
-                0 6px 16px rgba(11, 87, 208, 0.48),
-                inset 0 2px 3px rgba(255, 255, 255, 0.55);
+                0 5px 14px rgba(11, 87, 208, 0.45),
+                inset 0 1.5px 2.5px rgba(255, 255, 255, 0.55);
         }
         .rad-move-handle {
             position: absolute;
-            bottom: -24px;
+            bottom: -26px;
             left: 50%;
             transform: translateX(-50%);
-            padding: 1px 10px;
+            padding: 2px 10px;
             border-radius: 999px;
             background: var(--m3-surface);
             border: 1px solid var(--m3-outline-variant);
             color: var(--m3-sub);
             font-size: 10px;
+            font-weight: 700;
             line-height: 1.4;
             cursor: grab;
             opacity: 0;
             pointer-events: none;
-            transition: opacity 0.16s ease;
+            transition: opacity 0.16s ease, border-color 0.14s;
             box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
             z-index: 6;
+            white-space: nowrap;
+        }
+        .rad-move-handle:hover {
+            border-color: var(--m3-primary);
+            color: var(--m3-primary);
         }
         .rad-dial:hover .rad-move-handle,
         .rad-dial.open .rad-move-handle {
@@ -13233,7 +13240,7 @@ function _initRadialToolDial() {
         lastDwellDir = null;
     };
 
-    // Hover-to-tilt + gentle hover-dwell selection on each sculpted wedge
+    // Fast hover-to-activate (no clicking required!) + 3D tilt on all 4 directions
     const dirMap = [
         ['radPetalUp', 'up'],
         ['radPetalDown', 'down'],
@@ -13244,25 +13251,51 @@ function _initRadialToolDial() {
         const el = document.getElementById(id);
         if (!el) return;
         el.addEventListener('pointerenter', () => {
-            if (flick) return;
+            if (flick || dial.classList.contains('moving')) return;
             clearTilt();
             if (ring) ring.classList.add('tilt-' + dir);
             cancelDwell();
-            // Gentle 520ms hover-dwell selects the tool hands-free if you rest on a wedge
-            if (dir === 'up' || dir === 'left' || dir === 'right') {
-                lastDwellDir = dir;
-                dwellTimer = setTimeout(() => {
-                    if (lastDwellDir !== dir) return;
-                    const alreadyOn = (dir === 'up' && _inkState.active)
-                        || (dir === 'left' && typeof penModeActive !== 'undefined' && penModeActive)
-                        || (dir === 'right' && _layersState.open);
-                    if (!alreadyOn) {
-                        activateRadialTool(dir);
+            lastDwellDir = dir;
+            dwellTimer = setTimeout(() => {
+                if (lastDwellDir !== dir || dial.classList.contains('moving')) return;
+                if (dir === 'up') {
+                    if (!_inkState.active) {
+                        activateRadialTool('up');
                         el.classList.add('dwell-flash');
-                        setTimeout(() => el.classList.remove('dwell-flash'), 380);
+                        setTimeout(() => el.classList.remove('dwell-flash'), 360);
                     }
-                }, 520);
-            }
+                } else if (dir === 'left') {
+                    if (typeof penModeActive !== 'undefined' && !penModeActive) {
+                        activateRadialTool('left');
+                        el.classList.add('dwell-flash');
+                        setTimeout(() => el.classList.remove('dwell-flash'), 360);
+                    }
+                } else if (dir === 'right') {
+                    if (!_layersState.open) {
+                        activateRadialTool('right');
+                        el.classList.add('dwell-flash');
+                        setTimeout(() => el.classList.remove('dwell-flash'), 360);
+                    }
+                } else if (dir === 'down') {
+                    const rail = document.getElementById('stickyMarginRail');
+                    if (rail && !rail.classList.contains('open')) {
+                        if (_inkState.active) {
+                            _inkState.active = false;
+                            document.body.classList.remove('ink-mode-active', 'ink-eraser-active');
+                        }
+                        ensureLayerVisible('highlights');
+                        if (!stickyNotes.length && typeof addQuickStickyNote === 'function') {
+                            addQuickStickyNote();
+                        } else {
+                            rail.classList.add('open');
+                            renderStickyNotesRail();
+                        }
+                        syncRadialToolState();
+                        el.classList.add('dwell-flash');
+                        setTimeout(() => el.classList.remove('dwell-flash'), 360);
+                    }
+                }
+            }, 190);
         });
         el.addEventListener('pointerleave', () => {
             cancelDwell();
@@ -13326,6 +13359,7 @@ function _initRadialToolDial() {
         let mv = null;
         moveHandle.addEventListener('pointerdown', e => {
             e.stopPropagation();
+            cancelDwell();
             const r = dial.getBoundingClientRect();
             mv = { dx: e.clientX - r.left, dy: e.clientY - r.top };
             dial.classList.add('moving');
@@ -13333,12 +13367,11 @@ function _initRadialToolDial() {
             dial.style.top = r.top + 'px';
             dial.style.right = 'auto';
             dial.style.bottom = 'auto';
-            try { moveHandle.setPointerCapture(e.pointerId); } catch (_) {}
         });
-        moveHandle.addEventListener('pointermove', e => {
+        window.addEventListener('pointermove', e => {
             if (!mv) return;
-            const nl = Math.max(12, Math.min(window.innerWidth - 70, e.clientX - mv.dx));
-            const nt = Math.max(70, Math.min(window.innerHeight - 110, e.clientY - mv.dy));
+            const nl = Math.max(18, Math.min(window.innerWidth - 70, e.clientX - mv.dx));
+            const nt = Math.max(76, Math.min(window.innerHeight - 130, e.clientY - mv.dy));
             dial.style.left = nl + 'px';
             dial.style.top = nt + 'px';
         });
@@ -13348,13 +13381,13 @@ function _initRadialToolDial() {
             dial.classList.remove('moving');
             try {
                 localStorage.setItem('mnfz-radial-pos', JSON.stringify({
-                    left: parseFloat(dial.style.left) || 22,
-                    top: parseFloat(dial.style.top) || (window.innerHeight - 160),
+                    left: parseFloat(dial.style.left) || 44,
+                    top: parseFloat(dial.style.top) || 240,
                 }));
             } catch (_) {}
         };
-        moveHandle.addEventListener('pointerup', endMv);
-        moveHandle.addEventListener('pointercancel', endMv);
+        window.addEventListener('pointerup', endMv);
+        window.addEventListener('pointercancel', endMv);
     }
 
     syncRadialDialLang();
@@ -13514,7 +13547,7 @@ syncUserStatusUI();
         <button type="button" class="rad-center" id="radCenterBtn" title="Hold &amp; slide or hover: Up (Pen) · Down (Note) · Left (Mark) · Right (Layers)" aria-label="Quick Tools Dial">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
         </button>
-        <div class="rad-move-handle" id="radMoveHandle" title="Drag to move dial">⠿</div>
+        <div class="rad-move-handle" id="radMoveHandle" title="Drag to move dial">⠿ Move</div>
     </div>
 </div>
 
