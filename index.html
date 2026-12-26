@@ -4313,6 +4313,47 @@
             flex: 0 0 auto;
             opacity: 1 !important;
             overflow: visible !important;
+            transition: opacity 0.24s ease, background-color 0.24s ease, border-radius 0.24s ease, box-shadow 0.24s ease, height 0.22s ease, bottom 0.22s ease, padding 0.22s ease;
+        }
+        /* Calm translucent floating mini-player while reading (expands to full M3 bar when mouse nears bottom) */
+        @media (hover: hover) and (pointer: fine) {
+            body.reader-active:not(.player-reveal) .sp-player.sidebar {
+                left: 50% !important;
+                right: auto !important;
+                bottom: 14px !important;
+                transform: translateX(-50%);
+                height: 50px !important;
+                padding: 0 16px !important;
+                border-radius: 999px !important;
+                border: 1px solid var(--m3-outline-variant) !important;
+                background: color-mix(in srgb, var(--m3-surface) 76%, transparent) !important;
+                backdrop-filter: blur(12px) !important;
+                -webkit-backdrop-filter: blur(12px) !important;
+                box-shadow: var(--m3-shadow-pop) !important;
+                display: flex !important;
+                align-items: center;
+                justify-content: center;
+                gap: 14px;
+                opacity: 0.62 !important;
+            }
+            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-left,
+            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-scrubber-row,
+            body.reader-active:not(.player-reveal) .sp-player.sidebar #ratePopoverWrap,
+            body.reader-active:not(.player-reveal) .sp-player.sidebar #stopBtn,
+            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-right > :not(.sp-page-mini) {
+                display: none !important;
+            }
+            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-center {
+                flex-direction: row;
+                gap: 0;
+            }
+            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-right {
+                padding-inline-start: 10px;
+                border-inline-start: 1px solid var(--m3-outline-variant);
+            }
+            body.reader-active.player-reveal .sp-player.sidebar {
+                box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.10) !important;
+            }
         }
         .sp-player.sidebar::before,
         .sp-player.sidebar::after { display: none !important; }
@@ -13416,12 +13457,50 @@ function _initRadialToolDial() {
     syncRadialDialLang();
     syncRadialToolState();
 }
+function _initBottomPlayerReveal() {
+    const playerEl = document.querySelector('.sp-player.sidebar');
+    if (!playerEl || playerEl.dataset.revealInit) return;
+    playerEl.dataset.revealInit = '1';
+    let hideTimer = null;
+    const cancelHide = () => { if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } };
+    const reveal = () => {
+        cancelHide();
+        if (!document.body.classList.contains('reader-active')) return;
+        document.body.classList.add('player-reveal');
+    };
+    const scheduleHide = () => {
+        cancelHide();
+        hideTimer = setTimeout(() => {
+            if (!document.body.classList.contains('reader-active')) return;
+            const ratePop = document.getElementById('ratePopover');
+            const rateOpen = ratePop && ratePop.classList.contains('open');
+            if (rateOpen || playerEl.matches(':hover') || playerEl.matches(':focus-within')) return;
+            document.body.classList.remove('player-reveal');
+        }, 420);
+    };
+
+    window.addEventListener('mousemove', e => {
+        if (!document.body.classList.contains('reader-active')) return;
+        const distFromBottom = window.innerHeight - e.clientY;
+        if (distFromBottom <= 108) {
+            reveal();
+        } else if (distFromBottom > 136 && document.body.classList.contains('player-reveal')) {
+            scheduleHide();
+        }
+    }, { passive: true });
+
+    playerEl.addEventListener('pointerenter', reveal);
+    playerEl.addEventListener('focusin', reveal);
+    playerEl.addEventListener('pointerleave', scheduleHide);
+    playerEl.addEventListener('focusout', scheduleHide);
+}
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', _initRadialToolDial);
+    document.addEventListener('DOMContentLoaded', () => { _initRadialToolDial(); _initBottomPlayerReveal(); });
 } else {
     _initRadialToolDial();
+    _initBottomPlayerReveal();
 }
-setTimeout(_initRadialToolDial, 0);
+setTimeout(() => { _initRadialToolDial(); _initBottomPlayerReveal(); }, 0);
 
 applyProgressStyleUI();
 syncUserStatusUI();
