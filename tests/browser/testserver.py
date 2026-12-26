@@ -31,6 +31,16 @@ _limit = identity.rate_limit
 identity.rate_limit = lambda bucket, limit, window: _limit(bucket, limit * 100, window)
 
 
+# Stands in for Google's signature check only: the token carries the nonce and subject the test chose.
+def _fake_google(token: str):
+    kind, _, rest = token.partition(".")
+    nonce, _, sub = rest.partition(".")
+    return {"sub": sub, "email": f"{sub}@example.test", "name": "Signed In", "nonce": nonce} if kind == "test" else None
+
+
+auth.verify_google_token = _fake_google
+
+
 @server.app.get("/__test__/login")
 def test_login(response: Response, user: str = "a"):
     found = auth.get_or_create_user({"sub": f"test-{user}", "email": f"{user}@example.test", "name": user.upper()})
