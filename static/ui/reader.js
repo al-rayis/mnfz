@@ -733,14 +733,16 @@ function zoomAt(value, x, y) {
         left: wrap.offsetLeft + fx * wrap.offsetWidth - (x - view.left), behavior: 'instant' });
 }
 /* A note made from a selection: its words come with it. */
-function noteFor(page, start, end, quote) {
-    const note = { id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), page, startIdx: start, endIdx: end,
-        quote: quote.slice(0, 600), text: '', tag: '', layerId: 'highlights', ts: Date.now() };
+function noteFor(page, start, end, quote, extra) {
+    const placed = Number.isInteger(start);
+    const note = { id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), page, startIdx: placed ? start : null, endIdx: placed ? end : null,
+        quote: (quote || '').slice(0, 600), text: '', tag: '', layerId: 'highlights', ts: Date.now(), ...extra };
     stickyNotes.unshift(note);
     saveStickyNotes();
     paintStickyHighlightsOnPage(page);
     relayout();
-    setTimeout(() => jump(note.id, true), 80);
+    setTimeout(() => (placed ? jump(note.id, !note.text) : startReconnect(note.id)), 80);
+    return note;
 }
 
 window.MnfzReader = { zoomAt, noteFor, relayout, claim, jump, goPage, setZoom, step, openSheet, closeSheet, paper,

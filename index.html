@@ -9695,7 +9695,7 @@ document.addEventListener('click', e => {
    — Click again mid-sentence to commit early.
    — Click 🎤 while idle (notes exist) → open notes panel.
 ═══════════════════════════════════════════════════════ */
-let voiceNotes     = _loadNotes();
+let voiceNotes     = [];          // loaded once the signed-in account is known
 let noteRecognizer = null;
 let isRecording    = false;
 let activeNoteId   = null;
@@ -9706,12 +9706,46 @@ const notesList    = document.getElementById('notesList');
 const notesEmpty   = document.getElementById('notesEmpty');
 const noteCntBadge = document.getElementById('noteCntBadge');
 
+/* Memos recorded without an open book stay on this device, separately for each account. */
+function _notesKey() {
+    let owner = 'guest';
+    try { owner = currentLibraryOwner() || 'guest'; } catch(_) {}
+    return 'simpletts-notes:' + owner;
+}
 function _loadNotes() {
-    try { return JSON.parse(localStorage.getItem('simpletts-notes') || '[]'); }
+    try {
+        const old = localStorage.getItem('simpletts-notes');     // the earlier shared list: moved once, to whoever is here
+        if (old !== null) {
+            const mine = JSON.parse(localStorage.getItem(_notesKey()) || '[]');
+            localStorage.setItem(_notesKey(), JSON.stringify([...mine, ...JSON.parse(old)]));
+            localStorage.removeItem('simpletts-notes');
+        }
+        return JSON.parse(localStorage.getItem(_notesKey()) || '[]');
+    }
     catch(_) { return []; }
 }
 function _saveNotes() {
-    localStorage.setItem('simpletts-notes', JSON.stringify(voiceNotes));
+    localStorage.setItem(_notesKey(), JSON.stringify(voiceNotes));
+}
+function reloadVoiceNotes() {
+    voiceNotes = _loadNotes(); activeNoteId = null;
+    _renderNotes(); _updateBadge();
+}
+window.addEventListener('mnfz:account', reloadVoiceNotes);
+/* The words a memo is about: the sentence being read when recording started. */
+function _memoRange(pageNum, context, speakIdx) {
+    const pd = pdfPages[pageNum - 1];
+    if (!pd) return null;
+    let range = _findNoteContextRange(pageNum, context);
+    if (!range && Number.isInteger(speakIdx)) {
+        const sent = pageNum === currentPage ? _sentenceRangeForSpeakIdx(speakIdx) : null;
+        range = sent ? { startSpeakIdx: sent.start, endSpeakIdx: sent.end } : { startSpeakIdx: speakIdx, endSpeakIdx: speakIdx };
+    }
+    if (!range) return null;
+    const spoken = pd.words.map((w, i) => (w.skip ? -1 : i)).filter(i => i >= 0);      // speak index to word index
+    const start = spoken[range.startSpeakIdx], end = spoken[range.endSpeakIdx];
+    if (start === undefined || end === undefined) return null;
+    return { start, end, quote: pd.words.slice(start, end + 1).map(w => w.text).join(' ') };
 }
 function _noteContext() {
     if (hlSent.length)
@@ -9942,6 +9976,13 @@ function _finalize(text, page, context, speakIdx, prevStatus) {
     text = (text || '').trim();
     if (!text) { setStatus(prevStatus || 'جاهز.'); return; }
 
+    // With a book open the memo is an ordinary note: saved to the account and placed beside its words.
+    if (window.MnfzReader && currentDocId && pdfPages[page - 1]) {
+        const at = _memoRange(page, context, speakIdx);
+        window.MnfzReader.noteFor(page, at && at.start, at && at.end, at ? at.quote : '', { text, source: 'voice_note' });
+        return;
+    }
+
     voiceNotes.unshift({
         id: Date.now(), text, page, context,
         speakIdx: Number.isInteger(speakIdx) ? speakIdx : null,
@@ -10003,6 +10044,7 @@ function copyNotes() {
         toastTimer = setTimeout(() => { t.style.display='none'; }, 2000);
     });
 }
+setTimeout(reloadVoiceNotes, 0);
 
 /* Close notes panel on outside click */
 document.addEventListener('click', e => {

@@ -15,6 +15,7 @@ const STR = {
 const t = (k) => STR[document.documentElement.lang === 'ar' ? 'ar' : 'en'][k];
 const BACKOFF = [2000, 5000, 15000, 30000, 60000];
 const DELETES = () => 'mnfz-note-deletes:' + currentLibraryOwner();
+const rawFetch = window.fetch.bind(window);
 
 const chip = document.createElement('div');
 chip.id = 'saveState';
@@ -22,7 +23,9 @@ chip.setAttribute('role', 'status');
 chip.hidden = true;
 document.body.append(chip);
 let hideTimer;
+let drawingPending = false;          // drawn or erased here and not yet acknowledged
 function state(key) {
+    if (drawingPending && (key === 'account' || key === 'device')) key = 'saving';
     clearTimeout(hideTimer);
     chip.hidden = false;
     chip.dataset.state = key;
@@ -48,6 +51,26 @@ async function post(url, body) {
     if (res.status === 401 || res.status === 403) throw Object.assign(new Error('auth'), { auth: true });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return res.json();
+}
+
+/* Mnjm reviews, rule changes, removals and chapter lists can be replayed safely, so they wait here while offline. */
+const EDITS = () => 'mnfz-edits:' + currentLibraryOwner();
+async function flushEdits() {
+    let sent = 0;
+    for (const edit of read(EDITS(), [])) {
+        const res = await rawFetch(edit.url, { method: edit.method, credentials: 'same-origin', headers: _workspaceHeaders(), body: edit.body });
+        if (res.status === 401 || res.status === 403) throw Object.assign(new Error('auth'), { auth: true });
+        if (res.status >= 500 || res.status === 429) throw new Error('HTTP ' + res.status);
+        write(EDITS(), read(EDITS(), []).filter((x) => x.at !== edit.at));      // done, or refused for good
+        if (res.ok || res.status === 404) sent++;
+    }
+    return sent;
+}
+function keepEdit(url, method, body) {
+    const others = read(EDITS(), []).filter((x) => !(x.url === url && x.method === method));
+    write(EDITS(), [...others, { url, method, body, at: Date.now() + Math.random() }].slice(-200));
+    retryLater();
+    return new Response('{"ok":true,"queued":true}', { status: 202, headers: { 'Content-Type': 'application/json' } });
 }
 
 /* A deletion made offline is remembered until the server confirms it, so the note cannot come back. */
@@ -114,6 +137,7 @@ async function syncInk() {
     const ack = read(key, []), have = new Set(_inkState.strokes.map((s) => s.id));
     const add = _inkState.strokes.filter((s) => !ack.includes(s.id)).slice(0, 200);
     const remove = ack.filter((id) => !have.has(id));
+    if (!add.length && !remove.length) drawingPending = false;      // erased again before it was sent
     // Nothing drawn or erased here and already fetched: no request.
     if (!add.length && !remove.length && inkPulled === owner + ':' + doc) return false;
     const data = await post('/api/ink/sync', { doc_id: doc, add, remove });
@@ -128,24 +152,28 @@ async function syncInk() {
     _inkState.strokes = [...data.strokes.filter((s) => !erasedNow.has(s.id)), ...fresh];
     write(key, data.strokes.map((s) => s.id));
     write(_inkStorageKey(), _inkState.strokes);
+    drawingPending = fresh.length > 0;
     if (before !== _inkState.strokes.map((s) => s.id).sort().join()) renderAllInkPages();
     return add.length > 0 || remove.length > 0;
 }
 
 async function flush() {
     if (running) { again = true; return; }
-    if (!currentDocId) return;
+    if (!currentDocId && !read(EDITS(), []).length) return;
     running = true;
     clearTimeout(retryTimer);
     try {
+        const edits = await flushEdits();
+        if (edits && !currentDocId) state(isSignedIn() ? 'account' : 'device');
+        if (!currentDocId) return;
         await flushDeletes();
         const notes = await syncNotes();
         const ink = await syncInk();
         attempt = 0;
-        if (notes.wrote || ink) {
+        if (notes.wrote || ink || edits) {
             if (!notes.conflict) state(isSignedIn() ? 'account' : 'device');
             channel?.postMessage({ doc: serverPdfDocId || currentDocId });
-        } else if (chip.dataset.state === 'retry') chip.hidden = true;
+        } else if (chip.dataset.state === 'retry' || (chip.dataset.state === 'saving' && !drawingPending)) chip.hidden = true;
         if (notes.more) again = true;
     } catch (error) {
         if (error.auth) state('signin');
@@ -165,7 +193,7 @@ window.deleteServerStickyNote = async function (id) {
     await flush();
 };
 const baseSaveInk = window.saveDocInkStrokes;
-window.saveDocInkStrokes = function () { baseSaveInk(); soon(900); };
+window.saveDocInkStrokes = function () { baseSaveInk(); drawingPending = true; state('saving'); soon(900); };
 
 /* Refresh on return and reconnect. No timers while idle. */
 let lastPull = 0;
@@ -176,25 +204,31 @@ function pull() {
     flush();
 }
 window.addEventListener('online', () => { attempt = 0; inkPulled = ''; flush(); });
+setTimeout(() => { if (read(EDITS(), []).length) flush(); }, 1500);      // left over from an earlier visit
 window.addEventListener('focus', pull);
 document.addEventListener('visibilitychange', pull);
 if (channel) channel.onmessage = (e) => { if (e.data && e.data.doc === (serverPdfDocId || currentDocId)) soon(50); };
-window.addEventListener('mnfz:account', () => { clearTimeout(retryTimer); clearTimeout(debounce); attempt = 0; chip.hidden = true; });
+window.addEventListener('mnfz:account', () => { clearTimeout(retryTimer); clearTimeout(debounce); attempt = 0; drawingPending = false; chip.hidden = true; });
 
-/* Mnjm and chapter edits report the same states as notes. They are not queued: the message asks to try again. */
-const rawFetch = window.fetch.bind(window);
+/* Mnjm and chapter edits report the same states as notes. Replayable ones are queued; new items are not,
+ * because their form keeps the text for another try. */
 window.fetch = async function (input, init) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
     const method = ((init && init.method) || 'GET').toUpperCase();
     const watched = method !== 'GET' && /^\/(api\/kg\/|user\/mnjm\/|api\/docs\/[^/]+\/chapters)/.test(url)
         && !String((init && init.body) || '').includes('"mode":"preview"');
     if (!watched) return rawFetch(input, init);
-    state('saving');
+    const replayable = /^\/(api\/kg\/(entities|edges)\/[^/?]+|api\/kg\/ontology|user\/mnjm\/.+\/review|api\/docs\/[^/]+\/chapters)(\?|$)/.test(url);
+    const quiet = url.includes('/chapters');          // sent automatically on opening: only speak up if it fails
+    if (!quiet) state('saving');
     try {
         const res = await rawFetch(input, init);
-        state(res.ok ? (isSignedIn() ? 'account' : 'device') : 'failed');
+        if (replayable && res.status >= 500) return keepEdit(url, method, init.body);
+        if (!res.ok) state('failed');
+        else if (!quiet) state(isSignedIn() ? 'account' : 'device');
         return res;
     } catch (error) {
+        if (replayable) return keepEdit(url, method, init.body);
         state('failed');
         throw error;
     }
