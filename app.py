@@ -52,6 +52,7 @@ import auth
 import identity
 from anchors import (_BIDI_CONTROL_RE, _fix_reversed_lam_alef, _is_reversed_lam_alef, clean_extracted_text,
                      join_extracted_tokens, normalize_arabic_text)
+import sync
 import synth_pipeline as pipeline
 from errors import ApiError
 
@@ -1232,6 +1233,9 @@ async def api_delete_kg_edge(edge_id: str, request: Request, authorization: str 
 
 
 class KgImportRequest(BaseModel):
+    mode: str = "apply"          # preview | confirm | apply (structured tools)
+    digest: str = ""
+    selected: list[int] = []
     text: str
     source_agent: str = "External Assistant"
     space_id: str = ""
@@ -1245,16 +1249,26 @@ async def api_get_mnjm_brief(
     space_id: str = "",
     doc_id: str = "",
     limit: int = 25,
+    notes: int = 0,              # private notes leave Mnfz only when asked for
     authorization: str | None = Header(None),
 ):
     owner, minted = _workspace_owner(request, authorization, mint=True)
-    brief = auth.export_mnjm_brief(owner, query=q, space_id=space_id, doc_id=doc_id, limit=limit)
+    brief = auth.export_mnjm_brief(owner, query=q, space_id=space_id, doc_id=doc_id, limit=limit,
+                                   include_notes=bool(notes))
     return _attach_sid_if_minted({"ok": True, **brief}, request, minted)
 
 
 @app.post("/api/kg/import")
 async def api_import_mnjm_text(req: KgImportRequest, request: Request, authorization: str | None = Header(None)):
     owner, minted = _workspace_owner(request, authorization, mint=True)
+    if len(req.text) > 100_000:
+        raise ApiError("INVALID_INPUT", "That text is too long.")
+    if req.mode == "preview":
+        return _attach_sid_if_minted(sync.preview_import(owner, req.text, req.doc_id, req.space_id), request, minted)
+    if req.mode == "confirm":
+        saved = sync.confirm_import(owner, req.text, req.digest, req.selected, req.doc_id, req.space_id,
+                                    req.source_agent)
+        return _attach_sid_if_minted(saved, request, minted)
     try:
         summary = auth.import_mnjm_text(
             owner_key=owner,
@@ -1415,12 +1429,14 @@ async def mnjm_standalone_page(request: Request):
 </main>
 
 <script>
-const tok = localStorage.getItem('mnfz_token') || '';
+// The session cookie authenticates. A credential left by an older version is exchanged once, then removed.
+const legacy = localStorage.getItem('mnfz_token');
+const sessionReady = legacy
+  ? fetch('/auth/session/upgrade', { method: 'POST', headers: { Authorization: 'Bearer ' + legacy } })
+      .then(() => localStorage.removeItem('mnfz_token')).catch(() => {})
+  : Promise.resolve();
 function hdrs(json = true) {
-  const h = {};
-  if (json) h['Content-Type'] = 'application/json';
-  if (tok) h['Authorization'] = 'Bearer ' + tok;
-  return h;
+  return json ? { 'Content-Type': 'application/json' } : {};
 }
 function showMsg(msg, isErr = false) {
   const el = document.getElementById('statusBar');
@@ -1434,6 +1450,7 @@ function esc(s) {
 let _latestBrief = '';
 
 async function loadAll(q = '') {
+  await sessionReady;
   const [gRes, bRes] = await Promise.all([
     fetch('/api/kg/graph?limit=50' + (q ? '&q=' + encodeURIComponent(q) : ''), { credentials: 'same-origin', headers: hdrs(false) }),
     fetch('/api/kg/brief?limit=25' + (q ? '&q=' + encodeURIComponent(q) : ''), { credentials: 'same-origin', headers: hdrs(false) }),
@@ -1788,6 +1805,17 @@ def read_root():
         html,
         headers={"Cache-Control": "no-store, max-age=0"},
     )
+
+
+@app.get("/ui/{name}")
+def serve_ui_asset(name: str):
+    if not re.fullmatch(r"[a-z0-9_-]+\.(js|css)", name):
+        raise HTTPException(status_code=404, detail="Not found")
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "ui", name)
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(path, media_type="text/css" if name.endswith(".css") else "text/javascript",
+                        headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/assets/{filename}")

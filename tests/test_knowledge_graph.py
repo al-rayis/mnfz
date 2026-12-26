@@ -429,7 +429,24 @@ class TestKnowledgeGraphAndOntology(unittest.TestCase):
         self.assertGreater(bd["approx_tokens"], 20)
         self.assertIn("ORAFT", bd["brief_markdown"])
         self.assertIn("Bridging Ontology -> SUPPORTS -> ORAFT", bd["brief_markdown"])
-        self.assertIn("Compare token savings", bd["brief_markdown"])
+        self.assertNotIn("Compare token savings", bd["brief_markdown"])     # private notes are opt-in
+        with_notes = self.client.get("/api/kg/brief?notes=1").json()["brief_markdown"]
+        self.assertIn("Compare token savings", with_notes)
+
+        # Preview saves nothing; confirm saves only the ticked rows of exactly that text.
+        before = self.client.get("/api/kg/graph").json()["graph"]["total_entities"]
+        pasted = "- [Concept] Calm Reading: Fewer controls (p. 1)\n- [Claim] Extra: not wanted\n- Note (p. 1): later"
+        preview = self.client.post("/api/kg/import", json={"mode": "preview", "text": pasted, "doc_id": doc_id}).json()
+        self.assertEqual([r["type"] for r in preview["rows"]], ["idea", "idea", "note"])
+        self.assertEqual(self.client.get("/api/kg/graph").json()["graph"]["total_entities"], before)
+        confirm = {"mode": "confirm", "text": pasted, "doc_id": doc_id, "digest": preview["digest"],
+                   "selected": [preview["rows"][0]["key"], preview["rows"][2]["key"]]}
+        changed = self.client.post("/api/kg/import", json={**confirm, "text": pasted + " edited"})
+        self.assertEqual(changed.status_code, 409)
+        saved = self.client.post("/api/kg/import", json=confirm).json()
+        self.assertEqual((saved["entities_added"], saved["notes_needing_passage"]), (1, 1))
+        draft = next(n for n in self.client.get(f"/api/notes?doc_id={doc_id}").json()["notes"] if n["text"] == "later")
+        self.assertEqual((draft["anchor_state"], draft["startIdx"]), ("needs_selection", None))
 
         # 5. Standalone browser-agent-friendly /mnjm page serves cleanly with WebMCP hooks
         pg = self.client.get("/mnjm")

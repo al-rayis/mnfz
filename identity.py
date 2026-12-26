@@ -139,6 +139,10 @@ def same_origin(request, public_base: str) -> bool:
     origin = request.headers.get("origin")
     if not origin:
         return True
+    if origin == "null":
+        # Our own "no-referrer" approval pages post with a null Origin. A cross-site
+        # sandbox is already refused above; SameSite=Lax and the CSRF token cover the rest.
+        return site in ("same-origin", "")
     host = urllib.parse.urlsplit(origin).netloc.lower()
     allowed = {urllib.parse.urlsplit(public_base).netloc.lower(),
                (request.headers.get("host") or "").lower()}

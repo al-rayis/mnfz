@@ -2258,12 +2258,13 @@ def export_mnjm_brief(
     space_id: str = "",
     doc_id: str = "",
     limit: int = 25,
+    include_notes: bool = False,
 ) -> dict:
     """Build a compact, token-saving Markdown brief of the user's Mnjm graph & active docs for any chat AI."""
     ont = get_kg_ontology(owner_key, space_id=space_id)
     sub = query_kg_subgraph(owner_key, query=query, space_id=space_id, doc_id=doc_id, hops=2, limit=limit)
     docs = list_owner_docs_summary(owner_key)[:10]
-    notes = list_anchored_notes(owner_key, doc_id=doc_id, space_id=space_id)[:8]
+    notes = list_anchored_notes(owner_key, doc_id=doc_id, space_id=space_id)[:8] if include_notes else []
 
     ents = sub.get("entities") or []
     edges = sub.get("edges") or []
@@ -2440,7 +2441,7 @@ def import_mnjm_text(
             except ValueError as ve:
                 skipped.append(str(ve))
 
-        target_doc = doc_id or (get_latest_owner_doc(owner_key) or {}).get("doc_id", "")
+        target_doc = doc_id
         for item in (json_blob.get("notes") or [])[:30]:
             if not isinstance(item, dict) or not item.get("text"):
                 continue
@@ -2468,7 +2469,7 @@ def import_mnjm_text(
         }
 
     # 2. Structured Markdown / bullet parser (works on natural chat assistant replies!)
-    target_doc = doc_id or (get_latest_owner_doc(owner_key) or {}).get("doc_id", "")
+    target_doc = doc_id
     for line in raw.splitlines()[:200]:
         s = line.strip()
         if not s or s.startswith("#") or s.startswith("---"):

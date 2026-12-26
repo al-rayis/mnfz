@@ -83,3 +83,105 @@ def review_note(owner: str, user_id: int, note_id: str, action: str, text: str =
         conn.execute("INSERT INTO annotation_reviews VALUES (?,?,?,?,?,?)", (owner, note_id, action, now, user_id, rev))
         seq = record_change(conn, owner, "note", note_id, row["doc_id"], rev)
     return {"ok": True, "id": note_id, "rev": rev, "review": state, "change_seq": seq, "copy_id": copy_id}
+
+
+def _import_lines(text: str) -> list[str]:
+    """One candidate per line. A structured payload is rewritten as the same plain lines."""
+    import json
+    import re
+    raw = (text or "").strip()
+    found = re.search(r"```(?:json)?\s*(\{[\s\S]*?\})\s*```", raw)
+    blob = found.group(1) if found else raw if raw.startswith("{") else ""
+    try:
+        data = json.loads(blob) if blob else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        return [line.strip() for line in raw.splitlines()[:200] if line.strip()]
+    one = lambda v: " ".join(str(v or "").split())
+    page = lambda item: f" (p. {item['page']})" if str(item.get("page") or "").isdigit() else ""
+    lines = [f"- [{one(e.get('type') or e.get('entity_type') or 'Concept')}] {one(e['name'])}: "
+             f"{one(e.get('summary'))}{page(e)}" for e in data.get("entities", [])[:50]
+             if isinstance(e, dict) and e.get("name")]
+    lines += [f"- {one(r.get('from') or r.get('from_entity'))} -> {one(r.get('relation') or r.get('relation_type'))} -> "
+              f"{one(r.get('to') or r.get('to_entity'))}" for r in data.get("relations", data.get("edges", []))[:50]
+              if isinstance(r, dict)]
+    lines += [f"- Note (p. {int(n['page']) if str(n.get('page', '')).isdigit() else 1}): {one(n['text'])}"
+              for n in data.get("notes", [])[:30] if isinstance(n, dict) and n.get("text")]
+    return lines
+
+
+def preview_import(owner: str, text: str, doc_id: str = "", space_id: str = "") -> dict:
+    """Read the pasted reply without saving anything."""
+    import hashlib
+    import auth
+    ont = auth.get_kg_ontology(owner, space_id=space_id)
+    rows, unmatched = [], []
+    for number, line in enumerate(_import_lines(text)):
+        if line.startswith("#") or line.startswith("---"):
+            continue
+        note, edge, idea = auth._IMP_NOTE_RE.match(line), auth._IMP_EDGE_RE.match(line), auth._IMP_ENTITY_RE.match(line)
+        if note:
+            rows.append({"key": number, "type": "note", "text": note.group(3).strip(), "needs_passage": True,
+                         "problem": "" if doc_id else "choose_book"})
+        elif edge:
+            ok = auth._resolve_valid_relation_type(ont, edge.group(2))
+            rows.append({"key": number, "type": "connection", "text": line.lstrip("-*• "),
+                         "problem": "" if ok else "unknown_connection"})
+        elif idea:
+            kind = auth._resolve_valid_entity_type(ont, idea.group(1).strip())
+            name = idea.group(2).strip()
+            duplicate = bool(auth.query_kg_subgraph(owner, query=name, space_id=space_id).get("seed_ids"))
+            rows.append({"key": number, "type": "idea", "text": line.lstrip("-*• "), "duplicate": duplicate,
+                         "cited": bool(auth._IMP_PAGE_TRAIL_RE.search(line)) and bool(doc_id),
+                         "problem": "" if kind else "unknown_category"})
+        else:
+            unmatched.append(line[:200])
+    digest = hashlib.sha256(f"{owner}|{doc_id}|{space_id}|{text}".encode("utf-8")).hexdigest()
+    return {"ok": True, "rows": rows[:60], "unmatched": unmatched[:20], "digest": digest}
+
+
+def confirm_import(owner: str, text: str, digest: str, selected: list, doc_id: str = "", space_id: str = "",
+                   source_agent: str = "Pasted reply") -> dict:
+    """Save only the rows the reader ticked, after re-reading the same text for the same owner."""
+    import uuid
+    import auth
+    from errors import ApiError
+    fresh = preview_import(owner, text, doc_id, space_id)
+    if fresh["digest"] != digest:
+        raise ApiError("REV_CONFLICT", "The text or book changed. Preview it again.")
+    lines = _import_lines(text)
+    chosen = {r["key"]: r for r in fresh["rows"] if r["key"] in set(selected or []) and not r["problem"]}
+    knowledge = "\n".join(lines[k] for k, r in sorted(chosen.items()) if r["type"] != "note")
+    result = {"ok": True, "entities_added": 0, "entities_merged": 0, "relations_added": 0, "skipped": []}
+    if knowledge:
+        result = auth.import_mnjm_text(owner, knowledge, source_agent=source_agent, space_id=space_id, doc_id=doc_id)
+    waiting = 0
+    for key, row in chosen.items():
+        if row["type"] != "note":
+            continue
+        note = auth._IMP_NOTE_RE.match(lines[key])
+        page = int((note.group(1) or note.group(2)).translate(auth._AR_DIGITS))
+        saved, _ = auth.upsert_anchored_note(owner, doc_id, page=page, text=row["text"], source="agent",
+                                             space_id=space_id, note_id=f"sn_draft_{uuid.uuid4().hex[:12]}")
+        conn = auth.get_db()
+        conn.execute("UPDATE anchored_notes SET anchor_state='needs_selection' WHERE id=? AND owner_key=?",
+                     (saved["id"], owner))
+        conn.commit()
+        conn.close()
+        waiting += 1
+    return {**result, "notes_added": waiting, "notes_needing_passage": waiting}
+
+
+def hide_from_connection(owner: str, user_id: int, grant_id: str) -> int:
+    import auth
+    conn = auth.get_db()
+    try:
+        ids = [r[0] for r in conn.execute("SELECT id FROM anchored_notes WHERE owner_key=? AND actor_id=? AND "
+                                          "actor_kind='agent' AND deleted_at IS NULL AND review!='hidden'",
+                                          (owner, grant_id))]
+    finally:
+        conn.close()
+    for note_id in ids:
+        review_note(owner, user_id, note_id, "hide")
+    return len(ids)

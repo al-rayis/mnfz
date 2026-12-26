@@ -149,6 +149,16 @@ class Consent(Base):
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM agent_grants").fetchone()[0], 0)
         conn.close()
 
+    def test_real_browser_form_post_with_null_origin_is_accepted_only_same_origin(self):
+        support.sign_in(self.client)
+        doc_id = support.upload(self.client, pdf())
+        _, page = self.oauth_page(self.client)
+        for site in ("cross-site", "same-site"):
+            refused = self.allow(self.client, page.text, doc_id, Origin="null", **{"Sec-Fetch-Site": site})
+            self.assertEqual(refused.status_code, 403, site)
+        ok = self.allow(self.client, page.text, doc_id, Origin="null", **{"Sec-Fetch-Site": "same-origin"})
+        self.assertIn("code=", ok.headers["location"])
+
     def test_exact_redirect_resource_and_pkce(self):
         support.sign_in(self.client)
         doc_id = support.upload(self.client, pdf())

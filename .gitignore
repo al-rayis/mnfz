@@ -29,3 +29,5 @@ PERF_IMPROVEMENT_AGENT_PROMPT.md
 *.pptx
 Mnfz_Mada_Application.pdf
 pdf_render_cache/
+test-results/
+playwright-report/

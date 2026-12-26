@@ -131,6 +131,12 @@ def disconnect(grant_id: str, request: Request, authorization: str | None = Head
     return {"ok": identity.revoke_grant(f"u:{user['id']}", grant_id)}
 
 
+@router.post("/user/connections/{grant_id}/hide-suggestions")
+def hide_suggestions(grant_id: str, request: Request, authorization: str | None = Header(None)):
+    user = require_user(request, authorization)
+    return {"ok": True, "hidden": sync.hide_from_connection(f"u:{user['id']}", user["id"], grant_id)}
+
+
 @router.post("/api/agent/tokens")
 @router.post("/api/agent/gateway-link")
 def retired_link():
