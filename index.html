@@ -1250,6 +1250,7 @@
         }
         body.reader-active .app {
             padding-top: 10px;
+            padding-bottom: 78px;
             grid-template-columns: minmax(0, 1fr) 280px;
         }
         body.reader-active .app.inspector-collapsed {
@@ -1871,8 +1872,8 @@
         /* Floating Sculpted 3D Circular Radial Tool Puck */
         .rad-dial {
             position: fixed;
-            left: 68px;
-            bottom: 138px;
+            left: 56px;
+            top: 116px;
             width: 58px;
             height: 58px;
             z-index: 81;
@@ -1883,9 +1884,18 @@
             touch-action: none;
             overflow: visible;
             perspective: 520px;
+            opacity: 0.62;
+            transition: opacity 0.22s ease;
         }
         body.reader-active .rad-dial { display: flex; }
-        html[dir="rtl"] .rad-dial { left: auto; right: 68px; }
+        .rad-dial:hover,
+        .rad-dial.open,
+        .rad-dial.flicking,
+        .rad-dial.moving,
+        .rad-dial:focus-within {
+            opacity: 1;
+        }
+        html[dir="rtl"] .rad-dial { left: auto; right: 56px; }
         .rad-ring {
             position: relative;
             flex-shrink: 0;
@@ -1893,13 +1903,13 @@
             height: 58px;
             min-width: 58px;
             border-radius: 50%;
-            background: linear-gradient(145deg, #FFFFFF 0%, #E8EEF7 55%, #D5DFEE 100%);
-            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            background: linear-gradient(145deg, #FFFFFF 0%, #E7EEF8 52%, #CEDAF0 100%);
+            border: 2px solid rgba(255, 255, 255, 0.92);
             box-shadow:
-                0 12px 26px rgba(11, 87, 208, 0.20),
-                0 5px 10px rgba(0, 0, 0, 0.16),
-                inset 0 2px 3px rgba(255, 255, 255, 0.92),
-                inset 0 -5px 9px rgba(11, 45, 105, 0.16);
+                0 14px 30px rgba(11, 87, 208, 0.22),
+                0 6px 12px rgba(0, 0, 0, 0.16),
+                inset 0 2px 4px rgba(255, 255, 255, 0.96),
+                inset 0 -6px 11px rgba(11, 45, 105, 0.18);
             transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.24s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease;
             display: flex;
             align-items: center;
@@ -1907,21 +1917,33 @@
             transform-style: preserve-3d;
         }
         :root[data-theme="dark"] .rad-ring {
-            background: linear-gradient(145deg, #353941 0%, #24272E 58%, #1A1D22 100%);
-            border-color: rgba(168, 199, 250, 0.28);
+            background: linear-gradient(145deg, #3A3F49 0%, #262A32 58%, #1A1D23 100%);
+            border-color: rgba(168, 199, 250, 0.34);
             box-shadow:
-                0 14px 30px rgba(0, 0, 0, 0.55),
-                0 4px 10px rgba(11, 87, 208, 0.25),
-                inset 0 2px 2px rgba(255, 255, 255, 0.16),
-                inset 0 -5px 10px rgba(0, 0, 0, 0.55);
+                0 16px 32px rgba(0, 0, 0, 0.58),
+                0 4px 12px rgba(11, 87, 208, 0.28),
+                inset 0 2px 3px rgba(255, 255, 255, 0.18),
+                inset 0 -6px 11px rgba(0, 0, 0, 0.58);
         }
-        /* Sculpted diagonal glossy sheen on the circular disc */
+        /* Sculpted diagonal glossy sheen + subtle 45deg precision grooves on the disc */
+        .rad-ring::before {
+            content: '';
+            position: absolute;
+            inset: 5px;
+            border-radius: 50%;
+            background:
+                linear-gradient(45deg, transparent 49.2%, rgba(11, 45, 105, 0.13) 49.7%, rgba(255, 255, 255, 0.55) 50.3%, transparent 50.8%),
+                linear-gradient(-45deg, transparent 49.2%, rgba(11, 45, 105, 0.13) 49.7%, rgba(255, 255, 255, 0.55) 50.3%, transparent 50.8%);
+            pointer-events: none;
+            z-index: 3;
+            opacity: 0.85;
+        }
         .rad-ring::after {
             content: '';
             position: absolute;
             inset: 2px;
             border-radius: 50%;
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0) 55%, rgba(11, 87, 208, 0.06) 100%);
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.10) 40%, rgba(255, 255, 255, 0) 54%, rgba(11, 87, 208, 0.08) 100%);
             pointer-events: none;
             z-index: 4;
         }
@@ -4288,11 +4310,13 @@
             line-height: 1.55;
         }
 
-        /* 3. Bottom Material 3 Audio Player Bar */
+        /* 3. Bottom Material 3 Audio Player Bar — always pinned visibly at viewport bottom */
         .sp-player.sidebar {
-            position: sticky !important;
+            position: fixed !important;
+            left: 0 !important;
+            right: 0 !important;
             bottom: 0 !important;
-            z-index: 60;
+            z-index: 65;
             height: 74px !important;
             background: var(--m3-surface-low) !important;
             border: none !important;
@@ -11069,11 +11093,12 @@ if (viewer) {
    Red Pen Sweep & Account Status Button
 ═══════════════════════════════════════════════════════ */
 var _progressStyle = 'apple';
-var _progressHidden = false;
+var _progressHidden = true;
 var _lastAppleBiteStage = -1;
 try {
     _progressStyle = localStorage.getItem('mnfz-progress-style') || 'apple';
-    _progressHidden = localStorage.getItem('mnfz-progress-hidden') === '1';
+    const savedHide = localStorage.getItem('mnfz-progress-hidden');
+    _progressHidden = savedHide === '0' ? false : true;
 } catch (_) {}
 
 function applyProgressStyleUI() {
