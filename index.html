@@ -4315,45 +4315,74 @@
             overflow: visible !important;
             transition: opacity 0.24s ease, background-color 0.24s ease, border-radius 0.24s ease, box-shadow 0.24s ease, height 0.22s ease, bottom 0.22s ease, padding 0.22s ease;
         }
-        /* Calm translucent floating mini-player while reading (expands to full M3 bar when mouse nears bottom) */
-        @media (hover: hover) and (pointer: fine) {
-            body.reader-active:not(.player-reveal) .sp-player.sidebar {
-                left: 50% !important;
-                right: auto !important;
-                bottom: 14px !important;
-                transform: translateX(-50%);
-                height: 50px !important;
-                padding: 0 16px !important;
-                border-radius: 999px !important;
-                border: 1px solid var(--m3-outline-variant) !important;
-                background: color-mix(in srgb, var(--m3-surface) 76%, transparent) !important;
-                backdrop-filter: blur(12px) !important;
-                -webkit-backdrop-filter: blur(12px) !important;
-                box-shadow: var(--m3-shadow-pop) !important;
-                display: flex !important;
-                align-items: center;
-                justify-content: center;
-                gap: 14px;
-                opacity: 0.62 !important;
-            }
-            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-left,
-            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-scrubber-row,
-            body.reader-active:not(.player-reveal) .sp-player.sidebar #ratePopoverWrap,
-            body.reader-active:not(.player-reveal) .sp-player.sidebar #stopBtn,
-            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-right > :not(.sp-page-mini) {
-                display: none !important;
-            }
-            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-center {
-                flex-direction: row;
-                gap: 0;
-            }
-            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-right {
-                padding-inline-start: 10px;
-                border-inline-start: 1px solid var(--m3-outline-variant);
-            }
-            body.reader-active.player-reveal .sp-player.sidebar {
-                box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.10) !important;
-            }
+        /* Calm translucent floating mini-player while reading (desktop & mobile!) */
+        body.reader-active:not(.player-reveal) .sp-player.sidebar {
+            left: 50% !important;
+            right: auto !important;
+            bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+            transform: translateX(-50%) !important;
+            width: auto !important;
+            max-width: calc(100vw - 24px) !important;
+            height: 50px !important;
+            padding: 0 14px !important;
+            border-radius: 999px !important;
+            border: 1px solid var(--m3-outline-variant) !important;
+            background: color-mix(in srgb, var(--m3-surface) 80%, transparent) !important;
+            backdrop-filter: blur(12px) !important;
+            -webkit-backdrop-filter: blur(12px) !important;
+            box-shadow: var(--m3-shadow-pop) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 10px !important;
+            opacity: 0.68 !important;
+        }
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-left,
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-scrubber-row,
+        body.reader-active:not(.player-reveal) .sp-player.sidebar #ratePopoverWrap,
+        body.reader-active:not(.player-reveal) .sp-player.sidebar #stopBtn,
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-right > :not(.sp-page-mini):not(#playerExpandBtn) {
+            display: none !important;
+        }
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-center {
+            flex-direction: row !important;
+            gap: 0 !important;
+            width: auto !important;
+        }
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-transport-btns {
+            gap: 6px !important;
+        }
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-right {
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            padding-inline-start: 10px !important;
+            border-inline-start: 1px solid var(--m3-outline-variant) !important;
+        }
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-page-mini {
+            display: inline-flex !important;
+        }
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-play-circle {
+            width: 36px !important;
+            height: 36px !important;
+        }
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-t-btn {
+            min-width: 32px !important;
+            min-height: 32px !important;
+            width: 32px !important;
+            height: 32px !important;
+        }
+        body.reader-active.player-reveal .sp-player.sidebar {
+            box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.12) !important;
+        }
+        #playerExpandBtn {
+            display: none;
+        }
+        body.reader-active #playerExpandBtn {
+            display: inline-flex;
+        }
+        body.reader-active.player-reveal #playerExpandBtn svg {
+            transform: rotate(180deg);
         }
         .sp-player.sidebar::before,
         .sp-player.sidebar::after { display: none !important; }
@@ -4881,13 +4910,56 @@
             }
             .sp-inspector select, .sp-inspector input, .sp-select { font-size: 16px; min-height: 44px; }
 
-            /* Player: two compact rows with >=44px tap targets */
-            .sp-player.sidebar {
+            /* Player: full 2-row sheet when revealed or on home; clean compact mini-pill when reading */
+            body:not(.reader-active) .sp-player.sidebar,
+            body.reader-active.player-reveal .sp-player.sidebar {
+                left: 0 !important;
+                right: 0 !important;
+                bottom: 0 !important;
+                transform: none !important;
+                width: auto !important;
+                max-width: none !important;
+                border-radius: 18px 18px 0 0 !important;
                 display: grid !important;
                 grid-template-columns: minmax(0, 1fr) auto !important;
                 grid-template-areas: "meta tools" "ctrl ctrl";
-                height: auto !important; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)) !important;
-                row-gap: 6px; column-gap: 8px;
+                height: auto !important;
+                padding: 8px 12px calc(10px + env(safe-area-inset-bottom)) !important;
+                row-gap: 6px;
+                column-gap: 8px;
+            }
+            body.reader-active:not(.player-reveal) .sp-player.sidebar {
+                padding: 0 12px !important;
+                gap: 8px !important;
+                height: 48px !important;
+            }
+            body.reader-active:not(.player-reveal) .sp-player.sidebar #npPageLbl {
+                display: none !important;
+            }
+            body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-page-mini input {
+                width: 34px !important;
+                padding: 2px 3px !important;
+                font-size: 12px !important;
+            }
+            body.reader-active .viewer {
+                padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+            }
+            .rad-dial {
+                left: 14px;
+                top: auto;
+                bottom: calc(74px + env(safe-area-inset-bottom));
+                width: 42px;
+                height: 42px;
+            }
+            html[dir="rtl"] .rad-dial { left: auto; right: 14px; }
+            .rad-ring { width: 42px; height: 42px; min-width: 42px; }
+            .rad-dial:hover .rad-ring,
+            .rad-dial.open .rad-ring,
+            .rad-dial.moving .rad-ring,
+            .rad-dial:focus-within .rad-ring {
+                width: 118px;
+                height: 118px;
+                min-width: 118px;
             }
             .sp-np-left { grid-area: meta; min-width: 0; gap: 10px; }
             .sp-np-thumb { width: 38px; height: 38px; flex-shrink: 0; font-size: 10px; }
@@ -4896,14 +4968,17 @@
             .sp-np-right {
                 grid-area: tools; display: flex !important; gap: 2px; align-items: center;
             }
-            .sp-np-right .sp-page-mini,
+            body:not(.reader-active) .sp-np-right .sp-page-mini,
+            body.reader-active.player-reveal .sp-np-right .sp-page-mini,
             .sp-np-right .sp-vol-wrap,
             .sp-np-right #helpOpenBtn,
             .sp-np-right #transcriptToggleBtn { display: none !important; }
             .sp-np-center { grid-area: ctrl; max-width: none; gap: 4px; }
-            .sp-transport-btns { gap: 12px; }
-            .sp-t-btn { min-width: 44px; min-height: 44px; }
-            .sp-play-circle { width: 48px; height: 48px; }
+            .sp-transport-btns { gap: 10px; }
+            body:not(.reader-active) .sp-t-btn,
+            body.reader-active.player-reveal .sp-t-btn { min-width: 40px; min-height: 40px; }
+            body:not(.reader-active) .sp-play-circle,
+            body.reader-active.player-reveal .sp-play-circle { width: 44px; height: 44px; }
 
             /* Reader overlays */
             .access-panel, #accessPanel { left: 8px !important; right: 8px !important; width: auto !important; max-height: 70dvh; overflow-y: auto; }
@@ -5367,6 +5442,9 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
         </button>
         <button class="sp-t-btn" id="helpOpenBtn" type="button" onclick="showHelp()" title="Keyboard Shortcuts (?)" aria-label="Keyboard Shortcuts">?</button>
+        <button class="sp-t-btn" id="playerExpandBtn" type="button" onclick="toggleBottomPlayerReveal(event)" title="Expand / collapse player" aria-label="Expand or collapse player">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.2s ease"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
     </div>
 </footer>
 
@@ -13457,6 +13535,12 @@ function _initRadialToolDial() {
     syncRadialDialLang();
     syncRadialToolState();
 }
+function toggleBottomPlayerReveal(ev) {
+    if (ev) ev.stopPropagation();
+    if (!document.body.classList.contains('reader-active')) return;
+    document.body.classList.toggle('player-reveal');
+}
+
 function _initBottomPlayerReveal() {
     const playerEl = document.querySelector('.sp-player.sidebar');
     if (!playerEl || playerEl.dataset.revealInit) return;
@@ -13481,6 +13565,7 @@ function _initBottomPlayerReveal() {
 
     window.addEventListener('mousemove', e => {
         if (!document.body.classList.contains('reader-active')) return;
+        if (window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
         const distFromBottom = window.innerHeight - e.clientY;
         if (distFromBottom <= 108) {
             reveal();
@@ -13489,10 +13574,16 @@ function _initBottomPlayerReveal() {
         }
     }, { passive: true });
 
-    playerEl.addEventListener('pointerenter', reveal);
+    playerEl.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') reveal(); });
     playerEl.addEventListener('focusin', reveal);
-    playerEl.addEventListener('pointerleave', scheduleHide);
+    playerEl.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') scheduleHide(); });
     playerEl.addEventListener('focusout', scheduleHide);
+    // On touch devices, tapping anywhere on the PDF collapses the expanded player back to the clean mini-pill
+    document.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'touch' && document.body.classList.contains('player-reveal') && !playerEl.contains(e.target)) {
+            document.body.classList.remove('player-reveal');
+        }
+    });
 }
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => { _initRadialToolDial(); _initBottomPlayerReveal(); });
