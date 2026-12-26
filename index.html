@@ -3107,57 +3107,66 @@
             height: 42px;
             padding: 0 4px;
         }
-        .mnfz-bee-svg {
+        :root { --bot-body: #EAF1FF; --bot-ink: #192038; --bot-wave: #1A73E8; }
+        [data-theme="dark"] { --bot-body: #1E2A3D; --bot-ink: #E8F0FE; --bot-wave: #669DF6; }
+        .mnfz-bot-svg {
             display: block;
             flex-shrink: 0;
             overflow: visible;
-            animation: beeHoverBob 2.6s ease-in-out infinite;
+            animation: botHoverBob 2.8s ease-in-out infinite;
         }
-        html[dir="rtl"] .mnfz-bee-svg {
-            animation: beeHoverBobRtl 2.6s ease-in-out infinite;
+        .mnfz-bot-svg .bot-wave {
+            opacity: 0.32;
+            animation: botWavePulse 2.1s ease-in-out infinite;
         }
-        .mnfz-bee-svg .bee-wing-back {
+        .mnfz-bot-svg .bot-w1 { animation-delay: 0s; }
+        .mnfz-bot-svg .bot-w2 { animation-delay: 0.24s; }
+        .mnfz-bot-svg .bot-w3 { animation-delay: 0.48s; }
+        .mnfz-bot-svg .bot-ant-l {
             transform-box: fill-box;
-            transform-origin: 35% 88%;
-            animation: beeWingBack 0.55s ease-in-out infinite alternate;
+            transform-origin: 85% 95%;
+            animation: botAntL 2.8s ease-in-out infinite;
         }
-        .mnfz-bee-svg .bee-wing-front {
+        .mnfz-bot-svg .bot-ant-r {
             transform-box: fill-box;
-            transform-origin: 65% 88%;
-            animation: beeWingFront 0.55s ease-in-out infinite alternate;
+            transform-origin: 15% 95%;
+            animation: botAntR 2.8s ease-in-out infinite;
         }
-        .mnfz-bee-svg .bee-eye-group {
+        .mnfz-bot-svg .bot-eye-group {
             transform-box: fill-box;
             transform-origin: 50% 50%;
-            animation: beeBlink 4.6s ease-in-out infinite;
+            animation: botBlink 4.6s ease-in-out infinite;
         }
-        .sb-pane.thinking .mnfz-bee-svg,
-        #studyBuddyBtn:hover .mnfz-bee-svg {
-            animation-duration: 0.9s;
+        .sb-pane.thinking .mnfz-bot-svg,
+        #studyBuddyBtn:hover .mnfz-bot-svg {
+            animation-duration: 1.0s;
         }
-        .sb-pane.thinking .mnfz-bee-svg .bee-wing-front,
-        .sb-pane.thinking .mnfz-bee-svg .bee-wing-back,
-        #studyBuddyBtn:hover .mnfz-bee-svg .bee-wing-front,
-        #studyBuddyBtn:hover .mnfz-bee-svg .bee-wing-back {
-            animation-duration: 0.14s;
+        .sb-pane.thinking .mnfz-bot-svg .bot-wave,
+        #studyBuddyBtn:hover .mnfz-bot-svg .bot-wave {
+            animation-duration: 0.75s;
         }
-        @keyframes beeHoverBob {
+        body.a11y-reduce-motion .mnfz-bot-svg,
+        body.a11y-reduce-motion .mnfz-bot-svg * {
+            animation: none !important;
+            opacity: 1 !important;
+        }
+        @keyframes botHoverBob {
             0%, 100% { transform: translateY(0px) rotate(0deg); }
-            50% { transform: translateY(-2.2px) rotate(-2deg); }
+            50% { transform: translateY(-2px) rotate(-1.5deg); }
         }
-        @keyframes beeHoverBobRtl {
-            0%, 100% { transform: scaleX(-1) translateY(0px) rotate(0deg); }
-            50% { transform: scaleX(-1) translateY(-2.2px) rotate(-2deg); }
+        @keyframes botWavePulse {
+            0%, 100% { opacity: 0.28; transform: translateY(0.8px); }
+            45% { opacity: 1; transform: translateY(-0.8px); }
         }
-        @keyframes beeWingFront {
-            0% { transform: rotate(-28deg); }
-            100% { transform: rotate(-12deg); }
+        @keyframes botAntL {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-6deg); }
         }
-        @keyframes beeWingBack {
-            0% { transform: rotate(26deg); }
-            100% { transform: rotate(10deg); }
+        @keyframes botAntR {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(6deg); }
         }
-        @keyframes beeBlink {
+        @keyframes botBlink {
             0%, 92%, 100% { transform: scaleY(1); }
             96% { transform: scaleY(0.12); }
         }
@@ -5630,22 +5639,29 @@
             <span class="ly-btn-badge" id="layersVisBadge"></span>
         </button>
         <button class="sp-t-btn" id="studyBuddyBtn" type="button" onclick="toggleStudyBuddy()" title="Study Buddy — Critical Thinking Coach (B)" aria-label="Study Buddy" aria-pressed="false">
-            <svg class="mnfz-bee-svg" width="34" height="32" viewBox="0 0 48 44" aria-hidden="true">
-                <!-- Back wing behind body -->
-                <ellipse class="bee-wing-back" cx="27.5" cy="13.5" rx="6.2" ry="9.8" fill="#D3E3FD"/>
-                <!-- Stinger & rounded pill body with clipped stripes -->
-                <polygon points="10,25.5 3.5,29 10,32.5" fill="#192038"/>
-                <rect x="9" y="18.5" width="32" height="20.5" rx="10.25" fill="#FFB31A"/>
-                <rect x="15.2" y="18.5" width="4.6" height="20.5" fill="#192038"/>
-                <rect x="23" y="18.5" width="4.6" height="20.5" fill="#192038"/>
-                <!-- Front wing overlapping top of body, hinged at back -->
-                <ellipse class="bee-wing-front" cx="20.5" cy="14" rx="6.8" ry="10.2" fill="#A8C5FA"/>
-                <!-- Expressive eye with blink -->
-                <g class="bee-eye-group">
-                    <circle cx="34.2" cy="27.2" r="5.1" fill="#FFFFFF"/>
-                    <circle cx="35.6" cy="27.9" r="2.7" fill="#192038"/>
-                    <circle cx="36.6" cy="26.8" r="0.95" fill="#FFFFFF"/>
+            <svg class="mnfz-bot-svg" width="32" height="34" viewBox="0 0 48 52" aria-hidden="true">
+                <!-- 3 radiating signal waves -->
+                <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
+                <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
+                <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                <!-- Playful antennas -->
+                <g class="bot-ant-l">
+                    <line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
+                    <circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/>
                 </g>
+                <g class="bot-ant-r">
+                    <line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
+                    <circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/>
+                </g>
+                <!-- Rounded bot head -->
+                <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
+                <rect x="11.5" y="28" width="25" height="4.2" rx="2.1" fill="rgba(255,255,255,0.52)"/>
+                <!-- Blinking eyes & wide happy smile -->
+                <g class="bot-eye-group">
+                    <circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/>
+                    <circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/>
+                </g>
+                <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
             </svg>
         </button>
         <button class="sp-t-btn" id="transcriptToggleBtn" type="button" onclick="toggleAccessPref('readable')" title="Readable Transcript" aria-label="Readable Transcript">
@@ -14828,18 +14844,25 @@ setTimeout(handleStartupDeepLink, 350);
 <aside class="sb-pane" id="studyBuddyPane" aria-label="Study Buddy">
     <div class="sb-hdr">
         <div class="sb-hdr-title">
-            <svg class="mnfz-bee-svg" width="42" height="38" viewBox="0 0 48 44" aria-hidden="true">
-                <ellipse class="bee-wing-back" cx="27.5" cy="13.5" rx="6.2" ry="9.8" fill="#D3E3FD"/>
-                <polygon points="10,25.5 3.5,29 10,32.5" fill="#192038"/>
-                <rect x="9" y="18.5" width="32" height="20.5" rx="10.25" fill="#FFB31A"/>
-                <rect x="15.2" y="18.5" width="4.6" height="20.5" fill="#192038"/>
-                <rect x="23" y="18.5" width="4.6" height="20.5" fill="#192038"/>
-                <ellipse class="bee-wing-front" cx="20.5" cy="14" rx="6.8" ry="10.2" fill="#A8C5FA"/>
-                <g class="bee-eye-group">
-                    <circle cx="34.2" cy="27.2" r="5.1" fill="#FFFFFF"/>
-                    <circle cx="35.6" cy="27.9" r="2.7" fill="#192038"/>
-                    <circle cx="36.6" cy="26.8" r="0.95" fill="#FFFFFF"/>
+            <svg class="mnfz-bot-svg" width="38" height="41" viewBox="0 0 48 52" aria-hidden="true">
+                <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
+                <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
+                <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                <g class="bot-ant-l">
+                    <line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
+                    <circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/>
                 </g>
+                <g class="bot-ant-r">
+                    <line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
+                    <circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/>
+                </g>
+                <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
+                <rect x="11.5" y="28" width="25" height="4.2" rx="2.1" fill="rgba(255,255,255,0.52)"/>
+                <g class="bot-eye-group">
+                    <circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/>
+                    <circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/>
+                </g>
+                <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
             </svg>
             <span id="sbTitleTxt">Study Buddy</span>
         </div>
