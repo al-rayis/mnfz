@@ -52,6 +52,7 @@ import auth
 import identity
 from anchors import (_BIDI_CONTROL_RE, _fix_reversed_lam_alef, _is_reversed_lam_alef, clean_extracted_text,
                      join_extracted_tokens, normalize_arabic_text)
+import durability
 import sync
 import agent_tools
 import synth_pipeline as pipeline
@@ -82,6 +83,23 @@ def _env_int(name: str, default: int) -> int:
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.middleware("http")
+async def durable_writes(request: Request, call_next):
+    """Hold the reply to a successful write until the storage commit has finished."""
+    response = await call_next(request)
+    if not durability.enabled() or request.method in ("GET", "HEAD", "OPTIONS") or response.status_code >= 400:
+        return response
+    try:
+        await anyio.to_thread.run_sync(durability.flush)
+    except Exception:
+        log.exception("Storage commit failed")
+        if request.url.path == "/extract":            # the book still opens; say it is not saved yet
+            response.headers["X-Mnfz-Saved"] = "failed"
+            return response
+        return agent_web.error_response(ApiError("SAVE_PENDING", retry_after=5))
+    return response
 
 MODEL_PATH = os.path.abspath("models/en_US-lessac-medium.onnx")
 # Resolve piper: explicit PIPER_EXEC env var → `piper` on PATH (pip install

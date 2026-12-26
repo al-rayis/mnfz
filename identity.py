@@ -261,12 +261,13 @@ def authenticate(token: str, audiences) -> Principal:
         raise ApiError("GRANT_EXPIRED")
     resources = json.loads(row["resources_json"])
     owned = set(owned_docs(row["owner_key"]))
-    conn = auth.get_db()
-    try:
-        conn.execute("UPDATE agent_grants SET last_used_at=? WHERE id=?", (now, row["id"]))
-        conn.commit()
-    finally:
-        conn.close()
+    if now - (row["last_used_at"] or 0) > 600:     # "last used" needs no more precision, and each write costs a commit
+        conn = auth.get_db()
+        try:
+            conn.execute("UPDATE agent_grants SET last_used_at=? WHERE id=?", (now, row["id"]))
+            conn.commit()
+        finally:
+            conn.close()
     return Principal("agent", row["owner_key"], row["user_id"], row["id"], row["label"],
                      frozenset(json.loads(row["scopes_json"])),
                      frozenset(d for d in resources.get("docs", []) if d in owned),
