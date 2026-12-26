@@ -30,7 +30,8 @@ const h = (tag, props = {}, ...kids) => {
 };
 const btn = (label, run, props = {}) => h('button', { type: 'button', textContent: label, on: { click: run }, ...props });
 const rtl = () => document.documentElement.dir === 'rtl';
-const mode = () => (window.innerWidth >= 900 ? 'margin' : 'tabs');
+// A side margin only when at least 640px of paper remains beside it (plan decision 2A).
+const mode = () => (window.innerWidth >= 960 && viewer.clientWidth - marginWidth() - 32 >= 640 ? 'margin' : 'tabs');
 const marginWidth = () => (window.innerWidth >= 1100 ? 296 : 236);
 
 let assistantsHidden = localStorage.getItem('mnfz-assist-hidden') === '1';
@@ -101,9 +102,10 @@ function release(n) {
 function prune() {
     if (!pdfPages.length) return;
     const here = position().page;
+    const near = window.innerWidth < 600 ? 1 : window.innerWidth < 1100 ? 2 : 4;   // fewer full pages on small devices
     for (const key of Object.keys(pageDOM)) {
         const n = Number(key);
-        if (Math.abs(n - here) > 4 && !(n === currentPage && isPlaying)) release(n);
+        if (Math.abs(n - here) > near && !_visiblePages.has(n) && !(n === currentPage && isPlaying)) release(n);
     }
 }
 function sizePages() {

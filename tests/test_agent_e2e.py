@@ -115,6 +115,16 @@ class EndToEnd(unittest.TestCase):
         _, reader_only = self.connect("Reader only", "/api/agent", ("books:read",))
         self.assertEqual(post(reader_only, request_id=rid()).status_code, 403)
 
+    def test_removing_a_book_withdraws_it_from_assistants(self):
+        other = support.upload(self.client, build(5))
+        _, headers = support.grant(self.user, docs=[other], scopes=("books:read",), label="Reader", audience="/api/agent")
+        read = lambda: self.client.post("/api/agent/tools/mnfz_read_pdf_pages", headers=headers,
+                                        json={"doc_id": other, "start_page": 1, "end_page": 1})
+        self.assertEqual(read().status_code, 200)
+        self.assertEqual(self.client.delete(f"/user/docs/{other}").status_code, 200)
+        self.assertEqual(read().status_code, 404, read().text)
+        self.assertNotIn(other, identity.owned_docs(f"u:{self.user['id']}"))
+
     def test_disconnect_and_expiry_stop_every_route(self):
         grant_id, headers = self.connect("Short", "/api/agent")
         call = lambda: self.client.post("/api/agent/tools/mnfz_list_workspaces", headers=headers, json={})

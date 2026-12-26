@@ -443,6 +443,16 @@ def delete_user_doc(user_id: int, doc_id: str):
             "DELETE FROM reading_progress WHERE user_id = ? AND doc_id = ?",
             (user_id, doc_id),
         )
+        # Removing a book withdraws it from every assistant and drops its extracted text.
+        owner = f"u:{int(user_id)}"
+        for row in conn.execute("SELECT id, resources_json FROM agent_grants WHERE owner_key=?", (owner,)).fetchall():
+            resources = json.loads(row["resources_json"] or "{}")
+            if doc_id in resources.get("docs", []):
+                resources["docs"] = [d for d in resources["docs"] if d != doc_id]
+                conn.execute("UPDATE agent_grants SET resources_json=? WHERE id=?", (json.dumps(resources), row["id"]))
+        conn.execute("DELETE FROM doc_pages WHERE owner_key=? AND doc_id=? AND NOT EXISTS (SELECT 1 FROM space_docs sd "
+                     "JOIN spaces s ON s.id=sd.space_id WHERE s.owner_key=? AND sd.doc_id=?)",
+                     (owner, doc_id, owner, doc_id))
         conn.commit()
     finally:
         conn.close()
