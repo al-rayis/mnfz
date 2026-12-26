@@ -1493,8 +1493,8 @@ def get_kg_ontology(owner_key: str, space_id: str = "") -> dict:
             "entity_types": entity_types,
             "relation_types": relation_types,
             "governance_note": " | ".join(gov_notes) if gov_notes else (
-                "Always ground entities and edges with doc_id + page_num when derived from a PDF, "
-                "reuse existing canonical entities via aliases instead of duplicating, and mark source_agent honestly."
+                "Cite the book and page for anything taken from a PDF. Reuse an existing idea and add other names "
+                "to it instead of creating a duplicate. Say which assistant added each item."
             ),
         }
     finally:

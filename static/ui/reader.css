@@ -89,3 +89,6 @@ body.reader-active .sp-topbar:focus-within { transform: none; opacity: 1; pointe
     .rad-dial { top: auto; bottom: calc(150px + env(safe-area-inset-bottom)); left: 6px; }
     html[dir="rtl"] .rad-dial { left: auto; right: 6px; }
 }
+
+/* The floating tool button steps aside while a panel is open. */
+body:has(#accessPanel.open) .rad-dial, body:has(#notesPanel.open) .rad-dial { display: none !important; }

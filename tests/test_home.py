@@ -27,7 +27,7 @@ def keys(source: str, lang: str) -> set[str]:
 class Home(unittest.TestCase):
     def test_static_assets_are_served_and_names_are_restricted(self):
         client = TestClient(server.app)
-        for name in ("shell.js", "shell.css", "connect.js", "reader.js", "reader.css", "sync.js", "mnjm.js", "touch.js"):
+        for name in ("shell.js", "shell.css", "connect.js", "reader.js", "reader.css", "sync.js", "mnjm.js", "touch.js", "i18n.js"):
             self.assertEqual(client.get(f"/ui/{name}").status_code, 200, name)
             self.assertIn(f"/ui/{name}", client.get("/").text)
             etag = client.get(f"/ui/{name}").headers["etag"]

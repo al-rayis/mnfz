@@ -9508,8 +9508,8 @@ function switchTrustTab(tab) {
             <h3>${isDesktop ? 'وضع سطح المكتب (دون إنترنت 100%)' : 'ماذا يغادر جهازك في الوضع السحابي؟'}</h3>
             <ul>
                 <li><strong>ملفات PDF:</strong> ${isDesktop ? 'تُعالج محلياً على جهازك فقط ولا تُرفع لأي خادم.' : 'تُرسل إلى خادم منفذ لاستخراج النص وتوليد الصوت فقط وتُحفظ مؤقتاً في ذاكرة الخادم أثناء الجلسة. لا نبيع ملفاتك ولا ندرّب الذكاء الاصطناعي عليها.'}</li>
-                <li><strong>المكتبة والملاحظات والطبقات:</strong> تُحفظ محلياً في متصفحك (IndexedDB / localStorage) ويمكنك حذفها في أي وقت.</li>
-                <li><strong>رفيق الدراسة (AI):</strong> مفاتيح API تبقى في متصفحك فقط ولا تُحفظ على خوادم منفذ. لا يُرسل إلا نص الفقرة الحالية وملاحظاتك فقط عند الضغط على إرسال.</li>
+                <li><strong>المكتبة والملاحظات والطبقات:</strong> تُحفظ محلياً في متصفحك ويمكنك حذفها في أي وقت.</li>
+                <li><strong>رفيق الدراسة (الذكاء الاصطناعي):</strong> مفاتيح خدمات الذكاء الاصطناعي تبقى في متصفحك فقط ولا تُحفظ على خوادم منفذ. لا يُرسل إلا نص الفقرة الحالية وملاحظاتك فقط عند الضغط على إرسال.</li>
                 <li><strong>استنساخ الصوت:</strong> معزول لجلستك فقط أو محلياً على جهازك ويمكن حذفه نهائياً في أي وقت.</li>
             </ul>
             <h3>تفضّل خصوصية كاملة دون إنترنت؟</h3>
@@ -9519,7 +9519,7 @@ function switchTrustTab(tab) {
             <ul>
                 <li><strong>PDF files:</strong> ${isDesktop ? 'Processed 100% locally on your computer. Files never leave your device.' : 'Sent to Mnfz servers to extract text, render pages, and synthesize speech. Held temporarily in memory during your session. We never sell your files or train AI models on them.'}</li>
                 <li><strong>Library, sticky notes &amp; layers:</strong> Stored locally in your browser (IndexedDB &amp; localStorage). You can delete any book, note, or stat anytime.</li>
-                <li><strong>Study Buddy (AI):</strong> Built-in offline coach needs no external API. If you add a Gemini, Claude, or OpenAI key, the key stays in your browser only and only the active paragraph is sent when you explicitly ask.</li>
+                <li><strong>Study Buddy (AI):</strong> Built-in offline coach needs no outside service. If you add a Gemini, Claude, or OpenAI key, the key stays in your browser only and only the active paragraph is sent when you explicitly ask.</li>
                 <li><strong>Voice profiles:</strong> Isolated to your session (or local device in Desktop) and deletable at any time.</li>
             </ul>
             <h3>Need 100% offline privacy?</h3>
@@ -10407,7 +10407,7 @@ async function startGoogleLogin() {
                     <summary id="vcTranscriptSummary" style="font-size:12px;color:var(--m3-sub);cursor:pointer">
                         Uploading a pre-recorded clip with different words? Edit transcript
                     </summary>
-                    <textarea id="vcCustomRefText" class="vc-input" style="margin-top:8px" rows="2" dir="auto"
+                    <textarea id="vcCustomRefText" class="vc-input" style="margin-top:8px" rows="2" placeholder="${isAr ? 'مثال: اذكر الكتاب والصفحة لكل ما يؤخذ من الملف' : 'Example: cite the book and page for anything taken from a file'}" dir="auto"
                               placeholder="Type the exact words spoken in your uploaded recording…"></textarea>
                 </details>
             </div>
@@ -10769,7 +10769,7 @@ function applyAppLang(lang) {
     // Auth Modal
     setTxt('authModalSubTxt', isAr ? 'سجّل الدخول لمزامنة مكتبتك وتقدّم القراءة عبر أجهزتك' : 'Sign in to sync your library and reading progress across devices');
     setTxt('authGoogleBtnTxt', isAr ? 'المتابعة باستخدام Google' : 'Continue with Google');
-    setTxt('authModalNoteTxt', isAr ? 'تسجيل دخول آمن عبر Google OAuth — لا نخزّن كلمات مرور' : 'Google OAuth only — no passwords stored');
+    setTxt('authModalNoteTxt', isAr ? 'تسجيل دخول آمن عبر Google OAuth — لا نخزّن كلمات مرور' : 'Google sign-in only. No passwords stored');
 
     renderVcModalScripts();
     syncVoiceCloneBarBtn();
@@ -11040,10 +11040,8 @@ function openVoiceCloneModal() {
             ? (isAr ? 'صوتي الشخصي' : 'My Voice')
             : (isAr ? `بصمة صوتية ${vcStore.profiles.length + 1}` : `Voice Profile ${vcStore.profiles.length + 1}`);
     }
-    if (isAr && vcStore.scripts.some(s => s.id === 'arabic_fusha')) {
-        vcStore.selectedScriptId = 'arabic_fusha';
-        renderVcModalScripts();
-    }
+    vcStore.scriptChosen = false;
+    renderVcModalScripts();
     ov.classList.add('open');
 }
 
@@ -11057,6 +11055,8 @@ function renderVcModalScripts() {
     const sel = document.getElementById('vcScriptSelect');
     if (!sel || !vcStore.scripts.length) return;
     const isAr = document.documentElement.lang === 'ar';
+    const inLang = vcStore.scripts.find(s => (s.lang === 'ar') === isAr);
+    if (inLang && !vcStore.scriptChosen) vcStore.selectedScriptId = inLang.id;
     if (!vcStore.scripts.some(s => s.id === vcStore.selectedScriptId)) {
         vcStore.selectedScriptId = vcStore.scripts[0].id;
     }
@@ -11065,6 +11065,7 @@ function renderVcModalScripts() {
     ).join('');
     sel.onchange = () => {
         vcStore.selectedScriptId = sel.value;
+        vcStore.scriptChosen = true;
         updateVcScriptTextDisplay();
     };
     updateVcScriptTextDisplay();
@@ -12755,7 +12756,7 @@ function syncStudyBuddyLang() {
     setTxt('sbSendBtn', isAr ? 'إرسال' : 'Send');
     setTxt('sbProvLbl', isAr ? 'المحرك / المزود' : 'AI Provider / Mode');
     setTxt('sbKeyNote', isAr
-        ? 'مفاتيح API تبقى في متصفحك فقط ولا تُحفظ على خوادم منفذ.'
+        ? 'مفاتيح خدمات الذكاء الاصطناعي تبقى في متصفحك فقط ولا تُحفظ على خوادم منفذ.'
         : 'API keys stay in your browser only and are never saved on Mnfz servers.');
     setAttr('sbInput', 'placeholder', isAr
         ? 'اسأل عن هذه الفقرة أو شارك فهمك (لن أعطيك الإجابة المباشرة)…'
@@ -13606,7 +13607,7 @@ function _hexToRgba(hex, alpha) {
 
 function layerDisplayName(ly, isAr) {
     if (!ly) return '';
-    if (ly.id === 'study_buddy') return isAr ? 'رفيق الدراسة (AI)' : 'Study Buddy (AI)';
+    if (ly.id === 'study_buddy') return isAr ? 'رفيق الدراسة' : 'Study Buddy';
     if (ly.id === 'critical_lens') return isAr ? 'العدسة النقدية' : 'Critical Lens';
     if (ly.id === 'highlights') return isAr ? 'التظليل والملاحظات' : 'Highlights & Notes';
     return ly.name || ly.id;
@@ -15416,7 +15417,7 @@ async function renderWhatsappConnectModal() {
             <form class="space-panel" style="padding:12px 14px;gap:8px" onsubmit="sendWhatsappDemoTest(event)">
                 <strong>${isAr ? 'جرّب إرسال رسالة كما لو كانت من واتساب' : 'Try sending a WhatsApp message right now'}</strong>
                 <div style="display:flex;gap:8px">
-                    <input id="waTestMsgInput" type="text" dir="auto" value="${isAr ? 'أضف ملاحظة للفصل 1: الفكرة الأساسية مهمة للمراجعة' : 'Add a note to Chapter 1: Key takeaway from WhatsApp'}" style="flex:1;padding:8px 11px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
+                    <input id="waTestMsgInput" aria-label="${isAr ? 'رسالة تجريبية' : 'Test message'}" type="text" dir="auto" value="${isAr ? 'أضف ملاحظة للفصل 1: الفكرة الأساسية مهمة للمراجعة' : 'Add a note to Chapter 1: Key takeaway from WhatsApp'}" style="flex:1;padding:8px 11px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
                     <button type="submit" class="m3-btn tonal sm" id="waSendTestBtn">${isAr ? 'إرسال' : 'Test'}</button>
                 </div>
                 ${replyHtml}
@@ -15719,12 +15720,12 @@ function renderKgModal() {
                 </div>
                 <form class="space-panel" style="padding:12px 14px;gap:8px" onsubmit="submitKgOntologySave(event)">
                     <strong>${isAr ? 'تخصيص قواعد منجم' : 'Customize Mnjm Rules'}</strong>
-                    <label style="font-size:12px;color:var(--m3-sub)">${isAr ? 'تصنيفات إضافية (مفصولة بفاصلة، مثلاً: Dataset, Metric, Fallacy)' : 'Extra categories (comma-separated, e.g. Dataset, Metric, Fallacy)'}</label>
-                    <input id="kgCustomEntInp" type="text" value="${esc((ont.custom_entity_types || []).join(', '))}" style="padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
-                    <label style="font-size:12px;color:var(--m3-sub)">${isAr ? 'روابط إضافية (مثلاً: EVALUATES, CITES)' : 'Extra connections (comma-separated, e.g. EVALUATES, CITES)'}</label>
-                    <input id="kgCustomRelInp" type="text" value="${esc((ont.custom_relation_types || []).join(', '))}" style="padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
+                    <label style="font-size:12px;color:var(--m3-sub)">${isAr ? 'تصنيفات إضافية (مفصولة بفاصلة، مثلاً: مجموعة بيانات، مقياس، مغالطة)' : 'Extra categories (comma-separated, e.g. Dataset, Metric, Fallacy)'}</label>
+                    <input id="kgCustomEntInp" aria-label="${isAr ? 'أنواع أفكار إضافية' : 'Extra idea types'}" type="text" value="${esc((ont.custom_entity_types || []).join(', '))}" style="padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
+                    <label style="font-size:12px;color:var(--m3-sub)">${isAr ? 'روابط إضافية (مثلاً: يقيّم، يستشهد بـ)' : 'Extra connections (comma-separated, e.g. EVALUATES, CITES)'}</label>
+                    <input id="kgCustomRelInp" aria-label="${isAr ? 'أنواع روابط إضافية' : 'Extra connection types'}" type="text" value="${esc((ont.custom_relation_types || []).join(', '))}" style="padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px" />
                     <label style="font-size:12px;color:var(--m3-sub)">${isAr ? 'تعليمات للمساعدين المتصلين' : 'Instructions for connected assistants'}</label>
-                    <textarea id="kgGovNoteInp" rows="2" style="padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px">${esc(ont.governance_note || '')}</textarea>
+                    <textarea id="kgGovNoteInp" aria-label="${isAr ? 'إرشادات للمساعدين' : 'Guidance for assistants'}" rows="2" style="padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12.5px">${esc(/^Cite the book and page/.test(ont.governance_note || '') ? '' : ont.governance_note || '')}</textarea>
                     <div style="display:flex;justify-content:flex-end">
                         <button type="submit" class="m3-btn filled sm" id="kgSaveOntBtn">${isAr ? 'حفظ القواعد' : 'Save Rules'}</button>
                     </div>
@@ -15783,7 +15784,7 @@ function renderKgModal() {
                 <form class="space-panel" style="padding:10px 12px;gap:6px" onsubmit="submitKgAddEntity(event)">
                     <strong style="font-size:12.5px">${isAr ? '+ إضافة إلى منجم' : '+ Add to Mnjm'}</strong>
                     <div class="kg-mini-form">
-                        <input id="kgAddEntName" type="text" dir="auto" placeholder="${isAr ? 'الاسم (مثلاً: ORAFT)' : 'Name (e.g. ORAFT)'}" />
+                        <input id="kgAddEntName" type="text" dir="auto" placeholder="${isAr ? 'الاسم (مثلاً: التعلّم النشط)' : 'Name (e.g. ORAFT)'}" />
                         <select id="kgAddEntType">${etOpts}</select>
                     </div>
                     <div style="display:flex;gap:6px">
@@ -16236,7 +16237,7 @@ async function submitKgImport(e) {
                 <span id="authGoogleBtnTxt">Continue with Google</span>
             </button>
         </div>
-        <p class="auth-modal-note" id="authModalNoteTxt" style="color:var(--m3-muted)">Google OAuth only — no passwords stored</p>
+        <p class="auth-modal-note" id="authModalNoteTxt" style="color:var(--m3-muted)">Google sign-in only. No passwords stored</p>
     </div>
 </div>
 
@@ -16246,6 +16247,7 @@ async function submitKgImport(e) {
 <script src="/ui/sync.js"></script>
 <script src="/ui/mnjm.js"></script>
 <script src="/ui/touch.js"></script>
+<script src="/ui/i18n.js"></script>
 <script>
 document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-wa-copy]');
