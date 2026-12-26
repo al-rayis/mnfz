@@ -1,6 +1,7 @@
 /* Mnfz reader: exact margin notes, note tabs and sheet, long-document navigation, bounded rendering. */
 (function () {
 'use strict';
+if (window.MNFZ_FEATURES && window.MNFZ_FEATURES.margins === false) { document.documentElement.dataset.margins = 'off'; return; }
 const STR = {
     en: { go: 'Go to', page: 'Page', of: 'of {t}', chapters: 'Chapters', prevNote: 'Previous note', nextNote: 'Next note',
         filter: 'Show notes', all: 'All notes', mine: 'My notes', assistant: 'Suggestions', unplaced: 'Without a passage', hidden: 'Hidden', none: 'No notes',

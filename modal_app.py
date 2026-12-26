@@ -62,6 +62,7 @@ web_image = (
     .add_local_file("study_buddy.py", remote_path=f"{APP_DIR}/study_buddy.py")
     .add_local_file("voice_clone_worker.py", remote_path=f"{APP_DIR}/voice_clone_worker.py")
     .add_local_file("durability.py", remote_path=f"{APP_DIR}/durability.py")
+    .add_local_file("features.py", remote_path=f"{APP_DIR}/features.py")
     .add_local_file("errors.py", remote_path=f"{APP_DIR}/errors.py")
     .add_local_file("migrations.py", remote_path=f"{APP_DIR}/migrations.py")
     .add_local_file("identity.py", remote_path=f"{APP_DIR}/identity.py")

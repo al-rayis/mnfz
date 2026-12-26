@@ -1,6 +1,6 @@
 /* Mnfz reader: margin notes, note tabs and sheet, go-to panel, paper themes. */
 .viewer { position: relative; }
-body.reader-active #stickyMarginRail { display: none !important; }
+html:not([data-margins="off"]) body.reader-active #stickyMarginRail { display: none !important; }
 .viewer.has-margin { padding-inline-end: var(--margin-w) !important; }
 .viewer.has-tabs { padding-inline-end: 40px !important; }
 .note-margin { position: absolute; inset: 0 0 auto 0; height: 0; z-index: 6; }

@@ -29,6 +29,7 @@ _MESSAGES = {
     "UNLOCK_REQUIRED": (423, "Unlock this file in Mnfz first."),
     "RATE_LIMITED": (429, "Too many requests. Wait a moment."),
     "SAVE_PENDING": (503, "Not saved yet. Try again."),
+    "PAUSED": (503, "Suggestions are paused. You can still read."),
 }
 
 

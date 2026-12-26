@@ -53,6 +53,7 @@ import identity
 from anchors import (_BIDI_CONTROL_RE, _fix_reversed_lam_alef, _is_reversed_lam_alef, clean_extracted_text,
                      join_extracted_tokens, normalize_arabic_text)
 import durability
+import features
 import sync
 import agent_tools
 import synth_pipeline as pipeline
@@ -1851,6 +1852,9 @@ def read_root():
     client_id = os.environ.get("GOOGLE_CLIENT_ID", "")
     html = html.replace("__GOOGLE_CLIENT_ID_PLACEHOLDER__", client_id)
     html = html.replace("__MNFZ_MODE__", "desktop" if DESKTOP else "cloud")
+    flags = features.client_flags()
+    if flags:
+        html = html.replace("</head>", f"<script>window.MNFZ_FEATURES={json.dumps(flags)};</script>\n</head>", 1)
     return HTMLResponse(
         html,
         headers={"Cache-Control": "no-store, max-age=0"},

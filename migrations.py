@@ -4,6 +4,7 @@ Rollback: stop the server, then `python -m migrations restore <db> <db>.pre-v<N>
 """
 from __future__ import annotations
 
+import glob
 import os
 import sqlite3
 import sys
@@ -136,8 +137,23 @@ def _copy(source: str, target: str) -> None:
     os.chmod(target, 0o600)
 
 
+BACKUP_DAYS = 30
+
+
+def prune_backups(db_path: str, now: float | None = None) -> list[str]:
+    """Pre-migration copies contain user data, so they do not live forever."""
+    limit = (time.time() if now is None else now) - BACKUP_DAYS * 86400
+    removed = []
+    for path in glob.glob(glob.escape(db_path) + ".pre-v*.bak"):
+        if os.path.getmtime(path) < limit:
+            os.remove(path)
+            removed.append(path)
+    return removed
+
+
 def migrate(db_path: str) -> list[int]:
     """Apply pending steps. Returns the versions applied."""
+    prune_backups(db_path)
     conn = sqlite3.connect(db_path, timeout=30, isolation_level=None)
     try:
         conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at REAL)")

@@ -9,7 +9,7 @@ const STR = {
         paste: 'Paste it in your assistant’s connection settings.',
         copied: 'Copied. Paste in connection settings.', copyFail: 'Select the address and copy it.',
         address: 'Mnfz address', chat: 'I only have a chat box', other: 'Other ways',
-        list: 'Connected assistants', none: 'No assistants are connected.', disconnect: 'Disconnect',
+        legacy: 'Your older assistant connection no longer works. Connect your assistant again.', list: 'Connected assistants', none: 'No assistants are connected.', disconnect: 'Disconnect',
         hide: 'Hide its suggestions', hidden: 'Its suggestions are hidden.', books: 'Books', last: 'Last used {d}', never: 'Not used yet',
         ends: 'Ends {d}',
         pair: 'Ask for a pairing code', pairHelp: 'Send this message to your assistant. It replies with a short code.',
@@ -31,7 +31,7 @@ const STR = {
         paste: 'الصقه في إعدادات الربط لدى المساعد.',
         copied: 'تم النسخ. الصق العنوان في إعدادات الربط.', copyFail: 'حدّد العنوان وانسخه.',
         address: 'عنوان منفذ', chat: 'لا أرى سوى المحادثة', other: 'طرق أخرى',
-        list: 'المساعدون المرتبطون', none: 'لا يوجد مساعد مرتبط.', disconnect: 'قطع الاتصال',
+        legacy: 'توقف ربط المساعد القديم. اربط المساعد من جديد.', list: 'المساعدون المرتبطون', none: 'لا يوجد مساعد مرتبط.', disconnect: 'قطع الاتصال',
         hide: 'إخفاء اقتراحاته', hidden: 'تم إخفاء اقتراحاته.', books: 'الكتب', last: 'آخر استخدام {d}', never: 'لم يُستخدم بعد',
         ends: 'ينتهي {d}',
         pair: 'طلب رمز ربط', pairHelp: 'أرسل هذه الرسالة إلى المساعد، وسيرد برمز قصير.',
@@ -167,7 +167,7 @@ const VIEWS = {
 async function loadConnections(list) {
     try {
         const data = await api('/user/connections');
-        if (!data.connections.length) { list.replaceChildren(para(t('none'))); return; }
+        if (!data.connections.length) { list.replaceChildren(para(t(data.legacy ? 'legacy' : 'none'), data.legacy ? 'cn-question' : 'cn-help')); return; }
         list.replaceChildren(...data.connections.map((c) => el('div', { className: 'cn-card' },
             el('strong', { textContent: c.label, dir: 'auto' }),
             para(c.scopes.map((s) => ({ en: { 'books:read': 'Read books', 'notes:read': 'Read notes', 'annotations:suggest': 'Suggest marks', 'mnjm:read': 'Read Mnjm', 'mnjm:suggest': 'Suggest ideas', 'pdf:add': 'Add PDFs' }, ar: { 'books:read': 'قراءة الكتب', 'notes:read': 'قراءة الملاحظات', 'annotations:suggest': 'اقتراح تظليل', 'mnjm:read': 'قراءة منجم', 'mnjm:suggest': 'اقتراح أفكار', 'pdf:add': 'إضافة ملفات' } }[lang()][s])).join(' · ')),

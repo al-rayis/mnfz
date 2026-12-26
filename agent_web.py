@@ -121,7 +121,12 @@ def logout(request: Request):
 def connections(request: Request, authorization: str | None = Header(None)):
     user = require_user(request, authorization)
     items = identity.list_grants(f"u:{user['id']}")
-    return JSONResponse({"connections": items, "tokens": items}, headers=_NO_STORE)
+    conn = auth.get_db()
+    try:
+        legacy = bool(conn.execute("SELECT 1 FROM agent_tokens WHERE owner_key=? LIMIT 1", (f"u:{user['id']}",)).fetchone())
+    finally:
+        conn.close()
+    return JSONResponse({"connections": items, "tokens": items, "legacy": legacy and not items}, headers=_NO_STORE)
 
 
 @router.delete("/user/connections/{grant_id}")

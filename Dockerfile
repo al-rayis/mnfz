@@ -42,7 +42,7 @@ RUN mkdir -p models/tiny-voca-arabic-v2.1 models/catt-ed && \
 
 COPY third_party ./third_party
 COPY static ./static
-COPY app.py azure_voice.py kokoro_voice.py tinyvoca_voice.py synth_pipeline.py voice_clone.py voice_clone_worker.py study_buddy.py durability.py errors.py migrations.py identity.py anchors.py sync.py agent_tools.py agent_web.py consent_pages.py index.html voice_studio.html desktop.html auth.py ./
+COPY app.py azure_voice.py kokoro_voice.py tinyvoca_voice.py synth_pipeline.py voice_clone.py voice_clone_worker.py study_buddy.py durability.py features.py errors.py migrations.py identity.py anchors.py sync.py agent_tools.py agent_web.py consent_pages.py index.html voice_studio.html desktop.html auth.py ./
 
 EXPOSE 8001
 

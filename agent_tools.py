@@ -15,6 +15,7 @@ import uuid
 import fitz
 
 import anchors
+import features
 import auth
 import identity
 import sync
@@ -711,7 +712,8 @@ TOOLS = {
 
 def definitions(scopes=None) -> list[dict]:
     return [{"name": n, "description": d, "inputSchema": schema}
-            for n, (_, scope, schema, d) in TOOLS.items() if scopes is None or scope in scopes]
+            for n, (_, scope, schema, d) in TOOLS.items() if (scopes is None or scope in scopes)
+            and (features.on("SUGGEST") or not scope.endswith(":suggest"))]
 
 
 def _from_flat_note(args: dict) -> dict:
@@ -734,6 +736,9 @@ def call(p: Principal, name: str, args) -> dict:
         raise ApiError("NOT_FOUND", "Unknown tool.")
     handler, scope, schema, _ = TOOLS[name]
     p.need(scope)
+    if scope.endswith(":suggest") and not features.on("SUGGEST"):
+        raise ApiError("PAUSED")
+    features.spend(p.grant_id, p.owner_key)
     if not isinstance(args, dict):
         raise ApiError("INVALID_INPUT")
     if name == "mnfz_pin_note":
