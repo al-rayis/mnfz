@@ -7989,7 +7989,7 @@ function buildPageContainers() {
         }
         clearTimeout(_scrollRenderTimer);
         _scrollRenderTimer = setTimeout(flushVisiblePageQueue, 90);
-    }, { root: viewer, rootMargin: '420px 0px 420px 0px' });
+    }, { root: viewer, rootMargin: window.innerWidth < 600 ? '120px 0px' : '420px 0px' });     // phones hold fewer full pages
 
     const isAr = document.documentElement.lang === 'ar';
     for (let i = 1; i <= pdfPages.length; i++) {

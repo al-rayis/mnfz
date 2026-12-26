@@ -89,6 +89,7 @@ function restore(pos, offset = 0) {
 }
 function release(n) {
     const pd = pageDOM[n];
+    if (pd && pd.inFlight) _pageFetchControllers.get(n)?.abort();      // stop downloading a page scrolled past
     if (!pd || !pd.rendered || pd.inFlight) return;
     if (pd.blobUrl) { URL.revokeObjectURL(pd.blobUrl); pd.blobUrl = null; }
     if (pd.pageImage) pd.pageImage.removeAttribute('src');
@@ -104,9 +105,15 @@ function prune() {
     if (!pdfPages.length) return;
     const here = position().page;
     const near = window.innerWidth < 600 ? 1 : window.innerWidth < 1100 ? 2 : 4;   // fewer full pages on small devices
+    const keep = new Set(_visiblePages);
+    if (window.innerWidth < 600) {                 // the plan's phone limit: three full pages, visible ones first
+        for (const n of [here, here + 1, here - 1]) if (keep.size < 3) keep.add(n);
+    } else {
+        for (let n = here - near; n <= here + near; n++) keep.add(n);
+    }
     for (const key of Object.keys(pageDOM)) {
         const n = Number(key);
-        if (Math.abs(n - here) > near && !_visiblePages.has(n) && !(n === currentPage && isPlaying)) release(n);
+        if (!keep.has(n) && !(n === currentPage && isPlaying)) release(n);
     }
 }
 function sizePages() {
@@ -692,6 +699,7 @@ window.buildPageContainers = function () {
 const baseRender = window.renderPageInto;
 window.renderPageInto = async function (n) {
     const fresh = pageDOM[n] && !pageDOM[n].rendered;
+    if (fresh) prune();                  // free what was scrolled past before decoding the next page
     await baseRender(n);
     if (fresh && pageDOM[n] && pageDOM[n].rendered) { paintStickyHighlightsOnPage(n); prune(); queueLayout(false); }
 };
