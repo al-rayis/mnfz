@@ -933,6 +933,27 @@
         .agent-quick-chip{padding:4px 10px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-sub);font:inherit;font-size:11.5px;cursor:pointer}
         .agent-quick-chip:hover{border-color:var(--m3-primary);color:var(--m3-primary)}
 
+        /* Dedicated Standalone Mnfz Agent Experience */
+        .agent-standalone{display:none;flex-direction:column;height:calc(100vh - 156px);min-height:460px;max-width:860px;width:100%;margin:0 auto;padding:6px 4px 12px;box-sizing:border-box}
+        .agent-standalone.show{display:flex}
+        .agent-top-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:0 0 12px;border-bottom:1px solid var(--m3-outline-variant)}
+        .agent-ctx-select{padding:6px 11px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface-container-low);color:var(--m3-text);font:inherit;font-size:12.5px;font-weight:600;max-width:230px}
+        .agent-feed{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding:18px 4px}
+        .agent-hero{margin:auto;text-align:center;max-width:540px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 12px}
+        .agent-hero h2{margin:0;font-size:24px;font-weight:700;color:var(--m3-text);letter-spacing:-0.01em}
+        .agent-hero p{margin:0;font-size:14px;color:var(--m3-sub);line-height:1.55}
+        .agent-starter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;margin-top:8px}
+        @media (max-width: 720px){.agent-starter-grid{grid-template-columns:1fr}}
+        .agent-starter-card{text-align:start;padding:12px 14px;border-radius:14px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface-container-low);color:var(--m3-text);font:inherit;font-size:12.5px;line-height:1.45;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
+        .agent-starter-card:hover{border-color:var(--m3-primary);transform:translateY(-1px)}
+        .agent-starter-card strong{display:block;font-size:13px;margin-bottom:3px;color:var(--m3-primary)}
+        .agent-composer-wrap{padding-top:10px}
+        .agent-composer{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;border-radius:999px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant);box-shadow:0 4px 18px rgba(15,23,42,.06)}
+        .agent-composer:focus-within{border-color:var(--m3-primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--m3-primary) 14%,transparent)}
+        .agent-composer input{flex:1;border:none;background:transparent;color:var(--m3-text);font:inherit;font-size:14px;outline:none;padding:6px 4px}
+        .agent-send-circle{width:38px;height:38px;border-radius:999px;border:none;background:var(--m3-primary);color:#fff;cursor:pointer;display:grid;place-items:center;flex-shrink:0}
+        .agent-send-circle:hover{filter:brightness(1.06)}
+
         /* ── Word overlay ── */
         .word-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:auto;z-index:3}
         .word-box{position:absolute;cursor:pointer;border-radius:2px;
@@ -5293,7 +5314,7 @@
                 <span class="m3-rail-lbl" id="railLblBooks">Books</span>
             </button>
 
-            <button class="m3-rail-dest" id="railDestSpaces" type="button" onclick="showLibraryHome();setLibraryFilter('spaces')">
+            <button class="m3-rail-dest" id="railDestSpaces" type="button" onclick="showLibraryHome();setLibraryFilter('agent')">
                 <span class="m3-rail-pill" style="overflow:visible">
                     <svg class="mnfz-bot-svg" width="24" height="26" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-3px">
                         <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
@@ -5306,7 +5327,7 @@
                         <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.5" stroke-linecap="round"/>
                     </svg>
                 </span>
-                <span class="m3-rail-lbl" id="railLblSpaces">Mnfz Agent</span>
+                <span class="m3-rail-lbl" id="railLblSpaces">Agent</span>
             </button>
 
             <button class="m3-rail-dest" id="railDestVoices" type="button" onclick="showLibraryHome();setLibraryFilter('voices')">
@@ -5379,11 +5400,26 @@
                 </div>
             </section>
 
-            <!-- Shelf 2.5: Mnfz Agent Workspaces (interactive agent + related PDFs + unified notes + deep links) -->
-            <section class="home-section" id="spacesHomeSection" aria-labelledby="spacesHomeTitle" style="display:none">
+            <!-- Shelf 2.5: Reading Workspaces (lives right on Home screen under Books) -->
+            <section class="home-section" id="spacesHomeSection" aria-labelledby="spacesHomeTitle">
                 <div class="section-heading">
-                    <div style="display:flex;align-items:center;gap:12px">
-                        <svg class="mnfz-bot-svg" width="34" height="37" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-4px">
+                    <div>
+                        <h2 id="spacesHomeTitle">Workspaces</h2>
+                        <p id="spacesHomeSub" style="margin:3px 0 0;font-size:13px;color:var(--m3-sub)">Group related books, papers, and anchored notes with direct links straight to any PDF page.</p>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                        <button type="button" class="m3-btn tonal sm" id="spacesOpenAgentBtn" onclick="setLibraryFilter('agent')">Open Agent</button>
+                        <button type="button" class="m3-btn filled sm" id="spacesNewBtn" onclick="promptCreateSpace()">+ New Workspace</button>
+                    </div>
+                </div>
+                <div id="spacesViewBody"></div>
+            </section>
+
+            <!-- Dedicated Standalone Mnfz Agent Canvas (distinct full-screen agent experience) -->
+            <section class="agent-standalone" id="agentStandaloneView" aria-label="Mnfz Agent">
+                <div class="agent-top-bar">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                        <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-4px">
                             <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                             <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                             <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
@@ -5394,20 +5430,29 @@
                             <g class="bot-eye-group"><circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/><circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/></g>
                             <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
                         </svg>
-                        <div>
-                            <h2 id="spacesHomeTitle">Mnfz Agent</h2>
-                            <p id="spacesHomeSub" style="margin:3px 0 0;font-size:13px;color:var(--m3-sub)">Your interactive agent workspaces — group books, chat or speak notes straight onto PDF chapters, and jump to any page in one click.</p>
-                        </div>
+                        <strong id="agentCanvasTitle" style="font-size:17px">Mnfz Agent</strong>
+                        <select id="agentContextSelect" class="agent-ctx-select" onchange="onAgentContextChange(this.value)" aria-label="Agent workspace context"></select>
                     </div>
-                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <button type="button" class="m3-btn text sm" id="agentClearChatBtn" onclick="clearStandaloneAgentChat()" title="New conversation">↺</button>
                         <button type="button" class="m3-btn tonal sm" id="agentConnectWhatsappBtn" onclick="openWhatsappConnectModal()" style="display:inline-flex;align-items:center;gap:6px">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#188038" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                             <span id="agentConnectWhatsappLbl">Connect WhatsApp</span>
                         </button>
-                        <button type="button" class="m3-btn filled sm" id="spacesNewBtn" onclick="promptCreateSpace()">+ New Workspace</button>
                     </div>
                 </div>
-                <div id="spacesViewBody"></div>
+                <div class="agent-feed" id="agentStandaloneFeed"></div>
+                <div class="agent-composer-wrap">
+                    <form class="agent-composer" onsubmit="event.preventDefault();sendStandaloneAgentMessage()">
+                        <button type="button" class="agent-mic-btn" id="agentStandaloneMicBtn" onclick="toggleStandaloneAgentVoice()" title="Speak a voice note to Mnfz Agent" aria-label="Voice input">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                        </button>
+                        <input id="agentStandaloneInput" type="text" dir="auto" placeholder="Message Mnfz Agent — e.g. 'Add a note to Chapter 6: ...' or ask about your books" />
+                        <button type="submit" class="agent-send-circle" id="agentStandaloneSendBtn" aria-label="Send message">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                        </button>
+                    </form>
+                </div>
             </section>
 
             <!-- Shelf 3: Saved Voice Profiles (shown in Voices view) -->
@@ -6714,9 +6759,9 @@ function spCoverMarkup(item) {
 
 function syncRailNavActive() {
     const map = {
-        railDestAll: libraryFilter === 'all' || libraryFilter === 'continue' || libraryFilter === 'arabic',
+        railDestAll: libraryFilter === 'all' || libraryFilter === 'continue' || libraryFilter === 'arabic' || libraryFilter === 'spaces',
         railDestBooks: libraryFilter === 'books',
-        railDestSpaces: libraryFilter === 'spaces',
+        railDestSpaces: libraryFilter === 'agent',
         railDestVoices: libraryFilter === 'voices',
     };
     Object.entries(map).forEach(([id, on]) => {
@@ -6730,7 +6775,6 @@ function renderFilterChips() {
     const chips = [
         { key: 'all', label: isAr ? 'الكل' : 'All' },
         { key: 'books', label: isAr ? 'الكتب' : 'Books' },
-        { key: 'spaces', label: isAr ? 'وكيل منفذ' : 'Mnfz Agent' },
         { key: 'continue', label: isAr ? 'قيد القراءة' : 'In Progress' },
         { key: 'voices', label: isAr ? 'الأصوات' : 'Voice Profiles' },
         { key: 'arabic', label: isAr ? 'العربية' : 'Arabic' },
@@ -6917,12 +6961,27 @@ function syncSpotifyInspectorAndPlayer() {
 function renderLibraryHome() {
     if (!libraryHome) return;
     renderFilterChips();
-    const isSpacesView = libraryFilter === 'spaces';
+    const isAgentView = libraryFilter === 'agent';
+    const isSpacesOnly = libraryFilter === 'spaces';
+    const showHomeWorkspaces = libraryFilter === 'all' || isSpacesOnly;
+
+    const homeHdr = libraryHome.querySelector('.m3-home-header');
+    const homeFooter = document.getElementById('homeTrustFooter');
+    const agentView = document.getElementById('agentStandaloneView');
     const spacesSec = document.getElementById('spacesHomeSection');
     const recentSec = document.getElementById('recentSection');
     const continueSec = document.getElementById('continueSection');
-    if (spacesSec) spacesSec.style.display = isSpacesView ? '' : 'none';
-    if (isSpacesView) {
+
+    if (homeHdr) homeHdr.style.display = isAgentView ? 'none' : '';
+    if (homeFooter) homeFooter.style.display = isAgentView ? 'none' : '';
+    if (agentView) agentView.classList.toggle('show', isAgentView);
+    if (spacesSec) spacesSec.style.display = (!isAgentView && showHomeWorkspaces) ? '' : 'none';
+
+    if (isAgentView) {
+        if (recentSec) recentSec.style.display = 'none';
+        if (continueSec) continueSec.style.display = 'none';
+        if (typeof renderStandaloneAgentView === 'function') renderStandaloneAgentView();
+    } else if (isSpacesOnly) {
         if (recentSec) recentSec.style.display = 'none';
         if (continueSec) continueSec.style.display = 'none';
         if (typeof renderSpacesView === 'function') renderSpacesView();
@@ -6931,6 +6990,7 @@ function renderLibraryHome() {
         const items = filteredLibraryItems();
         renderContinueShelf(items);
         renderRecentGrid(items);
+        if (showHomeWorkspaces && typeof renderSpacesView === 'function') renderSpacesView();
     }
     const query = (librarySearchInput?.value || '').trim().toLowerCase();
     const matchingVoices = (typeof vcStore !== 'undefined' && vcStore.profiles)
@@ -6938,7 +6998,7 @@ function renderLibraryHome() {
         : [];
     const vcSec = document.getElementById('voiceCloneHomeSection');
     if (vcSec) {
-        const showVoices = !isSpacesView && ((libraryFilter === 'voices') || (query.length > 0 && matchingVoices.length > 0));
+        const showVoices = !isAgentView && !isSpacesOnly && ((libraryFilter === 'voices') || (query.length > 0 && matchingVoices.length > 0));
         vcSec.style.display = showVoices ? '' : 'none';
     }
     if (typeof renderVcProfilesSection === 'function') renderVcProfilesSection();
@@ -10363,14 +10423,20 @@ function applyAppLang(lang) {
     setAttr('railUploadBtn', 'aria-label', isAr ? 'فتح كتاب PDF' : 'Open PDF Book');
     setTxt('railLblAll', isAr ? 'المكتبة' : 'Library');
     setTxt('railLblBooks', isAr ? 'الكتب' : 'Books');
-    setTxt('railLblSpaces', isAr ? 'وكيل منفذ' : 'Mnfz Agent');
+    setTxt('railLblSpaces', isAr ? 'الوكيل' : 'Agent');
     setTxt('railLblVoices', isAr ? 'الأصوات' : 'Voices');
-    setTxt('spacesHomeTitle', isAr ? 'وكيل منفذ' : 'Mnfz Agent');
+    setTxt('spacesHomeTitle', isAr ? 'مساحات القراءة' : 'Workspaces');
     setTxt('spacesHomeSub', isAr
-        ? 'مساحات عمل تفاعلية مع وكيلك — اجمع كتبك وأوراقك، تحدّث أو سجّل ملاحظات صوتية تُثبّت تلقائياً على الفصول، وانتقل لأي صفحة بضغطة واحدة.'
-        : 'Your interactive agent workspaces — group books, chat or speak notes straight onto PDF chapters, and jump to any page in one click.');
+        ? 'اجمع الكتب والأوراق المرتبطة وملاحظاتك مع روابط مباشرة تفتح أي صفحة PDF فوراً.'
+        : 'Group related books, papers, and anchored notes with direct links straight to any PDF page.');
+    setTxt('spacesOpenAgentBtn', isAr ? 'فتح الوكيل' : 'Open Agent');
     setTxt('spacesNewBtn', isAr ? '+ مساحة عمل جديدة' : '+ New Workspace');
-    setTxt('agentConnectWhatsappLbl', isAr ? 'ربط واتساب (Hermes)' : 'Connect WhatsApp');
+    setTxt('agentCanvasTitle', isAr ? 'وكيل منفذ' : 'Mnfz Agent');
+    setTxt('agentConnectWhatsappLbl', isAr ? 'ربط واتساب' : 'Connect WhatsApp');
+    const saInp = document.getElementById('agentStandaloneInput');
+    if (saInp) saInp.placeholder = isAr
+        ? 'تحدّث مع وكيل منفذ — مثلاً: «أضف ملاحظة للفصل 6: ...» أو اسأل عن كتبك'
+        : "Message Mnfz Agent — e.g. 'Add a note to Chapter 6: ...' or ask about your books";
     setTxt('railLblStudio', isAr ? 'الاستوديو' : 'Studio');
 
     // Center Library Canvas
@@ -14983,6 +15049,249 @@ async function sendAgentWorkspaceMessage(explicitText = '', fromVoice = false) {
         thread.push({ role: 'bot', text: isAr ? 'تعذر الاتصال بوكيل منفذ.' : 'Could not reach Mnfz Agent right now.' });
     }
     renderSpacesView(true);
+}
+
+/* ── Dedicated Standalone Mnfz Agent Experience ── */
+let _standaloneAgentCtx = ''; // '' = auto/all, 'space:<id>', or 'doc:<id>'
+let _standaloneAgentMsgs = [];
+let _standaloneVoiceRec = null;
+
+function clearStandaloneAgentChat() {
+    _standaloneAgentMsgs = [];
+    renderStandaloneAgentView(true);
+}
+
+function onAgentContextChange(val) {
+    _standaloneAgentCtx = val || '';
+    if (_standaloneAgentCtx.startsWith('space:')) {
+        const sid = _standaloneAgentCtx.slice(6);
+        _activeSpaceId = sid;
+        fetch(`/api/spaces/${encodeURIComponent(sid)}`, { credentials: 'same-origin', headers: _workspaceHeaders() })
+            .then(r => r.ok ? r.json() : null)
+            .then(d => { if (d && d.space) _activeSpaceDetail = d.space; })
+            .catch(() => {});
+    }
+}
+
+async function renderStandaloneAgentView(skipFetch = false) {
+    const feed = document.getElementById('agentStandaloneFeed');
+    const sel = document.getElementById('agentContextSelect');
+    if (!feed) return;
+    const isAr = document.documentElement.lang === 'ar';
+    if (!skipFetch) {
+        await fetchSpacesList();
+        if (_activeSpaceId && !_standaloneAgentCtx) _standaloneAgentCtx = 'space:' + _activeSpaceId;
+    }
+    if (sel) {
+        const docs = getAttachableSpaceDocs();
+        const opts = [`<option value="">${isAr ? 'كل مكتبتي ومساحاتي' : 'All Library & Workspaces'}</option>`];
+        for (const sp of (_spacesCache || [])) {
+            opts.push(`<option value="space:${esc(sp.id)}">${isAr ? 'مساحة: ' : 'Workspace: '}${esc(sp.name)}</option>`);
+        }
+        for (const d of docs) {
+            opts.push(`<option value="doc:${esc(d.id)}">PDF: ${esc((d.fileName || d.id).replace(/\.pdf$/i, ''))}</option>`);
+        }
+        sel.innerHTML = opts.join('');
+        sel.value = _standaloneAgentCtx || '';
+    }
+
+    if (!_standaloneAgentMsgs.length) {
+        feed.innerHTML = `
+            <div class="agent-hero">
+                <svg class="mnfz-bot-svg" width="56" height="60" viewBox="0 0 48 52" aria-hidden="true">
+                    <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
+                    <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
+                    <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                    <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g>
+                    <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g>
+                    <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
+                    <rect x="11.5" y="28" width="25" height="4.2" rx="2.1" fill="rgba(255,255,255,0.52)"/>
+                    <g class="bot-eye-group"><circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/><circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/></g>
+                    <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
+                </svg>
+                <h2>${isAr ? 'كيف يمكن لوكيل منفذ مساعدتك اليوم؟' : 'What are we reading or thinking through today?'}</h2>
+                <p>${isAr
+                    ? 'اطلب إضافة ملاحظة لأي فصل وسأثبّتها مباشرة على صفحة الـ PDF، ابحث داخل كتبك، أو اربطني بواتساب لإرسال ملاحظات صوتية في أي وقت.'
+                    : 'Ask me to pin a note straight onto any PDF chapter, synthesize ideas across your workspaces, or link me to WhatsApp for voice notes on the go.'}</p>
+                <div class="agent-starter-grid">
+                    <button type="button" class="agent-starter-card" onclick="prefillStandaloneAgent('${isAr ? 'أضف ملاحظة للفصل 6: ' : 'Add a note to Chapter 6: '}')">
+                        <strong>${isAr ? 'تثبيت ملاحظة على فصل' : 'Pin note to a chapter'}</strong>
+                        ${isAr ? '«أضف ملاحظة للفصل 6…» لتظهر مباشرة على هامش الـ PDF.' : '"Add a note to Chapter 6…" lands straight on the PDF margin.'}
+                    </button>
+                    <button type="button" class="agent-starter-card" onclick="sendStandaloneAgentMessage('${isAr ? 'لخّص أهم الأفكار والثغرات في ملاحظاتي الحالية.' : 'Summarize the key arguments and gaps across my current study notes.'}')">
+                        <strong>${isAr ? 'ربط أفكار ملاحظاتي' : 'Synthesize my notes'}</strong>
+                        ${isAr ? 'استخرج الأنماط والأسئلة النقدية عبر كتبك ومساحاتك.' : 'Find patterns, tensions, and next questions across your books.'}
+                    </button>
+                    <button type="button" class="agent-starter-card" onclick="openWhatsappConnectModal()">
+                        <strong>${isAr ? 'ربط واتساب (Hermes)' : 'Link to WhatsApp'}</strong>
+                        ${isAr ? 'أرسل ملاحظات صوتية من جوالك وثبّتها تلقائياً في منفذ.' : 'Chat or send voice notes from WhatsApp straight into Mnfz.'}
+                    </button>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    feed.innerHTML = _standaloneAgentMsgs.map(m => `
+        <div class="agent-msg ${m.role === 'user' ? 'user' : 'bot'}" dir="auto">
+            <div>${esc(m.text)}</div>
+            ${m.link ? `<div style="margin-top:7px"><button type="button" class="m3-btn tonal sm" onclick="openDocAtDeepLink('${esc(m.link.docId)}', ${Number(m.link.page || 1)}, '${esc(m.link.noteId || '')}')">${isAr ? `فتح صفحة ${m.link.page} ←` : `Open Page ${m.link.page} →`}</button></div>` : ''}
+        </div>
+    `).join('');
+    feed.scrollTop = feed.scrollHeight;
+}
+
+function prefillStandaloneAgent(prefix) {
+    const inp = document.getElementById('agentStandaloneInput');
+    if (!inp) return;
+    inp.value = prefix;
+    inp.focus();
+}
+
+function toggleStandaloneAgentVoice() {
+    const isAr = document.documentElement.lang === 'ar';
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const btn = document.getElementById('agentStandaloneMicBtn');
+    if (!SR) {
+        setStatus(isAr ? 'التعرف الصوتي غير مدعوم في هذا المتصفح — جرّب Chrome.' : 'Voice input requires Chrome or a browser with SpeechRecognition.', 'err');
+        return;
+    }
+    if (_standaloneVoiceRec) {
+        try { _standaloneVoiceRec.stop(); } catch (_) {}
+        _standaloneVoiceRec = null;
+        if (btn) btn.classList.remove('recording');
+        return;
+    }
+    const rec = new SR();
+    rec.lang = isAr ? 'ar-SA' : 'en-US';
+    rec.interimResults = false;
+    _standaloneVoiceRec = rec;
+    if (btn) btn.classList.add('recording');
+    rec.onresult = (ev) => {
+        const spoken = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+        if (spoken) sendStandaloneAgentMessage(spoken, true);
+    };
+    rec.onerror = () => { if (btn) btn.classList.remove('recording'); _standaloneVoiceRec = null; };
+    rec.onend = () => { if (btn) btn.classList.remove('recording'); _standaloneVoiceRec = null; };
+    rec.start();
+}
+
+async function sendStandaloneAgentMessage(explicitText = '', fromVoice = false) {
+    const isAr = document.documentElement.lang === 'ar';
+    const inp = document.getElementById('agentStandaloneInput');
+    const raw = (explicitText || (inp ? inp.value : '') || '').trim();
+    if (!raw) return;
+    if (inp) inp.value = '';
+
+    _standaloneAgentMsgs.push({ role: 'user', text: raw });
+    renderStandaloneAgentView(true);
+
+    // Resolve active space or document context
+    let spaceId = '';
+    let docId = '';
+    let spaceDetail = null;
+    if (_standaloneAgentCtx.startsWith('space:')) {
+        spaceId = _standaloneAgentCtx.slice(6);
+        try {
+            const r = await fetch(`/api/spaces/${encodeURIComponent(spaceId)}`, { credentials: 'same-origin', headers: _workspaceHeaders() });
+            if (r.ok) { const d = await r.json(); spaceDetail = d.space; }
+        } catch (_) {}
+        docId = (spaceDetail && spaceDetail.docs && spaceDetail.docs[0] && spaceDetail.docs[0].doc_id) || '';
+    } else if (_standaloneAgentCtx.startsWith('doc:')) {
+        docId = _standaloneAgentCtx.slice(4);
+    }
+    if (!docId) {
+        const attachable = getAttachableSpaceDocs();
+        docId = currentDocId || (attachable[0] && attachable[0].id) || '';
+    }
+
+    // 1. Natural-language chapter/page note pinning -> saves straight to PDF margin!
+    const noteIntentRe = /(?:add|pin|save|put|write|create)\s+(?:a\s+)?note|(?:أضف|ثبّت|ثبت|سجّل|سجل|اكتب)\s+ملاحظة/i;
+    const targetMatch = raw.match(/(?:chapter|ch\.?|section|part|page|p\.?|الفصل|الباب|صفحة)\s*([0-9٠-٩]+(?:\.[0-9٠-٩]+)?|one|two|three|four|five|six|seven|eight|nine|ten|الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)/i);
+    if (noteIntentRe.test(raw)) {
+        if (!docId) {
+            _standaloneAgentMsgs.push({
+                role: 'bot',
+                text: isAr
+                    ? 'افتح ملف PDF أولاً (أو اختر مساحة عمل من القائمة أعلاه) حتى أتمكن من تثبيت الملاحظة على الصفحة المناسبة.'
+                    : 'Open a PDF first (or select a Workspace in the context menu above) so I know which document to pin that note onto.',
+            });
+            renderStandaloneAgentView(true);
+            return;
+        }
+        const targetRaw = targetMatch ? targetMatch[0].trim() : '';
+        const isPageTarget = /^(?:page|p\.?|صفحة)/i.test(targetRaw);
+        const arToEn = s => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+        const purePage = isPageTarget ? (parseInt(arToEn(targetMatch[1]), 10) || 1) : null;
+        let noteBody = raw;
+        const colonIdx = raw.indexOf(':');
+        if (colonIdx > 0 && colonIdx < raw.length - 2) noteBody = raw.slice(colonIdx + 1).trim();
+        else noteBody = raw.replace(noteIntentRe, '').replace(targetRaw, '').replace(/^(?:to|on|for|about|in|على|في|عن|لـ|ل)\s+/i, '').trim() || raw;
+        try {
+            const res = await fetch('/api/notes', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: _workspaceHeaders(),
+                body: JSON.stringify({
+                    doc_id: docId,
+                    space_id: spaceId,
+                    page: purePage,
+                    chapter_hint: purePage ? '' : targetRaw,
+                    text: noteBody,
+                    source: fromVoice ? 'voice_note' : 'agent',
+                }),
+            });
+            if (res.ok) {
+                const data = await res.json();
+                const pg = data.note ? data.note.page : 1;
+                const ch = data.resolved_chapter ? ` (${data.resolved_chapter})` : (targetRaw ? ` (${targetRaw})` : '');
+                _standaloneAgentMsgs.push({
+                    role: 'bot',
+                    text: isAr
+                        ? `تم تثبيت ملاحظتك على صفحة ${pg}${ch} ومزامنتها مباشرة مع هامش الـ PDF.`
+                        : `Done! I pinned your note straight to Page ${pg}${ch} and synced it onto your PDF margin.`,
+                    link: { docId, page: pg, noteId: data.note ? data.note.id : '' },
+                });
+                renderStandaloneAgentView(true);
+                return;
+            }
+        } catch (_) {}
+    }
+
+    // 2. Conversational coaching / synthesis across active workspace or library notes
+    try {
+        let notesList = [];
+        try {
+            const q = spaceId ? `?space_id=${encodeURIComponent(spaceId)}` : (docId ? `?doc_id=${encodeURIComponent(docId)}` : '');
+            const nr = await fetch(`/api/notes${q}`, { credentials: 'same-origin', headers: _workspaceHeaders() });
+            if (nr.ok) { const nd = await nr.json(); notesList = Array.isArray(nd.notes) ? nd.notes : []; }
+        } catch (_) {}
+        const ctxName = (spaceDetail && spaceDetail.name) || (currentFileName || 'Mnfz Library');
+        const res = await fetch('/study-buddy/chat', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({
+                message: raw,
+                paragraph: `Mnfz Agent context: ${ctxName}. Active documents: ${getAttachableSpaceDocs().map(d => d.fileName).join(', ') || 'None'}.`,
+                page_text: notesList.slice(0, 15).map(n => `[Page ${n.page}] ${n.text}`).join('\n'),
+                doc_title: ctxName,
+                page: 1,
+                notes: notesList.slice(0, 12).map(n => ({ page: n.page, quote: n.chapter_hint || n.quote || '', text: n.text || '' })),
+                history: _standaloneAgentMsgs.slice(-8).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })),
+                lang: isAr ? 'ar' : 'en',
+                mode: 'socratic',
+            }),
+        });
+        const data = await res.json();
+        _standaloneAgentMsgs.push({
+            role: 'bot',
+            text: (data && data.reply) || (isAr ? 'لم أتمكن من الرد الآن، حاول مرة أخرى.' : 'I could not generate a reply right now — please try again.'),
+        });
+    } catch (_) {
+        _standaloneAgentMsgs.push({ role: 'bot', text: isAr ? 'تعذر الاتصال بوكيل منفذ.' : 'Could not reach Mnfz Agent right now.' });
+    }
+    renderStandaloneAgentView(true);
 }
 
 async function handleStartupDeepLink() {
