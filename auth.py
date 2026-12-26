@@ -1885,8 +1885,10 @@ def query_kg_subgraph(
                 (owner_key,),
             ).fetchall()
 
-        ents_by_id = {r["id"]: _serialize_kg_entity(r) for r in all_ent_rows}
-        edges_all = [_serialize_kg_edge(r) for r in all_edge_rows if r["from_id"] in ents_by_id and r["to_id"] in ents_by_id]
+        gone = ("dismissed", "hidden")          # the reader put these away
+        ents_by_id = {r["id"]: _serialize_kg_entity(r) for r in all_ent_rows if r["status"] not in gone}
+        edges_all = [_serialize_kg_edge(r) for r in all_edge_rows
+                     if r["status"] not in gone and r["from_id"] in ents_by_id and r["to_id"] in ents_by_id]
 
         # No filter -> return most recent compact graph slice
         if not (query or doc_id or entity_id):

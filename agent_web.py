@@ -148,15 +148,85 @@ def retired_link():
     return JSONResponse({"error": "Retired. Use Connect an Assistant in Mnfz."}, status_code=410, headers=_NO_STORE)
 
 
+class ReviewRequest(BaseModel):
+    action: str
+    text: str = ""
+
+
+MNJM = {"ideas": ("kg_entities", "idea"), "connections": ("kg_edges", "connection")}
+_MNJM_STATES = {"verify": "verified", "hide": "hidden", "restore": "proposed", "dismiss": "dismissed"}
+
+
+def _mnjm_item(owner: str, kind: str, item_id: str) -> dict:
+    if kind not in MNJM:
+        raise ApiError("NOT_FOUND")
+    conn = auth.get_db()
+    try:
+        row = conn.execute(f"SELECT * FROM {MNJM[kind][0]} WHERE id=? AND owner_key=?", (item_id, owner)).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise ApiError("NOT_FOUND")
+    return dict(row)
+
+
+@router.get("/user/mnjm/{kind}/{item_id}/sources")
+def mnjm_sources(kind: str, item_id: str, request: Request, authorization: str | None = Header(None)):
+    owner = f"u:{require_user(request, authorization)['id']}"
+    item = _mnjm_item(owner, kind, item_id)
+    conn = auth.get_db()
+    try:
+        rows = conn.execute("SELECT * FROM kg_evidence WHERE owner_key=? AND target_kind=? AND target_id=? "
+                            "ORDER BY created_at, id LIMIT 20", (owner, MNJM[kind][1], item_id)).fetchall()
+    finally:
+        conn.close()
+    titles = identity.owned_docs(owner)
+    out = [{"quote": json.loads(r["anchor_json"]).get("quote", ""), "doc_id": r["doc_id"], "page": r["page_num"],
+            "title": titles.get(r["doc_id"], ""), "author": r["actor_label"], "available": r["doc_id"] in titles}
+           for r in rows]
+    if not out and item.get("doc_id"):          # ideas saved before sources were recorded
+        out = [{"quote": item.get("quote") or "", "doc_id": item["doc_id"], "page": item.get("page_num") or 1,
+                "title": titles.get(item["doc_id"], ""), "author": item.get("source_agent") or "",
+                "available": item["doc_id"] in titles}]
+    return JSONResponse({"sources": out, "review": item["status"]}, headers=_NO_STORE)
+
+
+@router.get("/user/mnjm/hidden")
+def mnjm_hidden(request: Request, authorization: str | None = Header(None)):
+    owner = f"u:{require_user(request, authorization)['id']}"
+    conn = auth.get_db()
+    try:
+        rows = conn.execute("SELECT id, name, status FROM kg_entities WHERE owner_key=? AND status IN "
+                            "('hidden','dismissed') ORDER BY updated_at DESC LIMIT 100", (owner,)).fetchall()
+    finally:
+        conn.close()
+    return JSONResponse({"ideas": [dict(r) for r in rows]}, headers=_NO_STORE)
+
+
+@router.post("/user/mnjm/{kind}/{item_id}/review")
+def mnjm_review(kind: str, item_id: str, req: ReviewRequest, request: Request,
+                authorization: str | None = Header(None)):
+    """Only the signed-in reader decides what stays. Attribution and sources are kept."""
+    user = require_user(request, authorization)
+    owner = f"u:{user['id']}"
+    _mnjm_item(owner, kind, item_id)
+    state = _MNJM_STATES.get(req.action)
+    if not state:
+        raise ApiError("INVALID_INPUT", "Unknown action.")
+    table, label = MNJM[kind]
+    with identity.write_tx() as conn:
+        now = time.time()
+        conn.execute(f"UPDATE {table} SET status=?, updated_at=? WHERE id=? AND owner_key=?",
+                     (state, now, item_id, owner))
+        conn.execute("INSERT INTO annotation_reviews VALUES (?,?,?,?,?,?)", (owner, item_id, req.action, now, user["id"], 1))
+        sync.record_change(conn, owner, f"kg_{label}", item_id)
+    return {"ok": True, "review": state}
+
+
 @router.get("/user/changes")
 def user_changes(request: Request, after: int = 0, limit: int = 100, authorization: str | None = Header(None)):
     user = require_user(request, authorization)
     return JSONResponse(sync.changes(f"u:{user['id']}", after, limit), headers=_NO_STORE)
-
-
-class ReviewRequest(BaseModel):
-    action: str
-    text: str = ""
 
 
 @router.post("/user/notes/{note_id}/review")

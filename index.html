@@ -15710,10 +15710,10 @@ function renderKgModal() {
         ? `<div class="space-panel" style="padding:12px 14px;gap:8px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
                 <span class="kg-chip"><span class="kg-chip-dot" style="background:${kgColorForType(selected.type)}"></span>${esc(selected.type)}</span>
-                <span style="font-size:11px;color:var(--m3-sub)">${esc(selected.source_agent)} · ${Math.round((selected.confidence || 0.9) * 100)}%</span>
+                <span style="font-size:11px;color:var(--m3-sub)">${esc(selected.source_agent)}</span>
             </div>
             <strong style="font-size:15px" dir="auto">${esc(selected.name)}</strong>
-            ${selected.aliases && selected.aliases.length ? `<div style="font-size:11.5px;color:var(--m3-muted)">Aliases: ${esc(selected.aliases.join(', '))}</div>` : ''}
+            ${selected.aliases && selected.aliases.length ? `<div style="font-size:11.5px;color:var(--m3-muted)">${isAr ? 'أسماء أخرى' : 'Other names'}: ${esc(selected.aliases.join('، '))}</div>` : ''}
             ${selected.summary ? `<div style="font-size:12.5px;color:var(--m3-text);line-height:1.5" dir="auto">${esc(selected.summary)}</div>` : ''}
             <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">
                 ${selected.doc_id ? `<button type="button" class="m3-btn tonal sm" onclick="closeKgModal();openDocAtDeepLink('${esc(selected.doc_id)}', ${Number(selected.page || 1)})">${isAr ? `صفحة ${selected.page || 1} ←` : `Open Page ${selected.page || 1} →`}</button>` : ''}
@@ -16209,6 +16209,7 @@ async function submitKgImport(e) {
 <script src="/ui/connect.js"></script>
 <script src="/ui/reader.js"></script>
 <script src="/ui/sync.js"></script>
+<script src="/ui/mnjm.js"></script>
 <script>
 document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-wa-copy]');

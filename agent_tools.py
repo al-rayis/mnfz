@@ -460,6 +460,8 @@ def _visible_entities(p: Principal, space_id: str) -> dict[str, dict]:
             continue
         if space_id and row["space_id"] not in ("", space_id):
             continue
+        if row["status"] in ("dismissed", "hidden"):      # the reader put it away
+            continue
         row["_summary_visible"] = own_source or general
         out[row["id"]] = row
     return out
@@ -485,7 +487,7 @@ def kg_query(p: Principal, args: dict) -> dict:
             t in f"{visible[k]['name']} {visible[k]['aliases_json']} "
                  f"{visible[k]['summary'] if visible[k]['_summary_visible'] else ''}".casefold() for t in terms)}
     edges = [e for e in _rows("SELECT * FROM kg_edges WHERE owner_key=? ORDER BY updated_at DESC", (p.owner_key,))
-             if e["from_id"] in visible and e["to_id"] in visible and (not e["doc_id"] or e["doc_id"] in p.docs)]
+             if e["from_id"] in visible and e["to_id"] in visible and e["status"] not in ("dismissed", "hidden") and (not e["doc_id"] or e["doc_id"] in p.docs)]
     chosen, frontier = list(sorted(seeds, key=lambda k: -visible[k]["updated_at"])), set(seeds)
     for _ in range(args.get("hops", 1)):
         nxt = {e["to_id"] for e in edges if e["from_id"] in frontier} | \
