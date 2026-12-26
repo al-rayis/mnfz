@@ -4321,8 +4321,8 @@
             right: auto !important;
             bottom: calc(14px + env(safe-area-inset-bottom)) !important;
             transform: translateX(-50%) !important;
-            width: auto !important;
-            max-width: calc(100vw - 24px) !important;
+            width: max-content !important;
+            max-width: calc(100vw - 20px) !important;
             height: 50px !important;
             padding: 0 14px !important;
             border-radius: 999px !important;
@@ -4332,10 +4332,13 @@
             -webkit-backdrop-filter: blur(12px) !important;
             box-shadow: var(--m3-shadow-pop) !important;
             display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
             align-items: center !important;
             justify-content: center !important;
             gap: 10px !important;
             opacity: 0.68 !important;
+            white-space: nowrap !important;
         }
         body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-left,
         body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-scrubber-row,
@@ -4950,6 +4953,9 @@
                 bottom: calc(74px + env(safe-area-inset-bottom));
                 width: 42px;
                 height: 42px;
+            }
+            body.reader-active.player-reveal .rad-dial {
+                bottom: calc(146px + env(safe-area-inset-bottom));
             }
             html[dir="rtl"] .rad-dial { left: auto; right: 14px; }
             .rad-ring { width: 42px; height: 42px; min-width: 42px; }
