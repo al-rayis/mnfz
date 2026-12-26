@@ -46,8 +46,14 @@ import kokoro_voice
 import tinyvoca_voice
 import voice_clone
 import study_buddy
+import agent_web
+import anchors
 import auth
+import identity
+from anchors import (_BIDI_CONTROL_RE, _fix_reversed_lam_alef, _is_reversed_lam_alef, clean_extracted_text,
+                     join_extracted_tokens, normalize_arabic_text)
 import synth_pipeline as pipeline
+from errors import ApiError
 
 if not DESKTOP:
     auth.init_db()
@@ -85,9 +91,6 @@ MODELS_DIR = os.path.abspath("models")
 CACHE_DIR  = os.path.abspath(os.environ.get("AUDIO_CACHE_DIR", "audio_cache"))
 os.makedirs(CACHE_DIR, exist_ok=True)
 
-_BIDI_CONTROL_RE = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
-_NO_SPACE_BEFORE = set("،؛؟!,.:)]}»…٪%")
-_NO_SPACE_AFTER = set("([{«")
 # Privacy: the render cache holds raw PDF bytes only long enough to rasterize
 # page images. Each entry tracks the set of client session-ids (mnfz_sid cookie)
 # that uploaded that exact PDF, so /page-image only serves bytes back to the
@@ -339,6 +342,9 @@ def _voice_owner(request: Request, authorization: str | None = None, *, mint: bo
         payload = auth.verify_app_token(authorization[7:])
         if payload and payload.get("sub"):
             return f"u_{payload['sub']}", None
+    user = agent_web.session_user(request)
+    if user:
+        return f"u_{user['id']}", None
     sid = _client_sid(request)
     if sid:
         return f"s_{sid}", None
@@ -346,40 +352,6 @@ def _voice_owner(request: Request, authorization: str | None = None, *, mint: bo
         new_sid = uuid.uuid4().hex
         return f"s_{new_sid}", new_sid
     return _ANON_EMPTY_OWNER, None
-
-def normalize_arabic_text(text: str) -> str:
-    """Convert Arabic Presentation Forms (U+FB50-FDFF, U+FE70-FEFF) into standard
-    Arabic letters (U+0600-06FF) while leaving Latin/math symbols untouched."""
-    if not text:
-        return ""
-    if not any((0xFB50 <= ord(ch) <= 0xFDFF) or (0xFE70 <= ord(ch) <= 0xFEFF) for ch in text):
-        return unicodedata.normalize("NFC", text)
-    out = []
-    for ch in text:
-        cp = ord(ch)
-        if (0xFB50 <= cp <= 0xFDFF) or (0xFE70 <= cp <= 0xFEFF):
-            out.append(unicodedata.normalize("NFKC", ch))
-        else:
-            out.append(ch)
-    return unicodedata.normalize("NFC", "".join(out))
-
-
-def clean_extracted_text(text: str) -> str:
-    return _BIDI_CONTROL_RE.sub("", normalize_arabic_text(text or "")).strip()
-
-def join_extracted_tokens(tokens: list[str]) -> str:
-    cleaned = [clean_extracted_text(token) for token in tokens]
-    cleaned = [token for token in cleaned if token]
-    if not cleaned:
-        return ""
-
-    out = cleaned[0]
-    for token in cleaned[1:]:
-        if token[0] in _NO_SPACE_BEFORE or out[-1] in _NO_SPACE_AFTER:
-            out += token
-        else:
-            out += " " + token
-    return out
 
 def _piper_worker(model_path: str) -> pipeline.PiperWorker | None:
     if os.environ.get("PIPER_WARM", "1") == "0":
@@ -507,48 +479,14 @@ _scheduler = pipeline.Scheduler(_render_job, _env_int("SYNTH_CONCURRENCY", 2), S
 
 # ── Auth Routes ───────────────────────────────────────────────────────────────
 
-class GoogleAuthRequest(BaseModel):
-    credential: str
-    nonce: str = ""
-
-@app.post("/auth/google")
-async def google_auth(req: GoogleAuthRequest):
-    payload = auth.verify_google_token(req.credential)
-    if payload is None:
-        return JSONResponse({"error": "Invalid Google token"}, status_code=401)
-
-    # Verify nonce if provided
-    if req.nonce and payload.get("nonce") != req.nonce:
-        return JSONResponse({"error": "Nonce mismatch"}, status_code=401)
-
-    user = auth.get_or_create_user(payload)
-    token = auth.create_app_token(user)
-    return {
-        "token": token,
-        "user": {
-            "id": user["id"],
-            "email": user["email"],
-            "name": user["name"],
-            "picture": user.get("picture", ""),
-        },
-    }
-
-def _require_user(authorization: str | None) -> dict:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Missing token")
-    payload = auth.verify_app_token(authorization[7:])
-    if payload is None:
-        raise HTTPException(status_code=401, detail="Invalid or expired token")
-    return payload
-
-@app.get("/auth/me")
-async def get_me(authorization: str | None = Header(None)):
-    user = _require_user(authorization)
-    return {"user": user}
+def _require_user(request: Request, authorization: str | None) -> dict:
+    """Signed-in reader, as {"sub": id, ...} for the /user routes."""
+    user = agent_web.require_user(request, authorization)
+    return {**user, "sub": str(user["id"])}
 
 @app.get("/user/docs")
-async def list_user_docs(authorization: str | None = Header(None)):
-    user = _require_user(authorization)
+async def list_user_docs(request: Request, authorization: str | None = Header(None)):
+    user = _require_user(request, authorization)
     docs = auth.get_user_docs(int(user["sub"]))
     return {"docs": docs}
 
@@ -559,8 +497,8 @@ class SaveDocRequest(BaseModel):
     file_size: int = 0
 
 @app.post("/user/docs")
-async def save_user_doc(req: SaveDocRequest, authorization: str | None = Header(None)):
-    user = _require_user(authorization)
+async def save_user_doc(req: SaveDocRequest, request: Request, authorization: str | None = Header(None)):
+    user = _require_user(request, authorization)
     auth.save_user_doc(int(user["sub"]), req.doc_id, req.filename,
                        req.page_count, req.file_size)
     return {"ok": True}
@@ -590,8 +528,8 @@ async def get_user_doc_file(doc_id: str, request: Request, authorization: str | 
 
 
 @app.delete("/user/docs/{doc_id}")
-async def delete_user_doc_route(doc_id: str, authorization: str | None = Header(None)):
-    user = _require_user(authorization)
+async def delete_user_doc_route(doc_id: str, request: Request, authorization: str | None = Header(None)):
+    user = _require_user(request, authorization)
     auth.delete_user_doc(int(user["sub"]), doc_id)
     return {"ok": True}
 
@@ -601,15 +539,15 @@ class SaveProgressRequest(BaseModel):
     scroll_offset: float = 0
 
 @app.post("/user/progress")
-async def save_progress(req: SaveProgressRequest, authorization: str | None = Header(None)):
-    user = _require_user(authorization)
+async def save_progress(req: SaveProgressRequest, request: Request, authorization: str | None = Header(None)):
+    user = _require_user(request, authorization)
     auth.save_reading_progress(int(user["sub"]), req.doc_id,
                                req.current_page, req.scroll_offset)
     return {"ok": True}
 
 @app.get("/user/progress/{doc_id}")
-async def get_progress(doc_id: str, authorization: str | None = Header(None)):
-    user = _require_user(authorization)
+async def get_progress(doc_id: str, request: Request, authorization: str | None = Header(None)):
+    user = _require_user(request, authorization)
     progress = auth.get_reading_progress(int(user["sub"]), doc_id)
     return {"progress": progress}
 
@@ -621,14 +559,14 @@ class SavePreferencesRequest(BaseModel):
     lang: str = "ar"
 
 @app.post("/user/preferences")
-async def save_prefs(req: SavePreferencesRequest, authorization: str | None = Header(None)):
-    user = _require_user(authorization)
+async def save_prefs(req: SavePreferencesRequest, request: Request, authorization: str | None = Header(None)):
+    user = _require_user(request, authorization)
     auth.save_preferences(int(user["sub"]), req.voice, req.engine, req.theme, req.lang)
     return {"ok": True}
 
 @app.get("/user/preferences")
-async def get_prefs(authorization: str | None = Header(None)):
-    user = _require_user(authorization)
+async def get_prefs(request: Request, authorization: str | None = Header(None)):
+    user = _require_user(request, authorization)
     prefs = auth.get_preferences(int(user["sub"]))
     return {"preferences": prefs}
 
@@ -636,23 +574,15 @@ async def get_prefs(authorization: str | None = Header(None)):
 # ── Spaces, Chapters & Synced Anchored Notes (Phase 1) ───────────────────────
 
 def _workspace_owner(request: Request, authorization: str | None = None, *, mint: bool = True) -> tuple[str, str | None]:
-    """Resolve owner_key for Mnfz Agent Workspaces, Chapters, Notes & Search.
-    Supports Desktop ('local'), Personal Agent API Tokens ('mnfz_pat_...'),
-    signed-in Google JWT ('u:<id>'), and anonymous Cloud sessions ('s:<mnfz_sid>')."""
+    """Owner of reader data: desktop ('local'), signed-in account ('u:<id>') or guest ('s:<sid>').
+    Assistant credentials never reach this function: see agent_web._guard."""
     if DESKTOP:
         return "local", None
-    raw_bearer = ""
+    user = agent_web.session_user(request)
+    if user:
+        return f"u:{user['id']}", None
     if authorization and authorization.startswith("Bearer "):
-        raw_bearer = authorization[7:].strip()
-    x_tok = (request.headers.get("x-mnfz-token") or "").strip()
-    pat = raw_bearer if raw_bearer.startswith("mnfz_pat_") else (x_tok if x_tok.startswith("mnfz_pat_") else "")
-    if pat:
-        pat_owner = auth.resolve_agent_token_owner(pat)
-        if pat_owner:
-            return pat_owner, None
-        raise HTTPException(status_code=401, detail="Invalid or revoked Mnfz Agent token")
-    if raw_bearer:
-        payload = auth.verify_app_token(raw_bearer)
+        payload = auth.verify_app_token(authorization[7:].strip())
         if payload and payload.get("sub"):
             return f"u:{payload['sub']}", None
     sid = _client_sid(request)
@@ -864,30 +794,6 @@ async def api_sync_notes(req: SyncNotesRequest, request: Request, authorization:
         )
     merged = auth.list_anchored_notes(owner, doc_id=req.doc_id)
     return _attach_sid_if_minted({"ok": True, "notes": merged}, request, minted)
-
-
-class CreateAgentTokenRequest(BaseModel):
-    label: str = "WhatsApp / Hermes Agent"
-
-
-@app.get("/api/agent/tokens")
-async def api_list_agent_tokens(request: Request, authorization: str | None = Header(None)):
-    owner, minted = _workspace_owner(request, authorization, mint=True)
-    return _attach_sid_if_minted({"tokens": auth.list_agent_tokens(owner)}, request, minted)
-
-
-@app.post("/api/agent/tokens")
-async def api_create_agent_token(req: CreateAgentTokenRequest, request: Request, authorization: str | None = Header(None)):
-    owner, minted = _workspace_owner(request, authorization, mint=True)
-    tok = auth.create_agent_token(owner, label=req.label)
-    return _attach_sid_if_minted({"ok": True, "token": tok}, request, minted)
-
-
-@app.delete("/api/agent/tokens/{token_id}")
-async def api_revoke_agent_token(token_id: str, request: Request, authorization: str | None = Header(None)):
-    owner, minted = _workspace_owner(request, authorization, mint=True)
-    ok = auth.revoke_agent_token(owner, token_id)
-    return _attach_sid_if_minted({"ok": ok}, request, minted)
 
 
 @app.get("/api/spaces/{space_id}/search")
@@ -1181,1134 +1087,6 @@ async def api_whatsapp_webhook_incoming(request: Request):
 
 
 # ── Universal 1-Link Agent Gateway & Remote MCP Server (/mcp & /mcp/{token}) ──
-
-_MCP_SECURITY_HEADERS = {
-    "Cache-Control": "no-store, no-cache, must-revalidate",
-    "Referrer-Policy": "no-referrer",
-    "X-Robots-Tag": "noindex, nofollow",
-}
-
-_MCP_TOOLS = [
-    {
-        "name": "mnfz_list_workspaces",
-        "description": "List all of the user's Mnfz Agent Workspaces (Spaces) and known PDFs with document and note counts.",
-        "inputSchema": {"type": "object", "properties": {}},
-    },
-    {
-        "name": "mnfz_get_workspace",
-        "description": "Get all attached PDFs and all saved notes inside a specific Mnfz Workspace, including direct clickable page links.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"space_id": {"type": "string", "description": "Workspace ID (e.g. sp_...)"}},
-            "required": ["space_id"],
-        },
-    },
-    {
-        "name": "mnfz_search_knowledge",
-        "description": "Search across all PDFs and notes in Mnfz (or inside one workspace) and return matching excerpts with direct Mnfz page links.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "Search keywords or phrase (English or Arabic)"},
-                "space_id": {"type": "string", "description": "Optional workspace ID to scope the search"},
-                "limit": {"type": "integer", "description": "Max results (default 10, max 25)"},
-            },
-            "required": ["query"],
-        },
-    },
-    {
-        "name": "mnfz_read_pdf_pages",
-        "description": "Read extracted text from specific pages (1-15 pages per call) of a PDF stored in Mnfz.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "doc_id": {"type": "string", "description": "Document ID"},
-                "start_page": {"type": "integer", "description": "First page number (1-indexed)", "default": 1},
-                "end_page": {"type": "integer", "description": "Last page number (1-indexed)", "default": 5},
-            },
-            "required": ["doc_id"],
-        },
-    },
-    {
-        "name": "mnfz_get_chapters",
-        "description": "Get the extracted Table of Contents / chapter-to-page map for a PDF in Mnfz.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {"doc_id": {"type": "string", "description": "Document ID"}},
-            "required": ["doc_id"],
-        },
-    },
-    {
-        "name": "mnfz_pin_note",
-        "description": "Pin a sticky note directly onto a PDF page or chapter (auto-resolves English & Arabic chapter names like 'Chapter 6' or 'الفصل السادس') so it appears on the user's PDF margin in Mnfz. Returns a direct clickable link.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "doc_id": {"type": "string", "description": "Document ID (if omitted, uses the user's most recent document)"},
-                "space_id": {"type": "string", "description": "Optional Workspace ID"},
-                "page": {"type": "integer", "description": "Explicit page number (optional if chapter_hint is provided)"},
-                "chapter_hint": {"type": "string", "description": "Chapter or section title/number (e.g. 'Chapter 6', '7.3 Answers', 'الفصل السادس')"},
-                "text": {"type": "string", "description": "Note body to save onto the PDF margin"},
-                "quote": {"type": "string", "description": "Optional short excerpt quote from the PDF"},
-                "tag": {"type": "string", "description": "Optional lens tag: claim, evidence, critique, question, method"},
-                "agent_name": {"type": "string", "description": "Name of the collaborating client or agent"},
-            },
-            "required": ["text"],
-        },
-    },
-    {
-        "name": "mnfz_list_notes",
-        "description": "List saved notes across Mnfz, optionally filtered by doc_id or space_id, with clickable page links.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "doc_id": {"type": "string"},
-                "space_id": {"type": "string"},
-            },
-        },
-    },
-    {
-        "name": "mnfz_get_ontology",
-        "description": "Get the compact Mnfz bridging ontology (~150 tokens): allowed entity types, allowed relation types, user custom types, and provenance governance rules. Call this once before writing to the Knowledge Graph.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "space_id": {"type": "string", "description": "Optional workspace ID to include workspace-specific custom ontology rules"},
-            },
-        },
-    },
-    {
-        "name": "mnfz_kg_upsert_entity",
-        "description": "Add or enrich a canonical entity in Mnfz's shared Knowledge Graph (validated against the ontology, with automatic alias deduplication so collaborating agents enrich the same node instead of duplicating).",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "name": {"type": "string", "description": "Canonical entity name (e.g. 'ORAFT', 'Bridging Ontology')"},
-                "entity_type": {"type": "string", "description": "Valid ontology entity type (e.g. Concept, Claim, Evidence, Method, Question, Document, Note, or custom)"},
-                "summary": {"type": "string", "description": "Concise 1-2 sentence synthesis"},
-                "aliases": {"type": "array", "items": {"type": "string"}, "description": "Alternative names/acronyms for cross-agent deduplication"},
-                "space_id": {"type": "string"},
-                "doc_id": {"type": "string", "description": "Source PDF doc_id for provenance"},
-                "page": {"type": "integer", "description": "Source PDF page number"},
-                "quote": {"type": "string", "description": "Optional short grounding quote"},
-                "source_agent": {"type": "string", "description": "Collaborating client or agent name"},
-                "confidence": {"type": "number", "description": "0.0 to 1.0"},
-            },
-            "required": ["name", "entity_type"],
-        },
-    },
-    {
-        "name": "mnfz_kg_add_relation",
-        "description": "Connect two entities in Mnfz's Knowledge Graph with an ontology-validated directed edge (e.g. SUPPORTS, CONTRADICTS, DEFINES, CRITIQUES) plus PDF page provenance. Accepts entity IDs or names (auto-resolves aliases).",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "from_entity": {"type": "string", "description": "Source entity ID (kge_...) or canonical name"},
-                "relation_type": {"type": "string", "description": "Valid ontology relation (DEFINES, SUPPORTS, CONTRADICTS, EXTENDS, USES_METHOD, ANSWERS, CRITIQUES, MENTIONED_IN, or custom)"},
-                "to_entity": {"type": "string", "description": "Target entity ID (kge_...) or canonical name"},
-                "from_type": {"type": "string", "description": "Entity type if from_entity needs to be created (default Concept)"},
-                "to_type": {"type": "string", "description": "Entity type if to_entity needs to be created (default Concept)"},
-                "evidence_text": {"type": "string", "description": "Short rationale/evidence for this edge"},
-                "space_id": {"type": "string"},
-                "doc_id": {"type": "string"},
-                "page": {"type": "integer"},
-                "quote": {"type": "string"},
-                "source_agent": {"type": "string"},
-                "confidence": {"type": "number"},
-            },
-            "required": ["from_entity", "relation_type", "to_entity"],
-        },
-    },
-    {
-        "name": "mnfz_kg_query",
-        "description": "Query a compact, token-saving 1-2 hop Knowledge Graph subgraph around a concept, entity, or document. Use this BEFORE reading full PDF pages to save tokens and see what other agents have already contributed.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "Concept, term, or question keywords"},
-                "space_id": {"type": "string"},
-                "doc_id": {"type": "string"},
-                "entity_id": {"type": "string"},
-                "hops": {"type": "integer", "default": 2},
-                "limit": {"type": "integer", "default": 30},
-            },
-        },
-    },
-]
-
-
-def _mcp_abs(deep_link: str) -> str:
-    if not deep_link:
-        return ""
-    return deep_link if deep_link.startswith("http") else f"{_PUBLIC_BASE_URL}{deep_link}"
-
-
-def _mcp_resolve_owner(path_token: str, request: Request, authorization: str | None) -> str:
-    cand = (path_token or "").strip()
-    if not cand and authorization and authorization.startswith("Bearer "):
-        cand = authorization[7:].strip()
-    if not cand:
-        cand = (request.headers.get("x-mnfz-token") or "").strip()
-    owner = auth.resolve_agent_token_owner(cand)
-    if not owner:
-        origin = _mcp_public_origin(request)
-        headers = {
-            **_MCP_SECURITY_HEADERS,
-            "WWW-Authenticate": f'Bearer realm="mnfz", resource_metadata="{origin}/.well-known/oauth-protected-resource"',
-        }
-        raise HTTPException(
-            status_code=401,
-            detail="Authentication required. Connect via MCP OAuth 2.1 at https://mnfz.tech/mcp.",
-            headers=headers,
-        )
-    return owner
-
-
-def _mcp_execute_tool(owner: str, name: str, args: dict) -> dict:
-    args = args or {}
-    if name == "mnfz_list_workspaces":
-        spaces = auth.list_spaces(owner)
-        docs = auth.list_owner_docs_summary(owner)
-        return {"workspaces": spaces, "documents": docs}
-
-    if name == "mnfz_get_workspace":
-        sid = str(args.get("space_id") or "").strip()
-        detail = auth.get_space_detail(owner, sid)
-        if not detail:
-            return {"error": f"Workspace '{sid}' not found"}
-        for n in detail.get("notes") or []:
-            n["url"] = _mcp_abs(n.get("deep_link", ""))
-        return {"workspace": detail}
-
-    if name == "mnfz_search_knowledge":
-        q = str(args.get("query") or "").strip()
-        sid = str(args.get("space_id") or "").strip()
-        lim = int(args.get("limit") or 10)
-        hits = auth.search_all_knowledge(owner, q, space_id=sid, limit=lim)
-        for h in hits:
-            h["url"] = _mcp_abs(h.get("deep_link", ""))
-        return {"query": q, "count": len(hits), "hits": hits}
-
-    if name == "mnfz_read_pdf_pages":
-        did = str(args.get("doc_id") or "").strip()
-        sp = int(args.get("start_page") or 1)
-        ep = int(args.get("end_page") or (sp + 4))
-        pages = auth.get_doc_pages_text(owner, did, start_page=sp, end_page=ep)
-        return {"doc_id": did, "pages": pages}
-
-    if name == "mnfz_get_chapters":
-        did = str(args.get("doc_id") or "").strip()
-        return {"doc_id": did, "chapters": auth.get_doc_chapters(owner, did)}
-
-    if name == "mnfz_pin_note":
-        did = str(args.get("doc_id") or "").strip()
-        sid = str(args.get("space_id") or "").strip()
-        if not did:
-            latest = auth.get_latest_owner_doc(owner) or {}
-            did = latest.get("doc_id") or "general_knowledge"
-            if not sid:
-                sid = latest.get("space_id") or ""
-        text = str(args.get("text") or "").strip()
-        if not text:
-            return {"error": "text is required"}
-        agent_name = str(args.get("agent_name") or "").strip()
-        body_text = f"[{agent_name}] {text}" if (agent_name and not text.startswith(f"[{agent_name}]")) else text
-        page = args.get("page")
-        note, resolved_ch = auth.upsert_anchored_note(
-            owner_key=owner,
-            doc_id=did,
-            page=int(page) if page is not None and str(page).strip() != "" else None,
-            chapter_hint=str(args.get("chapter_hint") or "").strip(),
-            text=body_text,
-            quote=str(args.get("quote") or "").strip(),
-            tag=str(args.get("tag") or "").strip(),
-            source="agent",
-            space_id=sid,
-        )
-        note["url"] = _mcp_abs(note.get("deep_link", ""))
-        return {"ok": True, "note": note, "resolved_chapter": resolved_ch, "url": note["url"]}
-
-    if name == "mnfz_list_notes":
-        did = str(args.get("doc_id") or "").strip()
-        sid = str(args.get("space_id") or "").strip()
-        notes = auth.list_anchored_notes(owner, doc_id=did, space_id=sid)
-        for n in notes:
-            n["url"] = _mcp_abs(n.get("deep_link", ""))
-        return {"count": len(notes), "notes": notes}
-
-    if name == "mnfz_get_ontology":
-        sid = str(args.get("space_id") or "").strip()
-        return {"ontology": auth.get_kg_ontology(owner, space_id=sid)}
-
-    if name == "mnfz_kg_upsert_entity":
-        try:
-            ent, merged = auth.upsert_kg_entity(
-                owner_key=owner,
-                name=str(args.get("name") or ""),
-                entity_type=str(args.get("entity_type") or "Concept"),
-                summary=str(args.get("summary") or ""),
-                aliases=args.get("aliases") if isinstance(args.get("aliases"), list) else [],
-                space_id=str(args.get("space_id") or ""),
-                doc_id=str(args.get("doc_id") or ""),
-                page=args.get("page"),
-                quote=str(args.get("quote") or ""),
-                source_agent=str(args.get("source_agent") or "agent"),
-                confidence=float(args.get("confidence") if args.get("confidence") is not None else 0.9),
-            )
-            ent["url"] = _mcp_abs(ent.get("deep_link", ""))
-            return {"ok": True, "merged_existing": merged, "entity": ent, "url": ent["url"]}
-        except ValueError as ve:
-            return {"error": str(ve)}
-
-    if name == "mnfz_kg_add_relation":
-        try:
-            edge = auth.add_kg_edge(
-                owner_key=owner,
-                from_entity=str(args.get("from_entity") or ""),
-                relation_type=str(args.get("relation_type") or ""),
-                to_entity=str(args.get("to_entity") or ""),
-                evidence_text=str(args.get("evidence_text") or ""),
-                space_id=str(args.get("space_id") or ""),
-                doc_id=str(args.get("doc_id") or ""),
-                page=args.get("page"),
-                quote=str(args.get("quote") or ""),
-                source_agent=str(args.get("source_agent") or "agent"),
-                confidence=float(args.get("confidence") if args.get("confidence") is not None else 0.9),
-                from_type=str(args.get("from_type") or "Concept"),
-                to_type=str(args.get("to_type") or "Concept"),
-            )
-            edge["url"] = _mcp_abs(edge.get("deep_link", ""))
-            return {"ok": True, "edge": edge, "url": edge["url"]}
-        except ValueError as ve:
-            return {"error": str(ve)}
-
-    if name == "mnfz_kg_query":
-        sub = auth.query_kg_subgraph(
-            owner_key=owner,
-            query=str(args.get("query") or ""),
-            space_id=str(args.get("space_id") or ""),
-            doc_id=str(args.get("doc_id") or ""),
-            entity_id=str(args.get("entity_id") or ""),
-            hops=int(args.get("hops") or 2),
-            limit=int(args.get("limit") or 30),
-        )
-        for ent in sub.get("entities") or []:
-            ent["url"] = _mcp_abs(ent.get("deep_link", ""))
-        for ed in sub.get("edges") or []:
-            ed["url"] = _mcp_abs(ed.get("deep_link", ""))
-        return sub
-
-    raise KeyError(f"Unknown tool: {name}")
-
-
-def _mcp_handle_rpc_item(owner: str, msg: dict) -> dict | None:
-    if not isinstance(msg, dict):
-        return {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Invalid Request"}}
-    method = msg.get("method", "")
-    msg_id = msg.get("id")
-    params = msg.get("params") or {}
-
-    # JSON-RPC notification (no id) -> no response body needed
-    if msg_id is None and method.startswith("notifications/"):
-        return None
-
-    if method == "initialize":
-        proto = str(params.get("protocolVersion") or "2025-03-26")
-        return {
-            "jsonrpc": "2.0",
-            "id": msg_id,
-            "result": {
-                "protocolVersion": proto,
-                "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}},
-                "serverInfo": {"name": "mnfz-agent-gateway", "version": "1.0.0"},
-                "instructions": (
-                    "Mnfz Agent Gateway: use the shared ontology-governed Knowledge Graph as the token-saving source of truth! "
-                    "Call mnfz_get_ontology once to see valid types/relations, call mnfz_kg_query before reading full PDF pages to see what other agents already know, "
-                    "write grounded facts with mnfz_kg_upsert_entity / mnfz_kg_add_relation (always include doc_id + page + source_agent), "
-                    "and pin margin notes with mnfz_pin_note. Always share the returned clickable Mnfz page URL."
-                ),
-            },
-        }
-    if method == "ping":
-        return {"jsonrpc": "2.0", "id": msg_id, "result": {}}
-    if method == "tools/list":
-        return {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": _MCP_TOOLS}}
-    if method == "tools/call":
-        tname = str(params.get("name") or "")
-        targs = params.get("arguments") or {}
-        try:
-            res = _mcp_execute_tool(owner, tname, targs)
-            return {
-                "jsonrpc": "2.0",
-                "id": msg_id,
-                "result": {
-                    "content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=2)}],
-                    "structuredContent": res,
-                    "isError": bool(res.get("error")),
-                },
-            }
-        except KeyError:
-            return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": f"Unknown tool: {tname}"}}
-        except Exception as exc:
-            return {
-                "jsonrpc": "2.0",
-                "id": msg_id,
-                "result": {"content": [{"type": "text", "text": f"Error: {exc}"}], "isError": True},
-            }
-    if method == "resources/list":
-        spaces = auth.list_spaces(owner)
-        resources = [
-            {
-                "uri": "mnfz://knowledge/ontology",
-                "name": "Mnfz Bridging Ontology",
-                "description": "Allowed entity types, relation types, custom domain rules, and governance rules.",
-                "mimeType": "application/json",
-            },
-            {
-                "uri": "mnfz://knowledge/graph",
-                "name": "Mnfz Knowledge Graph",
-                "description": "Compact shared Knowledge Graph (entities, edges, provenance) across collaborating agents.",
-                "mimeType": "application/json",
-            },
-            {
-                "uri": "mnfz://knowledge/summary",
-                "name": "Mnfz Knowledge Summary",
-                "description": "Overview of all Workspaces, PDFs, and recent notes in Mnfz.",
-                "mimeType": "application/json",
-            },
-        ]
-        for sp in spaces:
-            resources.append({
-                "uri": f"mnfz://workspaces/{sp['id']}",
-                "name": f"Workspace: {sp['name']}",
-                "description": sp.get("description") or f"{sp.get('doc_count', 0)} docs, {sp.get('note_count', 0)} notes",
-                "mimeType": "application/json",
-            })
-        return {"jsonrpc": "2.0", "id": msg_id, "result": {"resources": resources}}
-    if method == "resources/read":
-        uri = str(params.get("uri") or "")
-        if uri == "mnfz://knowledge/ontology":
-            payload = auth.get_kg_ontology(owner)
-        elif uri == "mnfz://knowledge/graph":
-            payload = auth.query_kg_subgraph(owner, limit=50)
-        elif uri == "mnfz://knowledge/summary":
-            payload = {
-                "workspaces": auth.list_spaces(owner),
-                "documents": auth.list_owner_docs_summary(owner),
-                "recent_notes": auth.list_anchored_notes(owner)[:25],
-            }
-        elif uri.startswith("mnfz://workspaces/"):
-            sid = uri.removeprefix("mnfz://workspaces/").strip()
-            payload = auth.get_space_detail(owner, sid) or {"error": "Workspace not found"}
-        else:
-            return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32002, "message": f"Unknown resource: {uri}"}}
-        return {
-            "jsonrpc": "2.0",
-            "id": msg_id,
-            "result": {
-                "contents": [{"uri": uri, "mimeType": "application/json", "text": json.dumps(payload, ensure_ascii=False, indent=2)}]
-            },
-        }
-    return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
-
-
-def _mcp_gateway_manifest_md(owner: str, gateway_url: str) -> str:
-    spaces = auth.list_spaces(owner)
-    docs = auth.list_owner_docs_summary(owner)
-    notes = auth.list_anchored_notes(owner)[:15]
-    lines = [
-        "# Mnfz Agent Knowledge Gateway (MCP)",
-        "",
-        "This gateway connects any AI assistant or MCP client to the user's **Mnfz** PDF library, margin notes, and **Mnjm** knowledge graph.",
-        "",
-        f"- **MCP Endpoint (Streamable HTTP / JSON-RPC 2.0):** `POST {gateway_url}`",
-        f"- **Tools:** `mnfz_list_workspaces`, `mnfz_get_workspace`, `mnfz_search_knowledge`, `mnfz_read_pdf_pages`, `mnfz_get_chapters`, `mnfz_pin_note`, `mnfz_list_notes`",
-        "",
-        f"## Workspaces ({len(spaces)})",
-    ]
-    if spaces:
-        for sp in spaces:
-            lines.append(f"- **{sp['name']}** (`{sp['id']}`) — {sp.get('doc_count', 0)} docs, {sp.get('note_count', 0)} notes")
-    else:
-        lines.append("- _(No workspaces created yet)_")
-    lines.append("")
-    lines.append(f"## Documents ({len(docs)})")
-    if docs:
-        for d in docs[:20]:
-            lines.append(f"- **{d.get('filename') or d['doc_id']}** (`doc_id: {d['doc_id']}`, {d.get('total_pages', 0)} pages)")
-    else:
-        lines.append("- _(No PDFs synced yet)_")
-    lines.append("")
-    lines.append(f"## Recent Notes ({len(notes)})")
-    if notes:
-        for n in notes:
-            url = _mcp_abs(n.get("deep_link", ""))
-            ch = f" ({n['chapter_hint']})" if n.get("chapter_hint") else ""
-            lines.append(f"- **Page {n['page']}{ch}:** {n['text'][:200]} — [Open in Mnfz]({url})")
-    else:
-        lines.append("- _(No notes saved yet)_")
-    lines.extend([
-        "",
-        "## Quick Pin-a-Note Example (JSON-RPC 2.0)",
-        "```json",
-        json.dumps({
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {
-                "name": "mnfz_pin_note",
-                "arguments": {
-                    "chapter_hint": "Chapter 6",
-                    "text": "Key takeaway shared from collaborating agent.",
-                    "agent_name": "My Assistant",
-                },
-            },
-        }, indent=2),
-        "```",
-    ])
-    return "\n".join(lines)
-
-
-def _mcp_public_origin(request: Request) -> str:
-    host = (request.url.hostname or "").lower()
-    if host in ("localhost", "127.0.0.1"):
-        return str(request.base_url).rstrip("/")
-    return _PUBLIC_BASE_URL
-
-
-@app.post("/api/agent/gateway-link")
-async def api_create_gateway_link(request: Request, regenerate: bool = False, authorization: str | None = Header(None)):
-    """Create or regenerate a single personal copy-pasteable MCP Gateway Link for any external agent."""
-    owner, minted = _workspace_owner(request, authorization, mint=True)
-    if regenerate:
-        for t in auth.list_agent_tokens(owner):
-            if t.get("label") == "Agent Gateway Link":
-                auth.revoke_agent_token(owner, t["id"])
-    tok = auth.create_agent_token(owner, label="Agent Gateway Link")
-    origin = _mcp_public_origin(request)
-    url = f"{origin}/mcp/{tok['token']}"
-    payload = {
-        "ok": True,
-        "id": tok["id"],
-        "url": url,
-        "mcp_base_url": f"{origin}/mcp",
-        "token_prefix": tok["token_prefix"],
-    }
-    resp = _attach_sid_if_minted(payload, request, minted)
-    for k, v in _MCP_SECURITY_HEADERS.items():
-        resp.headers[k] = v
-    return resp
-
-
-@app.get("/.well-known/oauth-protected-resource")
-@app.get("/.well-known/oauth-protected-resource/mcp")
-async def oauth_protected_resource_metadata(request: Request):
-    origin = _mcp_public_origin(request)
-    return JSONResponse(
-        {
-            "resource": f"{origin}/mcp",
-            "authorization_servers": [origin],
-            "bearer_methods_supported": ["header"],
-            "scopes_supported": ["mnfz:read", "mnfz:write"],
-        },
-        headers={"Cache-Control": "public, max-age=300"},
-    )
-
-
-@app.get("/.well-known/oauth-authorization-server")
-@app.get("/.well-known/openid-configuration")
-async def oauth_authorization_server_metadata(request: Request):
-    origin = _mcp_public_origin(request)
-    return JSONResponse(
-        {
-            "issuer": origin,
-            "authorization_endpoint": f"{origin}/oauth/authorize",
-            "token_endpoint": f"{origin}/oauth/token",
-            "registration_endpoint": f"{origin}/oauth/register",
-            "response_types_supported": ["code"],
-            "grant_types_supported": ["authorization_code"],
-            "code_challenge_methods_supported": ["S256"],
-            "token_endpoint_auth_methods_supported": ["none", "client_secret_post"],
-            "scopes_supported": ["mnfz:read", "mnfz:write"],
-        },
-        headers={"Cache-Control": "public, max-age=300"},
-    )
-
-
-@app.post("/oauth/register")
-async def oauth_dynamic_client_register(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        return JSONResponse({"error": "invalid_client_metadata", "error_description": "Invalid JSON body."}, status_code=400)
-    try:
-        client = auth.register_oauth_client(
-            client_name=str(body.get("client_name") or "AI Assistant"),
-            redirect_uris=body.get("redirect_uris") if isinstance(body.get("redirect_uris"), list) else [],
-            token_endpoint_auth_method=str(body.get("token_endpoint_auth_method") or "none"),
-        )
-        return JSONResponse(client, status_code=201, headers=_MCP_SECURITY_HEADERS)
-    except ValueError as ve:
-        return JSONResponse({"error": "invalid_client_metadata", "error_description": str(ve)}, status_code=400)
-
-
-def _render_oauth_consent_html(
-    client_name: str,
-    client_id: str,
-    redirect_uri: str,
-    code_challenge: str,
-    state: str,
-    scope: str,
-    csrf_token: str,
-    owner_label: str,
-    is_signed_in: bool,
-) -> str:
-    esc = _html.escape
-    account_badge = (
-        f'<div class="acct ok">Signed in as <strong>{esc(owner_label)}</strong></div>'
-        if is_signed_in
-        else '<div class="acct">Connecting your current <strong>Mnfz browser workspace</strong>. <a href="/" target="_blank" rel="noopener">Sign in with Google</a> first if you want your synced account.</div>'
-    )
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Connect {esc(client_name)} to Mnfz</title>
-<style>
-  :root{{--bg:#f6f8fc;--card:#fff;--ink:#1f1f1f;--sub:#5f6368;--pri:#0b57d0;--line:#e0e3eb;}}
-  *{{box-sizing:border-box}}
-  body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px}}
-  .card{{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 26px;box-shadow:0 12px 34px rgba(15,23,42,.08)}}
-  .head{{display:flex;align-items:center;gap:12px;margin-bottom:16px}}
-  h1{{margin:0;font-size:20px;line-height:1.25}}
-  .sub{{font-size:13.5px;color:var(--sub);margin:4px 0 0}}
-  .perms{{margin:16px 0;padding:12px 14px;border-radius:12px;background:#f8fafd;border:1px solid var(--line);font-size:13px;line-height:1.6}}
-  .perms ul{{margin:6px 0 0 18px;padding:0}}
-  .acct{{font-size:12.5px;color:var(--sub);padding:10px 12px;border-radius:10px;background:#f3f6fc;margin-bottom:18px}}
-  .acct.ok{{background:#eef7f0;color:#14532d}}
-  .acct a{{color:var(--pri);font-weight:600}}
-  .actions{{display:flex;gap:10px;justify-content:flex-end}}
-  button{{border:0;border-radius:999px;padding:10px 20px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}}
-  .deny{{background:#eef1f6;color:var(--ink)}}
-  .allow{{background:var(--pri);color:#fff}}
-  .foot{{margin-top:14px;font-size:11.5px;color:var(--sub);text-align:center}}
-</style>
-</head>
-<body>
-  <div class="card">
-    <div class="head">
-      <svg width="40" height="42" viewBox="0 0 54 52" aria-hidden="true">
-        <g transform="translate(12.0, 1.2) rotate(45 24 14)">
-          <path d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="#1a73e8" stroke-width="2.3" stroke-linecap="round"/>
-          <path d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="#1a73e8" stroke-width="2.4" stroke-linecap="round"/>
-          <path d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="#1a73e8" stroke-width="2.5" stroke-linecap="round"/>
-        </g>
-        <line x1="19.5" y1="26" x2="14.5" y2="20" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="#1a73e8"/>
-        <line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="#1a73e8"/>
-        <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="#f3f7ff" stroke="#1b2640" stroke-width="2.4"/>
-        <circle cx="18.2" cy="34.2" r="2.1" fill="#1b2640"/><circle cx="29.8" cy="34.2" r="2.1" fill="#1b2640"/>
-        <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/>
-      </svg>
-      <div>
-        <h1>Connect {esc(client_name)} to Mnfz</h1>
-        <p class="sub">One-click private connection — no secret keys pasted in chat.</p>
-      </div>
-    </div>
-    {account_badge}
-    <div class="perms">
-      <strong>{esc(client_name)}</strong> will be able to:
-      <ul>
-        <li>Read and search your Mnfz PDFs &amp; chapters</li>
-        <li>Pin sticky notes directly onto your PDF pages</li>
-        <li>Read and add structured ideas in <strong>Mnjm</strong></li>
-      </ul>
-    </div>
-    <form method="post" action="/oauth/authorize/decision">
-      <input type="hidden" name="csrf" value="{esc(csrf_token)}" />
-      <input type="hidden" name="client_id" value="{esc(client_id)}" />
-      <input type="hidden" name="redirect_uri" value="{esc(redirect_uri)}" />
-      <input type="hidden" name="code_challenge" value="{esc(code_challenge)}" />
-      <input type="hidden" name="state" value="{esc(state)}" />
-      <input type="hidden" name="scope" value="{esc(scope)}" />
-      <div class="actions">
-        <button type="submit" name="decision" value="deny" class="deny">Cancel</button>
-        <button type="submit" name="decision" value="allow" class="allow">Allow</button>
-      </div>
-    </form>
-    <div class="foot">You can disconnect {esc(client_name)} anytime from Mnfz → Connect Agents.</div>
-  </div>
-</body>
-</html>"""
-
-
-@app.get("/oauth/authorize", response_class=HTMLResponse)
-async def oauth_authorize_get(
-    request: Request,
-    response_type: str = "",
-    client_id: str = "",
-    redirect_uri: str = "",
-    code_challenge: str = "",
-    code_challenge_method: str = "S256",
-    state: str = "",
-    scope: str = "mnfz:read mnfz:write",
-):
-    if response_type != "code":
-        raise HTTPException(status_code=400, detail="Unsupported response_type; expected 'code'.")
-    client = auth.get_oauth_client(client_id)
-    if not client:
-        raise HTTPException(status_code=400, detail="Unknown client_id.")
-    if redirect_uri not in client["redirect_uris"]:
-        raise HTTPException(status_code=400, detail="redirect_uri does not match registered client.")
-    if not code_challenge or (code_challenge_method or "S256").upper() != "S256":
-        raise HTTPException(status_code=400, detail="PKCE S256 code_challenge is required.")
-
-    owner, minted = _workspace_owner(request, None, mint=True)
-    is_signed_in = owner.startswith("u:")
-    owner_label = owner
-    if is_signed_in:
-        u = auth.get_user_by_id(owner.removeprefix("u:"))
-        if u:
-            owner_label = u.get("email") or u.get("name") or owner
-    csrf = secrets.token_urlsafe(24)
-    html_page = _render_oauth_consent_html(
-        client_name=client["client_name"],
-        client_id=client_id,
-        redirect_uri=redirect_uri,
-        code_challenge=code_challenge,
-        state=state,
-        scope=scope or "mnfz:read mnfz:write",
-        csrf_token=csrf,
-        owner_label=owner_label,
-        is_signed_in=is_signed_in,
-    )
-    resp = HTMLResponse(content=html_page, headers=_MCP_SECURITY_HEADERS)
-    secure = request.url.scheme == "https" or (request.headers.get("x-forwarded-proto") or "").lower() == "https"
-    resp.set_cookie("mnfz_oauth_csrf", csrf, httponly=True, samesite="lax", secure=secure, max_age=600)
-    if minted:
-        resp.set_cookie(_SID_COOKIE, minted, httponly=True, samesite="lax", secure=secure, max_age=60 * 60 * 24 * 180)
-    return resp
-
-
-@app.post("/oauth/authorize/decision")
-async def oauth_authorize_decision(
-    request: Request,
-    csrf: str = Form(""),
-    decision: str = Form("deny"),
-    client_id: str = Form(""),
-    redirect_uri: str = Form(""),
-    code_challenge: str = Form(""),
-    state: str = Form(""),
-    scope: str = Form("mnfz:read mnfz:write"),
-):
-    cookie_csrf = request.cookies.get("mnfz_oauth_csrf") or ""
-    if not csrf or not cookie_csrf or not secrets.compare_digest(csrf, cookie_csrf):
-        raise HTTPException(status_code=403, detail="Invalid or expired authorization session. Please try connecting again.")
-    client = auth.get_oauth_client(client_id)
-    if not client or redirect_uri not in client["redirect_uris"]:
-        raise HTTPException(status_code=400, detail="Invalid client or redirect_uri.")
-
-    sep = "&" if "?" in redirect_uri else "?"
-    if decision != "allow":
-        params = {"error": "access_denied"}
-        if state:
-            params["state"] = state
-        return RedirectResponse(url=f"{redirect_uri}{sep}{urllib.parse.urlencode(params)}", status_code=302)
-
-    owner, _ = _workspace_owner(request, None, mint=True)
-    code = auth.create_oauth_code(
-        client_id=client_id,
-        owner_key=owner,
-        redirect_uri=redirect_uri,
-        code_challenge=code_challenge,
-        scope=scope or "mnfz:read mnfz:write",
-    )
-    params = {"code": code}
-    if state:
-        params["state"] = state
-    resp = RedirectResponse(url=f"{redirect_uri}{sep}{urllib.parse.urlencode(params)}", status_code=302)
-    resp.delete_cookie("mnfz_oauth_csrf")
-    return resp
-
-
-@app.post("/oauth/token")
-async def oauth_token_exchange(request: Request):
-    ctype = (request.headers.get("content-type") or "").lower()
-    if "application/json" in ctype:
-        try:
-            data = await request.json()
-        except Exception:
-            data = {}
-    else:
-        form = await request.form()
-        data = dict(form)
-    grant_type = str(data.get("grant_type") or "")
-    if grant_type != "authorization_code":
-        return JSONResponse(
-            {"error": "unsupported_grant_type", "error_description": "Only authorization_code is supported."},
-            status_code=400,
-            headers=_MCP_SECURITY_HEADERS,
-        )
-    try:
-        tok = auth.consume_oauth_code(
-            code=str(data.get("code") or ""),
-            client_id=str(data.get("client_id") or ""),
-            redirect_uri=str(data.get("redirect_uri") or ""),
-            code_verifier=str(data.get("code_verifier") or ""),
-        )
-        return JSONResponse(tok, headers=_MCP_SECURITY_HEADERS)
-    except ValueError as ve:
-        return JSONResponse({"error": "invalid_grant", "error_description": str(ve)}, status_code=400, headers=_MCP_SECURITY_HEADERS)
-
-
-def _agent_onboarding_prompt_md(origin: str) -> str:
-    return "\n".join([
-        "# Mnfz & Mnjm — External Client Integration Reference",
-        "",
-        "Mnfz is a **PDF reading library and agent harness** designed to help AI agents help users read deeply, understand books and papers, anchor notes to exact PDF pages, and collaborate through **Mnjm** (a user-owned, ontology-governed Knowledge Graph).",
-        "Any external AI assistant, MCP client, or HTTP tool can connect to a user's workspace using **MCP OAuth 2.1**, **Device Pairing**, or the **web workspace** — without ever pasting a secret token into chat.",
-        "",
-        "---",
-        "",
-        "## 1. Standard MCP Connection (OAuth 2.1 + PKCE)",
-        "",
-        f"- **MCP Streamable HTTP Endpoint:** `{origin}/mcp`",
-        f"- **Protected Resource Metadata (RFC 9728):** `{origin}/.well-known/oauth-protected-resource`",
-        f"- **Authorization Server Metadata (RFC 8414):** `{origin}/.well-known/oauth-authorization-server`",
-        f"- **Dynamic Client Registration (RFC 7591):** `POST {origin}/oauth/register`",
-        "",
-        "Unauthenticated `POST /mcp` requests return `401` with a standard `WWW-Authenticate: Bearer resource_metadata=...` header so any OAuth-capable MCP client can complete 1-click user approval automatically.",
-        "",
-        "---",
-        "",
-        "## 2. Device Pairing API (for HTTP Clients Without Built-in MCP OAuth)",
-        "",
-        "When a user explicitly asks a client to pair with Mnfz via HTTP:",
-        "",
-        "1. **Start pairing:**",
-        "   ```http",
-        f"   POST {origin}/api/agent/pair/start",
-        "   Content-Type: application/json",
-        "",
-        '   {"agent_name": "<client name>"}',
-        "   ```",
-        "   Returns `verification_url` (e.g. `https://mnfz.tech/pair/MNFZ-7K4P`), `user_code`, and a private `device_code` (kept local by the client, never shared in chat).",
-        "",
-        "2. **User approval:**",
-        "   The user opens `verification_url` in their browser and clicks **Allow**.",
-        "",
-        "3. **Retrieve Bearer token:**",
-        "   ```http",
-        f"   POST {origin}/api/agent/pair/poll",
-        "   Content-Type: application/json",
-        "",
-        '   {"device_code": "<device_code>"}',
-        "   ```",
-        "   Returns `202` (`authorization_pending`) until approved, then `200` once with `{\"status\": \"approved\", \"access_token\": \"...\", \"token_type\": \"Bearer\"}`.",
-        "",
-        "---",
-        "",
-        "## 3. Authenticated Capabilities (`Authorization: Bearer <token>`)",
-        "",
-        f"### MCP JSON-RPC 2.0 (`POST {origin}/mcp`)",
-        "- `mnfz_get_ontology` — Fetch allowed Mnjm entity types, relation types, and user rules.",
-        "- `mnfz_kg_query` — Query a compact 1–2 hop subgraph in Mnjm (reduces token usage vs. reading full PDFs).",
-        "- `mnfz_kg_upsert_entity` — Add or enrich a canonical entity in Mnjm (deduplicates aliases; supports `doc_id`, `page`, `source_agent`).",
-        "- `mnfz_kg_add_relation` — Link two entities using an ontology-approved relation.",
-        "- `mnfz_list_workspaces` / `mnfz_get_workspace` — List reading workspaces, PDFs, and notes.",
-        "- `mnfz_search_knowledge` / `mnfz_read_pdf_pages` / `mnfz_get_chapters` — Search and read specific PDF pages.",
-        "- `mnfz_pin_note` / `mnfz_list_notes` — Anchor a sticky note onto a specific PDF chapter or page.",
-        "",
-        "### Equivalent REST Endpoints",
-        f"- `GET {origin}/api/kg/ontology` — Active Mnjm ontology & rules",
-        f"- `GET {origin}/api/kg/graph?q=<topic>&hops=2` — Compact Mnjm subgraph",
-        f"- `POST {origin}/api/kg/entities` — Add or merge an entity",
-        f"- `POST {origin}/api/kg/edges` — Connect two entities",
-        f"- `GET {origin}/api/spaces` / `POST {origin}/api/notes` — Workspaces and anchored PDF notes",
-        "",
-        "---",
-        "",
-        "## 4. Direct Web Workspace & WebMCP (for Browser-Only Assistants)",
-        "",
-        f"Assistants that cannot add custom MCP servers or send raw HTTP POST requests can work directly with the user inside the web workspace:",
-        f"- **Main Mnfz Reader & Agent:** `{origin}/`",
-        f"- **Standalone Mnjm Knowledge Space (zero-modal, semantic forms):** `{origin}/mnjm`",
-        "Both pages also expose browser-native **WebMCP** tools (`navigator.modelContext`) when supported by the user's browser.",
-    ])
-
-
-@app.get("/connect")
-async def agent_connect_onboarding(request: Request):
-    """Public, zero-secret agent onboarding prompt & pairing instructions."""
-    origin = _mcp_public_origin(request)
-    md = _agent_onboarding_prompt_md(origin)
-    return Response(content=md, media_type="text/markdown; charset=utf-8", headers={"Cache-Control": "no-cache"})
-
-
-class AgentPairStartRequest(BaseModel):
-    agent_name: str = "AI Agent"
-
-
-class AgentPairPollRequest(BaseModel):
-    device_code: str = ""
-
-
-@app.post("/api/agent/pair/start")
-async def api_agent_pair_start(req: AgentPairStartRequest, request: Request):
-    origin = _mcp_public_origin(request)
-    info = auth.start_agent_pairing(agent_name=req.agent_name)
-    return JSONResponse(
-        {
-            "ok": True,
-            "device_code": info["device_code"],
-            "user_code": info["user_code"],
-            "agent_name": info["agent_name"],
-            "verification_url": f"{origin}/pair/{info['user_code']}",
-            "poll_url": f"{origin}/api/agent/pair/poll",
-            "expires_in": info["expires_in"],
-            "interval": info["interval"],
-        },
-        headers=_MCP_SECURITY_HEADERS,
-    )
-
-
-@app.post("/api/agent/pair/poll")
-async def api_agent_pair_poll(req: AgentPairPollRequest, request: Request):
-    origin = _mcp_public_origin(request)
-    res = auth.poll_agent_pairing(req.device_code)
-    if res["status"] == "approved":
-        res["mcp_url"] = f"{origin}/mcp"
-        res["rest_base"] = origin
-        return JSONResponse(res, status_code=200, headers=_MCP_SECURITY_HEADERS)
-    if res["status"] == "authorization_pending":
-        return JSONResponse(res, status_code=202, headers=_MCP_SECURITY_HEADERS)
-    return JSONResponse(res, status_code=400, headers=_MCP_SECURITY_HEADERS)
-
-
-def _render_pair_page_html(
-    *,
-    pairing: dict | None,
-    user_code: str,
-    csrf_token: str,
-    owner_label: str,
-    is_signed_in: bool,
-    done_state: str = "",
-) -> str:
-    esc = _html.escape
-    bot_svg = """<svg width="42" height="44" viewBox="0 0 54 52" aria-hidden="true">
-        <g transform="translate(12.0, 1.2) rotate(45 24 14)">
-          <path d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="#1a73e8" stroke-width="2.3" stroke-linecap="round"/>
-          <path d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="#1a73e8" stroke-width="2.4" stroke-linecap="round"/>
-          <path d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="#1a73e8" stroke-width="2.5" stroke-linecap="round"/>
-        </g>
-        <line x1="19.5" y1="26" x2="14.5" y2="20" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="#1a73e8"/>
-        <line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="#1a73e8"/>
-        <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="#f3f7ff" stroke="#1b2640" stroke-width="2.4"/>
-        <circle cx="18.2" cy="34.2" r="2.1" fill="#1b2640"/><circle cx="29.8" cy="34.2" r="2.1" fill="#1b2640"/>
-        <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/>
-      </svg>"""
-    if done_state == "approved":
-        agent_n = esc((pairing or {}).get("agent_name") or "Your AI Agent")
-        body_html = f"""
-        <div class="head">{bot_svg}<div><h1>Connected to {agent_n}!</h1><p class="sub">You can return to your agent chat now — it can collaborate with Mnfz &amp; Mnjm automatically.</p></div></div>
-        <div class="acct ok">Approved for <strong>{esc(owner_label if is_signed_in else 'your Mnfz workspace')}</strong>. You can revoke access anytime under <strong>Mnfz → Connect Agents</strong>.</div>
-        <div class="actions"><a href="/" class="btn allow" style="text-decoration:none">Open Mnfz</a></div>"""
-    elif done_state == "denied":
-        body_html = f"""
-        <div class="head">{bot_svg}<div><h1>Connection Cancelled</h1><p class="sub">No access was granted.</p></div></div>
-        <div class="actions"><a href="/" class="btn deny" style="text-decoration:none">Back to Mnfz</a></div>"""
-    elif not pairing:
-        body_html = f"""
-        <div class="head">{bot_svg}<div><h1>Pair an AI Agent with Mnfz</h1><p class="sub">Enter the short code your agent gave you (e.g. MNFZ-7K4P).</p></div></div>
-        {'<div class="acct err">That code was not found or has expired (codes last 10 minutes). Ask your agent for a fresh link.</div>' if user_code else ''}
-        <form method="get" action="/pair" style="display:flex;gap:8px;margin-top:14px">
-          <input name="code" value="{esc(user_code)}" placeholder="MNFZ-7K4P" required style="flex:1;padding:10px 12px;border-radius:10px;border:1.5px solid #cbd5e1;font:inherit;font-size:15px;letter-spacing:.06em;text-transform:uppercase" />
-          <button type="submit" class="btn allow">Continue</button>
-        </form>"""
-    else:
-        agent_n = esc(pairing["agent_name"])
-        code_s = esc(pairing["user_code"])
-        acct_html = (
-            f'<div class="acct ok">Signed in as <strong>{esc(owner_label)}</strong></div>'
-            if is_signed_in
-            else '<div class="acct">Connecting your current <strong>Mnfz browser workspace</strong>. <a href="/" target="_blank" rel="noopener">Sign in with Google</a> first if you want your synced account.</div>'
-        )
-        body_html = f"""
-        <div class="head">{bot_svg}<div><h1>Allow {agent_n}?</h1><p class="sub">Verify the code matches what your agent showed you.</p></div></div>
-        <div class="code-box">{code_s}</div>
-        {acct_html}
-        <div class="perms">
-          <strong>{agent_n}</strong> will be able to:
-          <ul>
-            <li>Read and search your Mnfz PDFs &amp; chapters</li>
-            <li>Pin sticky notes directly onto your PDF pages</li>
-            <li>Read and add structured ideas in <strong>Mnjm</strong></li>
-          </ul>
-        </div>
-        <form method="post" action="/pair/decision">
-          <input type="hidden" name="csrf" value="{esc(csrf_token)}" />
-          <input type="hidden" name="user_code" value="{code_s}" />
-          <div class="actions">
-            <button type="submit" name="decision" value="deny" class="btn deny">Cancel</button>
-            <button type="submit" name="decision" value="allow" class="btn allow">Allow</button>
-          </div>
-        </form>
-        <div class="foot">Zero secret keys are pasted in chat. Disconnect anytime in Mnfz → Connect Agents.</div>"""
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Pair Agent with Mnfz</title>
-<style>
-  :root{{--bg:#f6f8fc;--card:#fff;--ink:#1f1f1f;--sub:#5f6368;--pri:#0b57d0;--line:#e0e3eb;}}
-  *{{box-sizing:border-box}}
-  body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px}}
-  .card{{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 26px;box-shadow:0 12px 34px rgba(15,23,42,.08)}}
-  .head{{display:flex;align-items:center;gap:12px;margin-bottom:14px}}
-  h1{{margin:0;font-size:20px;line-height:1.25}}
-  .sub{{font-size:13.5px;color:var(--sub);margin:4px 0 0}}
-  .code-box{{text-align:center;font-size:26px;font-weight:800;letter-spacing:.12em;padding:12px;border-radius:14px;background:#eef3fd;color:#0b57d0;margin:14px 0}}
-  .perms{{margin:14px 0 18px;padding:12px 14px;border-radius:12px;background:#f8fafd;border:1px solid var(--line);font-size:13px;line-height:1.6}}
-  .perms ul{{margin:6px 0 0 18px;padding:0}}
-  .acct{{font-size:12.5px;color:var(--sub);padding:10px 12px;border-radius:10px;background:#f3f6fc;margin-bottom:12px}}
-  .acct.ok{{background:#eef7f0;color:#14532d}}
-  .acct.err{{background:#fce8e6;color:#a50e0e}}
-  .acct a{{color:var(--pri);font-weight:600}}
-  .actions{{display:flex;gap:10px;justify-content:flex-end}}
-  .btn{{border:0;border-radius:999px;padding:10px 20px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center}}
-  .deny{{background:#eef1f6;color:var(--ink)}}
-  .allow{{background:var(--pri);color:#fff}}
-  .foot{{margin-top:14px;font-size:11.5px;color:var(--sub);text-align:center}}
-</style>
-</head>
-<body><div class="card">{body_html}</div></body>
-</html>"""
-
-
-@app.get("/pair", response_class=HTMLResponse)
-@app.get("/pair/{user_code}", response_class=HTMLResponse)
-async def pair_agent_get(request: Request, user_code: str = "", code: str = ""):
-    target_code = (user_code or code or "").strip()
-    pairing = auth.get_agent_pairing_by_user_code(target_code) if target_code else None
-    if pairing and pairing["status"] != "pending":
-        pairing = None
-    owner, minted = _workspace_owner(request, None, mint=True)
-    is_signed_in = owner.startswith("u:")
-    owner_label = owner
-    if is_signed_in:
-        u = auth.get_user_by_id(owner.removeprefix("u:"))
-        if u:
-            owner_label = u.get("email") or u.get("name") or owner
-    csrf = secrets.token_urlsafe(24)
-    html_page = _render_pair_page_html(
-        pairing=pairing,
-        user_code=target_code,
-        csrf_token=csrf,
-        owner_label=owner_label,
-        is_signed_in=is_signed_in,
-    )
-    resp = HTMLResponse(content=html_page, headers=_MCP_SECURITY_HEADERS)
-    secure = request.url.scheme == "https" or (request.headers.get("x-forwarded-proto") or "").lower() == "https"
-    resp.set_cookie("mnfz_pair_csrf", csrf, httponly=True, samesite="lax", secure=secure, max_age=600)
-    if minted:
-        resp.set_cookie(_SID_COOKIE, minted, httponly=True, samesite="lax", secure=secure, max_age=60 * 60 * 24 * 180)
-    return resp
-
-
-@app.post("/pair/decision", response_class=HTMLResponse)
-async def pair_agent_decision(
-    request: Request,
-    csrf: str = Form(""),
-    user_code: str = Form(""),
-    decision: str = Form("deny"),
-):
-    cookie_csrf = request.cookies.get("mnfz_pair_csrf") or ""
-    if not csrf or not cookie_csrf or not secrets.compare_digest(csrf, cookie_csrf):
-        raise HTTPException(status_code=403, detail="Invalid or expired pairing session. Please reopen the link from your agent.")
-    owner, _ = _workspace_owner(request, None, mint=True)
-    is_signed_in = owner.startswith("u:")
-    owner_label = owner
-    if is_signed_in:
-        u = auth.get_user_by_id(owner.removeprefix("u:"))
-        if u:
-            owner_label = u.get("email") or u.get("name") or owner
-    allow = decision == "allow"
-    decided = auth.decide_agent_pairing(user_code, owner, allow=allow)
-    html_page = _render_pair_page_html(
-        pairing=decided,
-        user_code=user_code,
-        csrf_token="",
-        owner_label=owner_label,
-        is_signed_in=is_signed_in,
-        done_state=("approved" if (decided and allow) else ("denied" if decided else "")),
-    )
-    resp = HTMLResponse(content=html_page, headers=_MCP_SECURITY_HEADERS)
-    resp.delete_cookie("mnfz_pair_csrf")
-    return resp
-
-
-@app.get("/mcp")
-@app.get("/mcp/{path_token}")
-async def mcp_gateway_get(request: Request, path_token: str = "", authorization: str | None = Header(None)):
-    accept = (request.headers.get("accept") or "").lower()
-    origin = _mcp_public_origin(request)
-    # Public clean onboarding prompt on GET /mcp when unauthenticated by a human/agent reader (no token in URL!)
-    if not path_token and not authorization and not request.headers.get("x-mnfz-token"):
-        if "text/event-stream" in accept or ("application/json" in accept and "text/html" not in accept):
-            raise HTTPException(
-                status_code=401,
-                detail="Authentication required. Connect via MCP OAuth 2.1.",
-                headers={
-                    **_MCP_SECURITY_HEADERS,
-                    "WWW-Authenticate": f'Bearer realm="mnfz", resource_metadata="{origin}/.well-known/oauth-protected-resource"',
-                },
-            )
-        return Response(content=_agent_onboarding_prompt_md(origin), media_type="text/markdown; charset=utf-8", headers={"Cache-Control": "public, max-age=120"})
-
-    owner = _mcp_resolve_owner(path_token, request, authorization)
-    if "text/event-stream" in accept and "text/html" not in accept:
-        return Response(status_code=405, headers={**_MCP_SECURITY_HEADERS, "Allow": "POST, GET"})
-    gateway_url = f"{origin}/mcp/{path_token}" if path_token else f"{origin}/mcp"
-    if "application/json" in accept and "text/html" not in accept:
-        return JSONResponse(
-            {
-                "name": "mnfz-agent-gateway",
-                "protocol": "mcp-jsonrpc-2.0",
-                "endpoint": gateway_url,
-                "tools": _MCP_TOOLS,
-                "workspaces": auth.list_spaces(owner),
-                "documents": auth.list_owner_docs_summary(owner),
-                "recent_notes": auth.list_anchored_notes(owner)[:20],
-            },
-            headers=_MCP_SECURITY_HEADERS,
-        )
-    md = _mcp_gateway_manifest_md(owner, gateway_url)
-    return Response(content=md, media_type="text/markdown; charset=utf-8", headers=_MCP_SECURITY_HEADERS)
-
-
-@app.post("/mcp")
-@app.post("/mcp/{path_token}")
-async def mcp_gateway_post(request: Request, path_token: str = "", authorization: str | None = Header(None)):
-    owner = _mcp_resolve_owner(path_token, request, authorization)
-    try:
-        body = await request.json()
-    except Exception:
-        return JSONResponse(
-            {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
-            status_code=400,
-            headers=_MCP_SECURITY_HEADERS,
-        )
-    if isinstance(body, list):
-        results = [r for item in body if (r := _mcp_handle_rpc_item(owner, item)) is not None]
-        if not results:
-            return Response(status_code=202, headers=_MCP_SECURITY_HEADERS)
-        return JSONResponse(results, headers=_MCP_SECURITY_HEADERS)
-    res = _mcp_handle_rpc_item(owner, body)
-    if res is None:
-        return Response(status_code=202, headers=_MCP_SECURITY_HEADERS)
-    return JSONResponse(res, headers=_MCP_SECURITY_HEADERS)
-
 
 # ── Knowledge Graph & Ontology REST API (UI + Direct Agent Collaboration) ────
 
@@ -3129,54 +1907,8 @@ def list_voices(request: Request, debug: int = 0, authorization: str | None = He
     voices.extend(voice_clone.list_voices(owner=owner))
     return {"voices": voices, "kokoro": kokoro_status}
 
-_ALEFS = frozenset("اأإآ")
-_LAM_ALEF_CANDIDATE = re.compile("[اأإآ]ل")
-
-
-def _is_reversed_lam_alef(alef: dict, lam: dict) -> bool:
-    # The ligature glyph comes out as a zero-width alef sitting on the lam's left edge.
-    ax0, _, ax1, _ = alef["bbox"]
-    return (alef["c"] in _ALEFS and lam["c"] == "ل"
-            and ax1 - ax0 < 0.01 and abs(ax0 - lam["bbox"][2]) < 0.5)
-
-
-def _fix_reversed_lam_alef(page, textpage, words: list) -> list:
-    """Some PDF fonts map the لا / لأ ligature glyph to its two letters in reverse,
-    so الأزمة is extracted as األزمة. Swap them back, word by word, only where
-    the word's own characters show that glyph."""
-    candidates = [i for i, w in enumerate(words) if _LAM_ALEF_CANDIDATE.search(w[4])]
-    if not candidates:
-        return words
-    lines = {}
-    for block in page.get_text("rawdict", textpage=textpage)["blocks"]:
-        for line_no, line in enumerate(block.get("lines", ())):
-            lines[(block["number"], line_no)] = [c for s in line["spans"] for c in s["chars"]]
-    fixed = list(words)
-    for i in candidates:
-        x0, y0, x1, y1, text, block_no, line_no = words[i][:7]
-        chars = [c for c in lines.get((block_no, line_no), ())
-                 if not c["c"].isspace()
-                 and x0 - 0.01 <= (c["bbox"][0] + c["bbox"][2]) / 2 <= x1 + 0.01
-                 and y0 - 0.01 <= (c["bbox"][1] + c["bbox"][3]) / 2 <= y1 + 0.01]
-        if "".join(c["c"] for c in chars) != text:
-            continue  # can't line the characters up with the word: leave it alone
-        out, j = list(text), 0
-        while j < len(chars) - 1:
-            if _is_reversed_lam_alef(chars[j], chars[j + 1]):
-                out[j], out[j + 1] = out[j + 1], out[j]
-                j += 2
-            else:
-                j += 1
-        if out != list(text):
-            fixed[i] = (*words[i][:4], "".join(out), *words[i][5:])
-    return fixed
-
-
 def _page_words(doc, index: int) -> tuple[list, float, float]:
-    page = doc[index]
-    textpage = page.get_textpage(flags=fitz.TEXTFLAGS_WORDS)
-    words = page.get_text("words", textpage=textpage)
-    return _fix_reversed_lam_alef(page, textpage, words), page.rect.width, page.rect.height
+    return anchors.page_tuples(doc, index, fix=_fix_reversed_lam_alef)
 
 class _PdfError(Exception):
     def __init__(self, status: int, message: str, code: str):
@@ -3270,35 +2002,8 @@ def _parse_pdf(pdf_bytes: bytes, password: str = "") -> tuple[int, list[dict]]:
 def _parse_pdf_from_raw(raw_pages: list[tuple[list, float, float]]) -> tuple[int, list[dict]]:
     total_pages = len(raw_pages)
 
-    pages_raw = []
-    for words_raw, width, height in raw_pages:
-        normalized_words = []
-        for idx, w in enumerate(words_raw):
-            text = clean_extracted_text(w[4])
-            if not text:
-                continue
-            normalized_words.append({
-                "x0": w[0],
-                "y0": w[1],
-                "x1": w[2],
-                "y1": w[3],
-                "text": text,
-                "block": int(w[5]) if len(w) > 5 else 0,
-                "line": int(w[6]) if len(w) > 6 else 0,
-                "word": int(w[7]) if len(w) > 7 else idx,
-            })
-        normalized_words.sort(key=lambda w: (
-            w["block"],
-            w["line"],
-            w["word"],
-            round(w["y0"], 3),
-            round(w["x0"], 3),
-        ))
-        pages_raw.append({
-            "words": normalized_words,
-            "width":  width,
-            "height": height,
-        })
+    pages_raw = [{"words": anchors.order_words(words_raw), "width": width, "height": height}
+                 for words_raw, width, height in raw_pages]
 
     # Line-level repeated running header/footer detection (never flags isolated common words inside body text)
     def _norm_margin_line(line_txt: str) -> str:
@@ -3454,7 +2159,7 @@ async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
         pass
 
     if PREWARM_PARAGRAPHS > 0:
-        background_tasks.add_task(_prewarm_document, pages, _saved_voice(authorization))
+        background_tasks.add_task(_prewarm_document, pages, _saved_voice(request, authorization))
     response = Response(content=body, media_type="application/json")
     if not existing_sid:
         _set_sid_cookie(response, request, sid)
@@ -3661,13 +2366,12 @@ def cached_audio(key: str):
 
 # ── Document prewarm ──────────────────────────────────────────────────────────
 
-def _saved_voice(authorization: str | None) -> tuple[str, str] | None:
-    if not authorization or not authorization.startswith("Bearer "):
+def _saved_voice(request: Request, authorization: str | None) -> tuple[str, str] | None:
+    try:
+        user = agent_web.require_user(request, authorization)
+    except ApiError:
         return None
-    payload = auth.verify_app_token(authorization[7:])
-    if payload is None:
-        return None
-    prefs = auth.get_preferences(int(payload["sub"]))
+    prefs = auth.get_preferences(int(user["id"]))
     return (prefs["voice"], prefs["engine"]) if prefs.get("voice") else None
 
 
@@ -4079,3 +2783,6 @@ def study_buddy_offline_delete(tier_id: str):
         return JSONResponse({"error": str(exc)}, status_code=400)
     return {"ok": True, "status": study_buddy.offline_status()}
 
+
+
+agent_web.install(app, public_base=_PUBLIC_BASE_URL, desktop=DESKTOP, client_ip=_client_ip, fitz_lock=_fitz_lock)

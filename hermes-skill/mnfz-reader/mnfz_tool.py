@@ -1,140 +1,139 @@
 #!/usr/bin/env python3
-"""Zero-dependency CLI bridge connecting Hermes Agent (WhatsApp / Telegram / CLI) to Mnfz."""
+"""Zero-dependency bridge from Hermes Agent to Mnfz, using private device pairing.
 
+Credentials live only in ~/.config/mnfz/connection.json (mode 0600). They are never printed.
+"""
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import pathlib
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
+import uuid
+
+BASE = (os.environ.get("MNFZ_BASE_URL") or "https://mnfz.tech").rstrip("/")
+STORE = pathlib.Path(os.environ.get("MNFZ_CONNECTION_FILE") or pathlib.Path.home() / ".config/mnfz/connection.json")
+SCOPES = ["books:read", "notes:read", "annotations:suggest", "mnjm:read", "mnjm:suggest"]
 
 
-def _cfg() -> tuple[str, str]:
-    base = (os.environ.get("MNFZ_BASE_URL") or "https://mnfz.tech").rstrip("/")
-    token = (os.environ.get("MNFZ_API_TOKEN") or "").strip()
-    if not token:
-        sys.stderr.write("Error: MNFZ_API_TOKEN is not set. Generate one in Mnfz -> Mnfz Agent -> Connect WhatsApp.\n")
-        sys.exit(2)
-    return base, token
-
-
-def _req(method: str, path: str, body: dict | None = None, params: dict | None = None) -> dict:
-    base, token = _cfg()
-    url = f"{base}{path}"
-    if params:
-        qs = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None and v != ""})
-        if qs:
-            url += f"?{qs}"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json",
-        "User-Agent": "MnfzHermesSkill/1.0",
-    }
-    data = None
-    if body is not None:
-        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
-        headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+def _load() -> dict:
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            raw = resp.read().decode("utf-8")
-            return json.loads(raw) if raw else {}
-    except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")
-        sys.stderr.write(f"HTTP {exc.code}: {err_body}\n")
-        sys.exit(1)
-    except Exception as exc:
-        sys.stderr.write(f"Request error: {exc}\n")
-        sys.exit(1)
+        return json.loads(STORE.read_text())
+    except (OSError, ValueError):
+        return {}
 
 
-def _abs_link(deep_link: str) -> str:
-    base, _ = _cfg()
-    if not deep_link:
-        return ""
-    if deep_link.startswith("http://") or deep_link.startswith("https://"):
-        return deep_link
-    return f"{base}{deep_link}"
+def _save(data: dict) -> None:
+    STORE.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    handle = os.open(STORE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(handle, "w") as f:
+        json.dump(data, f)
+
+
+def _post(path: str, body: dict, token: str = "") -> tuple[int, dict]:
+    headers = {"Content-Type": "application/json", "User-Agent": "MnfzHermesSkill/2.0"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(BASE + path, data=json.dumps(body).encode(), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status, json.loads(response.read() or b"{}")
+    except urllib.error.HTTPError as error:
+        try:
+            return error.code, json.loads(error.read() or b"{}")
+        except ValueError:
+            return error.code, {"error": "Request failed."}
+
+
+def _show(value: dict, code: int = 0) -> None:
+    print(json.dumps(value, ensure_ascii=False, indent=2))
+    sys.exit(code)
+
+
+def pair() -> None:
+    status, data = _post("/api/agent/pair/start", {"agent_name": "Hermes", "scopes": SCOPES})
+    if status != 200:
+        _show(data, 1)
+    _save({"base": BASE, "device_code": data["device_code"]})
+    _show({"open_this_link": data["verification_url"], "matching_code": data["user_code"],
+           "next": "After the reader presses Allow, run: mnfz_tool.py finish"})
+
+
+def finish() -> None:
+    saved = _load()
+    status, data = _post("/api/agent/pair/poll", {"device_code": saved.get("device_code", "")})
+    if status != 200:
+        _show({"status": data.get("status"), "error": data.get("error")}, 1)
+    _save({"base": BASE, "access_token": data["access_token"], "refresh_token": data["refresh_token"]})
+    _show({"status": "connected"})
+
+
+def call(name: str, arguments: dict) -> None:
+    saved = _load()
+    if saved.get("base") != BASE or not saved.get("access_token"):
+        _show({"error": "Not connected. Run: mnfz_tool.py pair"}, 2)
+    status, data = _post(f"/api/agent/tools/{name}", arguments, saved["access_token"])
+    if status == 401:  # one rotation, then ask the reader to reconnect
+        renewed, fresh = _post("/oauth/token", {"grant_type": "refresh_token",
+                                                "refresh_token": saved.get("refresh_token", "")})
+        if renewed == 200:
+            _save({"base": BASE, "access_token": fresh["access_token"], "refresh_token": fresh["refresh_token"]})
+            status, data = _post(f"/api/agent/tools/{name}", arguments, fresh["access_token"])
+    _show(data, 0 if status == 200 else 1)
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Mnfz Agent CLI for Hermes / WhatsApp")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("pair")
+    sub.add_parser("finish")
+    sub.add_parser("list-spaces")
+    sub.add_parser("get-space").add_argument("space_id")
+    search = sub.add_parser("search")
+    search.add_argument("query")
+    search.add_argument("--space", default="")
+    read = sub.add_parser("read-pages")
+    read.add_argument("doc_id")
+    read.add_argument("--start", type=int, default=1)
+    read.add_argument("--end", type=int)
+    sub.add_parser("chapters").add_argument("doc_id")
+    add = sub.add_parser("add-note")
+    for flag in ("--doc", "--quote", "--text", "--reason"):
+        add.add_argument(flag, required=True)
+    add.add_argument("--page", type=int, required=True)
+    add.add_argument("--purpose", default="question",
+                     choices=["claim", "evidence", "question", "definition", "critique", "link"])
+    add.add_argument("--before", default="")
+    add.add_argument("--after", default="")
+    add.add_argument("--request-id", default="", help="reuse to retry the same save")
+    sub.add_parser("list-notes").add_argument("doc_id")
+    args = parser.parse_args()
 
-    sub.add_parser("list-spaces", help="List all Mnfz Agent workspaces")
-
-    sp_get = sub.add_parser("get-space", help="Get workspace documents and notes")
-    sp_get.add_argument("space_id")
-
-    sp_search = sub.add_parser("search", help="Search PDFs and notes inside a workspace")
-    sp_search.add_argument("space_id")
-    sp_search.add_argument("query")
-    sp_search.add_argument("--limit", type=int, default=10)
-
-    sp_pages = sub.add_parser("read-pages", help="Read extracted text of PDF pages")
-    sp_pages.add_argument("doc_id")
-    sp_pages.add_argument("--start", type=int, default=1)
-    sp_pages.add_argument("--end", type=int, default=5)
-
-    sp_ch = sub.add_parser("chapters", help="List extracted chapters / TOC for a PDF")
-    sp_ch.add_argument("doc_id")
-
-    sp_add = sub.add_parser("add-note", help="Pin a sticky note onto a PDF page or chapter")
-    sp_add.add_argument("--doc", required=True, help="Document ID")
-    sp_add.add_argument("--space", default="", help="Optional Workspace ID")
-    sp_add.add_argument("--page", type=int, default=None, help="Explicit page number")
-    sp_add.add_argument("--chapter", default="", help="Chapter/section hint (e.g. 'Chapter 6' or 'الفصل السادس')")
-    sp_add.add_argument("--text", required=True, help="Note text")
-    sp_add.add_argument("--quote", default="", help="Optional excerpt quote")
-    sp_add.add_argument("--tag", default="", help="Optional PhD lens: claim, evidence, critique, question, method")
-    sp_add.add_argument("--source", default="hermes", choices=["hermes", "voice_note", "agent", "user"])
-
-    sp_notes = sub.add_parser("list-notes", help="List anchored notes")
-    sp_notes.add_argument("--doc", default="")
-    sp_notes.add_argument("--space", default="")
-
-    args = p.parse_args()
-
-    if args.cmd == "list-spaces":
-        out = _req("GET", "/api/spaces")
+    if args.cmd == "pair":
+        pair()
+    elif args.cmd == "finish":
+        finish()
+    elif args.cmd == "list-spaces":
+        call("mnfz_list_workspaces", {})
     elif args.cmd == "get-space":
-        out = _req("GET", f"/api/spaces/{urllib.parse.quote(args.space_id)}")
-        for n in (out.get("space") or {}).get("notes") or []:
-            n["url"] = _abs_link(n.get("deep_link", ""))
+        call("mnfz_get_workspace", {"space_id": args.space_id})
     elif args.cmd == "search":
-        out = _req("GET", f"/api/spaces/{urllib.parse.quote(args.space_id)}/search",
-                   params={"q": args.query, "limit": args.limit})
-        for h in out.get("hits") or []:
-            h["url"] = _abs_link(h.get("deep_link", ""))
+        call("mnfz_search_knowledge", {"query": args.query, **({"space_id": args.space} if args.space else {})})
     elif args.cmd == "read-pages":
-        out = _req("GET", f"/api/docs/{urllib.parse.quote(args.doc_id)}/pages",
-                   params={"start": args.start, "end": args.end})
+        call("mnfz_read_pdf_pages", {"doc_id": args.doc_id, "start_page": args.start,
+                                     "end_page": args.end or args.start})
     elif args.cmd == "chapters":
-        out = _req("GET", f"/api/docs/{urllib.parse.quote(args.doc_id)}/chapters")
+        call("mnfz_get_chapters", {"doc_id": args.doc_id})
     elif args.cmd == "add-note":
-        payload = {
-            "doc_id": args.doc,
-            "space_id": args.space,
-            "page": args.page,
-            "chapter_hint": args.chapter,
-            "text": args.text,
-            "quote": args.quote,
-            "tag": args.tag,
-            "source": args.source,
-        }
-        out = _req("POST", "/api/notes", body=payload)
-        out["url"] = _abs_link(out.get("deep_link", ""))
-    elif args.cmd == "list-notes":
-        out = _req("GET", "/api/notes", params={"doc_id": args.doc, "space_id": args.space})
-        for n in out.get("notes") or []:
-            n["url"] = _abs_link(n.get("deep_link", ""))
+        passage = {"doc_id": args.doc, "page": args.page, "quote": args.quote}
+        passage.update({k: v for k, v in (("before", args.before), ("after", args.after)) if v})
+        call("mnfz_pin_note", {"request_id": args.request_id or str(uuid.uuid4()), "purpose": args.purpose,
+                               "reason": args.reason, "text": args.text, "passage": passage})
     else:
-        out = {}
-
-    print(json.dumps(out, ensure_ascii=False, indent=2))
+        call("mnfz_list_notes", {"doc_id": args.doc_id})
 
 
 if __name__ == "__main__":

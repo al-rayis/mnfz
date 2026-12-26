@@ -15,7 +15,7 @@ import os
 import modal
 
 # Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
-BUILD_ID = "2026-12-26-cloud-pdf-sync-across-logins"
+BUILD_ID = "2026-12-26-calm-reader-redesign"
 RELEASE = "https://github.com/al-rayis/mnfz/releases/download/desktop-v1.0.0-preview.1"
 APP_DIR = "/app"
 DATA_DIR = "/data"
@@ -61,6 +61,14 @@ web_image = (
     .add_local_file("voice_clone.py", remote_path=f"{APP_DIR}/voice_clone.py")
     .add_local_file("study_buddy.py", remote_path=f"{APP_DIR}/study_buddy.py")
     .add_local_file("voice_clone_worker.py", remote_path=f"{APP_DIR}/voice_clone_worker.py")
+    .add_local_file("errors.py", remote_path=f"{APP_DIR}/errors.py")
+    .add_local_file("migrations.py", remote_path=f"{APP_DIR}/migrations.py")
+    .add_local_file("identity.py", remote_path=f"{APP_DIR}/identity.py")
+    .add_local_file("anchors.py", remote_path=f"{APP_DIR}/anchors.py")
+    .add_local_file("sync.py", remote_path=f"{APP_DIR}/sync.py")
+    .add_local_file("agent_tools.py", remote_path=f"{APP_DIR}/agent_tools.py")
+    .add_local_file("agent_web.py", remote_path=f"{APP_DIR}/agent_web.py")
+    .add_local_file("consent_pages.py", remote_path=f"{APP_DIR}/consent_pages.py")
     .add_local_file("index.html", remote_path=f"{APP_DIR}/index.html")
     .add_local_file("voice_studio.html", remote_path=f"{APP_DIR}/voice_studio.html")
     .add_local_file("desktop.html", remote_path=f"{APP_DIR}/desktop.html")

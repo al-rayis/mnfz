@@ -4,6 +4,9 @@ Google OAuth authentication, JWT tokens, and SQLite user database for Mnfz.
 import base64
 import hashlib
 import os
+
+import migrations
+import sync
 import re
 import secrets
 import sqlite3
@@ -260,6 +263,7 @@ def init_db():
     """)
     conn.commit()
     conn.close()
+    migrations.migrate(DB_PATH)
 
 # ── Google OAuth ──────────────────────────────────────────────────────────────
 
@@ -824,6 +828,19 @@ def _serialize_note(row: dict) -> dict:
         "source": d.get("source") or "user",
         "ts": int(float(d.get("updated_at") or d.get("created_at") or time.time()) * 1000),
         "deep_link": build_note_deep_link(d["doc_id"], int(d.get("page_num") or 1), d["id"], d.get("space_id") or ""),
+        "kind": d.get("kind") or "note",
+        "anchor_state": d.get("anchor_state") or "legacy",
+        "origin": "assistant" if d.get("actor_kind") == "agent" else "reader",
+        "author": d.get("actor_label") or "",
+        "review": d.get("review") or "unreviewed",
+        "purpose": d.get("purpose") or "",
+        "reason": d.get("reason") or "",
+        "parent_id": d.get("parent_id") or "",
+        "rev": int(d.get("rev") or 1),
+        **{name: json.loads(d.get(column) or "null") for name, column in (
+            ("bbox", "bbox_json"), ("rects", "rects_json"), ("first_rect", "first_rect_json"),
+            ("geometry", "geometry_json"))},
+        "page_fp": d.get("page_fp") or "",
     }
 
 
@@ -875,7 +892,8 @@ def upsert_anchored_note(
                  layer_id = excluded.layer_id,
                  source = excluded.source,
                  updated_at = excluded.updated_at
-               WHERE anchored_notes.owner_key = excluded.owner_key""",
+               WHERE anchored_notes.owner_key = excluded.owner_key AND anchored_notes.actor_kind != 'agent'
+                 AND anchored_notes.deleted_at IS NULL""",
             (
                 nid, owner_key, doc_id.strip()[:160], (space_id or "").strip()[:64],
                 page_num, (resolved_title or chapter_hint or "").strip()[:180],
@@ -904,7 +922,7 @@ def list_anchored_notes(
         if doc_id:
             rows = conn.execute(
                 """SELECT * FROM anchored_notes
-                   WHERE owner_key = ? AND doc_id = ?
+                   WHERE owner_key = ? AND doc_id = ? AND deleted_at IS NULL AND review != 'dismissed'
                    ORDER BY updated_at DESC, created_at DESC""",
                 (owner_key, doc_id),
             ).fetchall()
@@ -920,21 +938,21 @@ def list_anchored_notes(
                 placeholders = ",".join("?" for _ in doc_ids)
                 rows = conn.execute(
                     f"""SELECT * FROM anchored_notes
-                        WHERE owner_key = ? AND (space_id = ? OR doc_id IN ({placeholders}))
+                        WHERE owner_key = ? AND deleted_at IS NULL AND review != 'dismissed' AND (space_id = ? OR doc_id IN ({placeholders}))
                         ORDER BY updated_at DESC, created_at DESC""",
                     (owner_key, space_id, *doc_ids),
                 ).fetchall()
             else:
                 rows = conn.execute(
                     """SELECT * FROM anchored_notes
-                       WHERE owner_key = ? AND space_id = ?
+                       WHERE owner_key = ? AND space_id = ? AND deleted_at IS NULL AND review != 'dismissed'
                        ORDER BY updated_at DESC, created_at DESC""",
                     (owner_key, space_id),
                 ).fetchall()
         else:
             rows = conn.execute(
                 """SELECT * FROM anchored_notes
-                   WHERE owner_key = ?
+                   WHERE owner_key = ? AND deleted_at IS NULL AND review != 'dismissed'
                    ORDER BY updated_at DESC, created_at DESC
                    LIMIT 500""",
                 (owner_key,),
@@ -945,13 +963,18 @@ def list_anchored_notes(
 
 
 def delete_anchored_note(owner_key: str, note_id: str) -> bool:
+    """Tombstone, so other devices learn about the deletion and a late update cannot revive it."""
     conn = get_db()
     try:
-        cur = conn.execute(
-            "DELETE FROM anchored_notes WHERE id = ? AND owner_key = ?", (note_id, owner_key)
-        )
+        row = conn.execute("SELECT doc_id, rev FROM anchored_notes WHERE id=? AND owner_key=? AND deleted_at IS NULL",
+                           (note_id, owner_key)).fetchone()
+        if not row:
+            return False
+        conn.execute("UPDATE anchored_notes SET deleted_at=?, rev=rev+1, updated_at=? WHERE id=? AND owner_key=?",
+                     (time.time(), time.time(), note_id, owner_key))
+        sync.record_change(conn, owner_key, "note", note_id, row["doc_id"], row["rev"] + 1, "delete")
         conn.commit()
-        return cur.rowcount > 0
+        return True
     finally:
         conn.close()
 

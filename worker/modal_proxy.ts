@@ -11,6 +11,15 @@ export default {
       return Response.redirect(incoming.toString(), 301);
     }
 
+    // Secret-bearing connection links are retired. Refuse them here so the path never
+    // reaches the origin or its logs, and never echo it.
+    if (/^\/mcp\/./.test(incoming.pathname)) {
+      return new Response(JSON.stringify({ error: "This address is retired. Connect the assistant again." }), {
+        status: 410,
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+      });
+    }
+
     const target = new URL(incoming.pathname + incoming.search, MODAL_ORIGIN);
 
     const headers = new Headers(request.headers);

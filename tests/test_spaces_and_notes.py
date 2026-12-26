@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
 
 import auth  # noqa: E402
 import app as mnfz_app  # noqa: E402
+from tests import support  # noqa: E402
 
 
 def _make_thesis_pdf_with_toc() -> bytes:
@@ -175,6 +176,7 @@ class TestSpacesAndSyncedNotes(unittest.TestCase):
         self.assertEqual(self.client.get(f"/api/spaces/{space_id}").status_code, 404)
 
     def test_agent_token_auth_search_read_pages_and_hermes_skill_zip(self):
+        user = support.sign_in(self.client)
         # Upload thesis PDF -> stores chapters + page text
         pdf_toc = _make_thesis_pdf_with_toc()
         ext = self.client.post("/extract", files={"file": ("thesis.pdf", pdf_toc, "application/pdf")})
@@ -187,42 +189,35 @@ class TestSpacesAndSyncedNotes(unittest.TestCase):
             "doc_id": doc_id, "server_doc_id": doc_id, "filename": "thesis.pdf", "total_pages": 7,
         })
 
-        # Generate a Personal Agent API Token (mnfz_pat_...)
-        t_res = self.client.post("/api/agent/tokens", json={"label": "WhatsApp / Hermes"})
-        self.assertEqual(t_res.status_code, 200)
-        tok = t_res.json()["token"]
-        self.assertTrue(tok["token"].startswith("mnfz_pat_"))
-        pat_headers = {"Authorization": f"Bearer {tok['token']}"}
+        # Unscoped personal tokens are retired, and an old one asks for reconnection.
+        self.assertEqual(self.client.post("/api/agent/tokens", json={"label": "x"}).status_code, 410)
+        legacy = support.external().get("/api/spaces", headers={"Authorization": "Bearer mnfz_pat_old"})
+        self.assertEqual((legacy.status_code, legacy.json()["error"]["code"]), (401, "RECONNECT_REQUIRED"))
 
-        # Using a completely fresh HTTP client (no browser cookies!) authenticate via mnfz_pat_...
-        hermes_client = TestClient(mnfz_app.app)
-        sp_list = hermes_client.get("/api/spaces", headers=pat_headers)
-        self.assertEqual(sp_list.status_code, 200)
-        self.assertTrue(any(s["id"] == space_id for s in sp_list.json()["spaces"]))
-
-        # Search inside workspace for "ORAFT" -> hits page 6 with deep_link!
-        srch = hermes_client.get(f"/api/spaces/{space_id}/search?q=ORAFT", headers=pat_headers)
-        self.assertEqual(srch.status_code, 200)
-        hits = srch.json()["hits"]
+        grant_id, headers = support.grant(user, spaces=[space_id], audience="/api/agent", label="WhatsApp helper")
+        helper = support.external()
+        listed = helper.get("/api/spaces", headers=headers)
+        self.assertEqual(listed.status_code, 200, listed.text)
+        self.assertEqual([w["id"] for w in listed.json()["workspaces"]], [space_id])
+        hits = helper.get(f"/api/spaces/{space_id}/search?q=ORAFT", headers=headers).json()["hits"]
         self.assertTrue(any(h["page"] == 6 and "ORAFT" in h["snippet"] for h in hits))
+        pages = helper.post("/api/agent/tools/mnfz_read_pdf_pages", headers=headers,
+                            json={"doc_id": doc_id, "start_page": 5, "end_page": 7}).json()["pages"]
+        self.assertEqual([p["page"] for p in pages], [5, 6, 7])
 
-        # Read pages 5..7 via API
-        pgs = hermes_client.get(f"/api/docs/{doc_id}/pages?start=5&end=7", headers=pat_headers)
-        self.assertEqual(pgs.status_code, 200)
-        self.assertEqual([p["page"] for p in pgs.json()["pages"]], [5, 6, 7])
+        # A chapter name alone is never a place for a mark; the exact words are.
+        vague = helper.post("/api/notes", headers=headers, json={"doc_id": doc_id, "chapter_hint": "Chapter 6",
+                                                                  "text": "Voice note about ORAFT."})
+        self.assertEqual(vague.status_code, 403)
+        pinned = helper.post("/api/agent/tools/mnfz_pin_note", headers=headers, json=support.note(
+            doc_id, 6, "GeoReason and ORAFT", "Voice note about how ORAFT is grounded.") | {
+            "passage": support.passage(doc_id, 6, "GeoReason and ORAFT", after="Body paragraph")})
+        self.assertEqual(pinned.status_code, 200, pinned.text)
+        self.assertEqual(pinned.json()["anchor"]["page"], 6)
+        self.assertEqual(pinned.json()["review"], "proposed")
 
-        # Pin a WhatsApp voice note via Hermes token to "Chapter 6" -> resolves to page 6!
-        pin = hermes_client.post("/api/notes", headers=pat_headers, json={
-            "doc_id": doc_id, "space_id": space_id, "chapter_hint": "Chapter 6",
-            "text": "Voice note from WhatsApp about ORAFT.", "source": "voice_note",
-        })
-        self.assertEqual(pin.status_code, 200)
-        self.assertEqual(pin.json()["note"]["page"], 6)
-        self.assertEqual(pin.json()["note"]["source"], "voice_note")
-
-        # Revoke token -> subsequent calls with that token MUST return 401
-        self.assertEqual(self.client.delete(f"/api/agent/tokens/{tok['id']}").status_code, 200)
-        self.assertEqual(hermes_client.get("/api/spaces", headers=pat_headers).status_code, 401)
+        self.assertEqual(self.client.delete(f"/api/agent/tokens/{grant_id}").status_code, 200)
+        self.assertEqual(helper.get("/api/spaces", headers=headers).status_code, 401)
 
         # Hermes skill ZIP endpoint returns valid ZIP containing SKILL.md and mnfz_tool.py
         import io, zipfile
@@ -280,75 +275,42 @@ class TestSpacesAndSyncedNotes(unittest.TestCase):
         self.assertEqual(self.client.get("/api/whatsapp/status").json()["status"], "pending")
 
     def test_universal_one_link_mcp_agent_gateway(self):
-        # 1. Upload thesis PDF so the user has chapters + searchable pages
-        pdf_toc = _make_thesis_pdf_with_toc()
-        ext = self.client.post("/extract", files={"file": ("thesis.pdf", pdf_toc, "application/pdf")})
-        self.assertEqual(ext.status_code, 200)
-        doc_id = ext.json()["doc_id"]
+        """The secret one-link gateway is retired; the public address plus consent replaces it."""
+        user = support.sign_in(self.client)
+        doc_id = support.upload(self.client, _make_thesis_pdf_with_toc(), "thesis.pdf")
+        self.assertEqual(self.client.post("/api/agent/gateway-link").status_code, 410)
+        self.assertEqual(self.client.post("/api/agent/gateway-link?regenerate=true").status_code, 410)
+        outside = support.external()
+        for method in (outside.get, outside.post):
+            old = method("/mcp/mnfz_pat_supersecretvalue")
+            self.assertEqual(old.status_code, 410)
+            self.assertNotIn("supersecret", old.text)
+            self.assertNotIn("location", old.headers)
 
-        # 2. Generate 1-click personal Gateway Link
-        gw = self.client.post("/api/agent/gateway-link")
-        self.assertEqual(gw.status_code, 200)
-        self.assertIn("no-store", gw.headers.get("cache-control", ""))
-        gw_url = gw.json()["url"]
-        token_path = "/mcp/" + gw_url.split("/mcp/")[1]
-
-        # 3. External agent (fresh client, zero cookies) visits GET /mcp/{token} -> readable Markdown manifest
-        ext_agent = TestClient(mnfz_app.app)
-        get_md = ext_agent.get(token_path)
-        self.assertEqual(get_md.status_code, 200)
-        self.assertIn("Mnfz Agent Knowledge Gateway", get_md.text)
-        self.assertIn("mnfz_pin_note", get_md.text)
-
-        # 4. External MCP client calls initialize -> tools/list -> search -> pin_note -> resources/read
-        init_res = ext_agent.post(token_path, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}})
-        self.assertEqual(init_res.status_code, 200)
-        self.assertEqual(init_res.json()["result"]["serverInfo"]["name"], "mnfz-agent-gateway")
-
-        list_res = ext_agent.post(token_path, json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-        tool_names = {t["name"] for t in list_res.json()["result"]["tools"]}
-        self.assertIn("mnfz_pin_note", tool_names)
-        self.assertIn("mnfz_search_knowledge", tool_names)
-        self.assertIn("mnfz_read_pdf_pages", tool_names)
-
-        srch_res = ext_agent.post(token_path, json={
-            "jsonrpc": "2.0", "id": 3, "method": "tools/call",
-            "params": {"name": "mnfz_search_knowledge", "arguments": {"query": "ORAFT"}},
-        })
-        srch_data = srch_res.json()["result"]["structuredContent"]
-        self.assertTrue(any(h["page"] == 6 and "ORAFT" in h["snippet"] for h in srch_data["hits"]))
-
-        pin_res = ext_agent.post(token_path, json={
-            "jsonrpc": "2.0", "id": 4, "method": "tools/call",
-            "params": {
-                "name": "mnfz_pin_note",
-                "arguments": {
-                    "doc_id": doc_id,
-                    "chapter_hint": "Chapter 6",
-                    "text": "Cross-check ORAFT governance assumptions.",
-                    "agent_name": "Claude",
-                },
-            },
-        })
-        pin_data = pin_res.json()["result"]["structuredContent"]
-        self.assertTrue(pin_data["ok"])
-        self.assertEqual(pin_data["note"]["page"], 6)
-        self.assertIn("[Claude]", pin_data["note"]["text"])
-        self.assertIn("page=6", pin_data["url"])
-
-        res_read = ext_agent.post(token_path, json={
-            "jsonrpc": "2.0", "id": 5, "method": "resources/read",
-            "params": {"uri": "mnfz://knowledge/summary"},
-        })
-        self.assertEqual(res_read.status_code, 200)
-        self.assertIn("ORAFT", res_read.json()["result"]["contents"][0]["text"])
-
-        # 5. Regenerating the Gateway link revokes the old one immediately (401)
-        gw2 = self.client.post("/api/agent/gateway-link?regenerate=true")
-        self.assertEqual(gw2.status_code, 200)
-        self.assertEqual(ext_agent.post(token_path, json={"jsonrpc": "2.0", "id": 6, "method": "ping"}).status_code, 401)
-        new_path = "/mcp/" + gw2.json()["url"].split("/mcp/")[1]
-        self.assertEqual(ext_agent.post(new_path, json={"jsonrpc": "2.0", "id": 7, "method": "ping"}).status_code, 200)
+        grant_id, headers = support.grant(user, docs=[doc_id], label="Reading helper")
+        init = support.rpc(outside, headers, "initialize", {"protocolVersion": "2025-06-18"})
+        self.assertEqual(init.json()["result"]["serverInfo"]["name"], "mnfz")
+        names = {t["name"] for t in support.rpc(outside, headers, "tools/list").json()["result"]["tools"]}
+        self.assertTrue({"mnfz_pin_note", "mnfz_search_knowledge", "mnfz_read_pdf_pages"} <= names)
+        hits = support.tool(outside, headers, "mnfz_search_knowledge", {"query": "ORAFT"})["hits"]
+        self.assertTrue(any(h["page"] == 6 and "ORAFT" in h["snippet"] for h in hits))
+        pinned = support.tool(outside, headers, "mnfz_pin_note", support.note(
+            doc_id, 6, "GeoReason and ORAFT", "Cross-check the governance assumptions."))
+        self.assertEqual(pinned["error"]["code"], "AMBIGUOUS_QUOTE")      # never guesses
+        chosen = pinned["error"]["candidates"][0]
+        pinned = support.tool(outside, headers, "mnfz_pin_note", support.note(
+            doc_id, 6, "GeoReason and ORAFT", "Cross-check the governance assumptions.") | {
+            "passage": support.passage(doc_id, 6, "GeoReason and ORAFT", startIdx=chosen["startIdx"],
+                                       endIdx=chosen["endIdx"], page_fp=chosen["page_fp"])})
+        self.assertTrue(pinned["ok"])
+        self.assertIn("page=6", pinned["deep_link"])
+        saved = self.client.get(f"/api/notes?doc_id={doc_id}").json()["notes"]
+        mark = next(n for n in saved if n["id"] == pinned["id"])
+        self.assertEqual((mark["origin"], mark["author"], mark["review"]), ("assistant", "Reading helper", "proposed"))
+        summary = support.rpc(outside, headers, "resources/read", {"uri": "mnfz://knowledge/summary"})
+        self.assertIn(doc_id, summary.json()["result"]["contents"][0]["text"])
+        self.assertEqual(self.client.delete(f"/user/connections/{grant_id}").status_code, 200)
+        self.assertEqual(support.rpc(outside, headers, "ping").status_code, 401)
 
     def test_index_html_has_phase1_spaces_and_deep_link_hooks(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")

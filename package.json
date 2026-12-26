@@ -8,6 +8,7 @@
 		"typecheck": "wrangler types && tsc --noEmit"
 	},
 	"devDependencies": {
+		"@playwright/test": "^1.66.1",
 		"typescript": "^7.0.2",
 		"wrangler": "^4.168.0"
 	}

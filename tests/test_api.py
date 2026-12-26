@@ -39,6 +39,9 @@ class SynthesisApi(unittest.TestCase):
             os.remove(os.path.join(_cache.name, name))
         self.client = TestClient(server.app)
         patches = [
+            # Own cache dir and no prewarm, whichever test module imported app first.
+            mock.patch.object(server, "CACHE_DIR", _cache.name),
+            mock.patch.object(server, "PREWARM_PARAGRAPHS", 0),
             mock.patch.object(server._scheduler, "run", fake_run),
             mock.patch.object(server, "_synth_limit", pipeline.RateLimiter(100)),
             mock.patch.object(server, "_voice_is_known", lambda *_: True),

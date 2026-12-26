@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import json
 import os
+import re
 import sys
 import tempfile
+import urllib.parse
 import unittest
 from pathlib import Path
 
@@ -17,6 +22,7 @@ if str(ROOT) not in sys.path:
 
 import auth  # noqa: E402
 import app as mnfz_app  # noqa: E402
+from tests import support  # noqa: E402
 
 
 def _make_sample_thesis_pdf() -> bytes:
@@ -105,398 +111,210 @@ class TestKnowledgeGraphAndOntology(unittest.TestCase):
         self.assertEqual(ok_r.json()["edge"]["relation"], "EVALUATES")
 
     def test_cross_agent_mcp_collaboration_alias_dedup_and_token_saving_subgraph(self):
-        # 1. Upload a PDF so we have a real doc_id for grounded provenance
-        pdf_bytes = _make_sample_thesis_pdf()
-        ext = self.client.post("/extract", files={"file": ("thesis.pdf", pdf_bytes, "application/pdf")})
-        self.assertEqual(ext.status_code, 200)
-        doc_id = ext.json()["doc_id"]
+        user = support.sign_in(self.client)
+        doc_id = support.upload(self.client, _make_sample_thesis_pdf(), "thesis.pdf")
+        _, a = support.grant(user, docs=[doc_id], label="Agent A")
+        _, b = support.grant(user, docs=[doc_id], label="Agent B")
+        agent_a, agent_b = support.external(), support.external()
 
-        # 2. Mint 1-link MCP Gateway
-        gw = self.client.post("/api/agent/gateway-link")
-        self.assertEqual(gw.status_code, 200)
-        token_path = "/mcp/" + gw.json()["url"].split("/mcp/")[1]
+        names = {t["name"] for t in support.rpc(agent_a, a, "tools/list").json()["result"]["tools"]}
+        for expected in ("mnfz_get_ontology", "mnfz_kg_upsert_entity", "mnfz_kg_add_relation",
+                         "mnfz_kg_query", "mnfz_get_evidence"):
+            self.assertIn(expected, names)
+        rules = support.tool(agent_a, a, "mnfz_get_ontology")
+        self.assertIn("Concept", rules["entity_types"])
+        self.assertTrue(support.tool(agent_a, a, "mnfz_get_ontology", {"if_version": rules["version"]})["unchanged"])
 
-        # Fresh external clients simulating Agent A (Claude) and Agent B (Gemini) with zero browser cookies
-        agent_a = TestClient(mnfz_app.app)
-        agent_b = TestClient(mnfz_app.app)
+        def idea(headers, client, name, kind, summary, page, quote, **extra):
+            return support.tool(client, headers, "mnfz_kg_upsert_entity", {
+                "request_id": support.request_id(), "rules_version": rules["version"], "name": name,
+                "entity_type": kind, "summary": summary,
+                "evidence": support.passage(doc_id, page, quote), **extra})
 
-        # 3. tools/list exposes all 4 KG MCP tools
-        tools_res = agent_a.post(token_path, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
-        self.assertEqual(tools_res.status_code, 200)
-        tool_names = {t["name"] for t in tools_res.json()["result"]["tools"]}
-        for expected in ("mnfz_get_ontology", "mnfz_kg_upsert_entity", "mnfz_kg_add_relation", "mnfz_kg_query"):
-            self.assertIn(expected, tool_names)
+        first = idea(a, agent_a, "ORAFT", "Method", "Ontology Reinforcement and Augmented Fine-Tuning.", 2,
+                     "ORAFT grounds answers", aliases=["ORAFT loop"])
+        self.assertFalse(first["merged_existing"])
+        self.assertEqual(first["review"], "proposed")
+        self.assertIn(f"doc={doc_id}", first["deep_link"])
+        self.assertIn("page=2", first["deep_link"])
+        oraft = first["entity_id"]
+        self.assertEqual(self.client.patch(f"/api/kg/entities/{oraft}", json={"status": "verified"}).status_code, 200)
 
-        # 4. Agent A reads ontology first
-        ont_res = agent_a.post(
-            token_path,
-            json={"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "mnfz_get_ontology", "arguments": {}}},
-        )
-        self.assertEqual(ont_res.status_code, 200)
-        self.assertIn("Concept", ont_res.json()["result"]["structuredContent"]["ontology"]["entity_types"])
+        # A second assistant reuses the idea by alias; verified wording must survive untouched.
+        second = idea(b, agent_b, "ORAFT loop", "Method", "Routes answers through ontology rules.", 2,
+                      "shared knowledge graph")
+        self.assertTrue(second.get("ok"), second)
+        self.assertTrue(second["merged_existing"])
+        self.assertEqual(second["entity_id"], oraft)
+        self.assertNotEqual(second["proposal_id"], first["proposal_id"])
+        graph = self.client.get("/api/kg/graph").json()["graph"]
+        kept = next(e for e in graph["entities"] if e["id"] == oraft)
+        self.assertEqual(kept["summary"], "Ontology Reinforcement and Augmented Fine-Tuning.")
+        self.assertEqual(kept["status"], "verified")
+        sources = support.tool(agent_a, a, "mnfz_get_evidence", {"target_kind": "idea", "target_id": oraft})
+        self.assertEqual({i["author"] for i in sources["items"]}, {"Agent A", "Agent B"})
 
-        # 5. Agent A (Claude) adds canonical entity "ORAFT" with alias "ORAFT loop"
-        up_a = agent_a.post(
-            token_path,
-            json={
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "tools/call",
-                "params": {
-                    "name": "mnfz_kg_upsert_entity",
-                    "arguments": {
-                        "name": "ORAFT",
-                        "entity_type": "Method",
-                        "summary": "Ontology Reinforcement and Augmented Fine-Tuning.",
-                        "aliases": ["ORAFT loop"],
-                        "doc_id": doc_id,
-                        "page": 2,
-                        "quote": "ORAFT grounds answers in the shared knowledge graph.",
-                        "source_agent": "Claude",
-                        "confidence": 0.92,
-                    },
-                },
-            },
-        )
-        data_a = up_a.json()["result"]["structuredContent"]
-        self.assertTrue(data_a["ok"])
-        self.assertFalse(data_a["merged_existing"])
-        oraft_id = data_a["entity"]["id"]
-        self.assertEqual(data_a["entity"]["source_agent"], "Claude")
-        self.assertEqual(data_a["entity"]["status"], "proposed")
-        self.assertIn(f"doc={doc_id}", data_a["url"])
-        self.assertIn("page=2", data_a["url"])
+        bad = support.rpc(agent_b, b, "tools/call", {"name": "mnfz_kg_upsert_entity", "arguments": {
+            "request_id": support.request_id(), "rules_version": rules["version"], "name": "Foo",
+            "entity_type": "NotInOntology", "summary": "x", "evidence": support.passage(doc_id, 2, "ORAFT")}})
+        self.assertTrue(bad.json()["result"]["isError"])
+        self.assertEqual(bad.json()["result"]["structuredContent"]["error"]["code"], "TYPE_NOT_ALLOWED")
 
-        # 6. Agent B (Gemini) adds info using the alias "ORAFT loop" -> must DEDUPLICATE & ENRICH, not duplicate!
-        up_b = agent_b.post(
-            token_path,
-            json={
-                "jsonrpc": "2.0",
-                "id": 4,
-                "method": "tools/call",
-                "params": {
-                    "name": "mnfz_kg_upsert_entity",
-                    "arguments": {
-                        "name": "ORAFT loop",
-                        "entity_type": "Method",
-                        "summary": "Reduces hallucination by routing through ontology rules.",
-                        "source_agent": "Gemini",
-                        "confidence": 0.96,
-                    },
-                },
-            },
-        )
-        data_b = up_b.json()["result"]["structuredContent"]
-        self.assertTrue(data_b["ok"])
-        self.assertTrue(data_b["merged_existing"])
-        self.assertEqual(data_b["entity"]["id"], oraft_id)
-        self.assertIn("Ontology Reinforcement", data_b["entity"]["summary"])
-        self.assertIn("Reduces hallucination", data_b["entity"]["summary"])
-        self.assertEqual(data_b["entity"]["confidence"], 0.96)
+        claim = idea(b, agent_b, "Subgraph queries cut token overhead", "Claim", "Compact queries cost less.", 3,
+                     "Token usage drops significantly")["entity_id"]
+        relation = {"rules_version": rules["version"], "from_id": claim, "relation_type": "SUPPORTS", "to_id": oraft,
+                    "evidence_text": "Chapter 3 reports lower token cost.",
+                    "evidence": support.passage(doc_id, 3, "compact subgraphs")}
+        # No implicit ideas: unknown names are refused.
+        refused = support.tool(agent_b, b, "mnfz_kg_add_relation",
+                               {**relation, "request_id": support.request_id(), "to_id": "ORAFT loop"})
+        self.assertEqual(refused["error"]["code"], "INVALID_INPUT")
+        link = support.tool(agent_b, b, "mnfz_kg_add_relation", {**relation, "request_id": support.request_id()})
+        self.assertTrue(link["ok"])
+        self.assertIn("page=3", link["deep_link"])
+        idea(a, agent_a, "Unrelated Cooking Recipe", "Note", "Nothing to do with this.", 1, "A reusable")
 
-        # 7. Agent B rejects invalid entity_type with MCP isError
-        bad_mcp = agent_b.post(
-            token_path,
-            json={
-                "jsonrpc": "2.0",
-                "id": 5,
-                "method": "tools/call",
-                "params": {
-                    "name": "mnfz_kg_upsert_entity",
-                    "arguments": {"name": "Foo", "entity_type": "NotInOntology"},
-                },
-            },
-        )
-        self.assertTrue(bad_mcp.json()["result"]["isError"])
+        sub = support.tool(agent_a, a, "mnfz_kg_query", {"query": "ORAFT", "hops": 1})
+        found = {e["name"] for e in sub["ideas"]}
+        self.assertIn("ORAFT", found)
+        self.assertIn("Subgraph queries cut token overhead", found)
+        self.assertNotIn("Unrelated Cooking Recipe", found)
+        self.assertEqual([c["type"] for c in sub["connections"]], ["SUPPORTS"])
+        self.assertLessEqual(len(json.dumps(sub, ensure_ascii=False).encode()), 4096)
+        self.assertTrue(support.tool(agent_a, a, "mnfz_kg_query", {"since_seq": sub["change_seq"]})["unchanged"])
 
-        # 8. Agent B links a Claim -> SUPPORTS -> "ORAFT loop" (auto-resolves to canonical ORAFT id!)
-        rel_b = agent_b.post(
-            token_path,
-            json={
-                "jsonrpc": "2.0",
-                "id": 6,
-                "method": "tools/call",
-                "params": {
-                    "name": "mnfz_kg_add_relation",
-                    "arguments": {
-                        "from_entity": "Subgraph queries cut token overhead",
-                        "from_type": "Claim",
-                        "relation_type": "SUPPORTS",
-                        "to_entity": "ORAFT loop",
-                        "evidence_text": "Chapter 3 evaluation demonstrates lower token cost.",
-                        "doc_id": doc_id,
-                        "page": 3,
-                        "source_agent": "Gemini",
-                    },
-                },
-            },
-        )
-        rel_data = rel_b.json()["result"]["structuredContent"]
-        self.assertTrue(rel_data["ok"])
-        self.assertEqual(rel_data["edge"]["to_id"], oraft_id)
-        self.assertEqual(rel_data["edge"]["relation"], "SUPPORTS")
-        self.assertIn("page=3", rel_data["url"])
+        for uri, expected in (("mnfz://knowledge/ontology", "SUPPORTS"), ("mnfz://knowledge/graph", "ORAFT")):
+            res = support.rpc(agent_a, a, "resources/read", {"uri": uri})
+            self.assertIn(expected, res.json()["result"]["contents"][0]["text"])
 
-        # Add an unrelated node so we verify 1-2 hop subgraph isolation saves tokens
-        agent_a.post(
-            token_path,
-            json={
-                "jsonrpc": "2.0",
-                "id": 7,
-                "method": "tools/call",
-                "params": {
-                    "name": "mnfz_kg_upsert_entity",
-                    "arguments": {"name": "Unrelated Cooking Recipe", "entity_type": "Note", "source_agent": "Claude"},
-                },
-            },
-        )
-
-        # 9. Agent A queries compact subgraph around "ORAFT" -> gets ORAFT + Claim + SUPPORTS edge, NOT unrelated note!
-        q_res = agent_a.post(
-            token_path,
-            json={
-                "jsonrpc": "2.0",
-                "id": 8,
-                "method": "tools/call",
-                "params": {"name": "mnfz_kg_query", "arguments": {"query": "ORAFT", "hops": 1}},
-            },
-        )
-        sub = q_res.json()["result"]["structuredContent"]
-        names = {e["name"] for e in sub["entities"]}
-        self.assertIn("ORAFT", names)
-        self.assertIn("Subgraph queries cut token overhead", names)
-        self.assertNotIn("Unrelated Cooking Recipe", names)
-        self.assertEqual(len(sub["edges"]), 1)
-        self.assertEqual(sub["edges"][0]["relation"], "SUPPORTS")
-        self.assertEqual(sub["total_entities"], 3)
-
-        # 10. MCP Resources: mnfz://knowledge/ontology & mnfz://knowledge/graph
-        res_ont = agent_a.post(
-            token_path,
-            json={"jsonrpc": "2.0", "id": 9, "method": "resources/read", "params": {"uri": "mnfz://knowledge/ontology"}},
-        )
-        self.assertEqual(res_ont.status_code, 200)
-        self.assertIn("SUPPORTS", res_ont.json()["result"]["contents"][0]["text"])
-
-        res_graph = agent_a.post(
-            token_path,
-            json={"jsonrpc": "2.0", "id": 10, "method": "resources/read", "params": {"uri": "mnfz://knowledge/graph"}},
-        )
-        self.assertEqual(res_graph.status_code, 200)
-        self.assertIn("ORAFT", res_graph.json()["result"]["contents"][0]["text"])
-
-        # 11. User verifies the agent-proposed entity via REST & cross-session isolation holds
-        patch_other = self.other_client.patch(f"/api/kg/entities/{oraft_id}", json={"status": "verified"})
-        self.assertEqual(patch_other.status_code, 404)
-
-        other_graph = self.other_client.get("/api/kg/graph").json()["graph"]
-        self.assertEqual(other_graph["total_entities"], 0)
-
-        patch_ok = self.client.patch(f"/api/kg/entities/{oraft_id}", json={"status": "verified"})
-        self.assertEqual(patch_ok.status_code, 200)
-
-        del_ok = self.client.delete(f"/api/kg/entities/{oraft_id}")
-        self.assertEqual(del_ok.status_code, 200)
+        self.assertEqual(self.other_client.patch(f"/api/kg/entities/{oraft}", json={"status": "verified"}).status_code, 404)
+        self.assertEqual(self.other_client.get("/api/kg/graph").json()["graph"]["total_entities"], 0)
+        self.assertEqual(self.client.delete(f"/api/kg/entities/{oraft}").status_code, 200)
         after = self.client.get("/api/kg/graph").json()["graph"]
-        self.assertFalse(any(e["id"] == oraft_id for e in after["entities"]))
-        self.assertEqual(len(after["edges"]), 0)  # Cascading delete of attached edges
+        self.assertFalse(any(e["id"] == oraft for e in after["entities"]))
+        self.assertEqual(len(after["edges"]), 0)
 
     def test_mcp_oauth21_discovery_pkce_consent_and_bearer_access(self):
-        import base64
-        import hashlib
-        import re
-        import urllib.parse
-
-        # 1. Unauthenticated POST /mcp returns 401 with RFC 9728 WWW-Authenticate resource_metadata
         unauth = self.other_client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize"})
         self.assertEqual(unauth.status_code, 401)
         self.assertIn("resource_metadata=", unauth.headers.get("www-authenticate", ""))
         self.assertIn("/.well-known/oauth-protected-resource", unauth.headers.get("www-authenticate", ""))
-
-        # 2. Public GET /mcp (no secret token!) returns clean OAuth discovery markdown
-        pub = self.other_client.get("/mcp")
-        self.assertEqual(pub.status_code, 200)
-        self.assertIn("OAuth 2.1", pub.text)
-        self.assertNotIn("mnfz_pat_", pub.text)
-
-        # 3. Well-known discovery endpoints
-        prm = self.other_client.get("/.well-known/oauth-protected-resource").json()
-        self.assertTrue(prm["resource"].endswith("/mcp"))
-        asm = self.other_client.get("/.well-known/oauth-authorization-server").json()
-        self.assertIn("S256", asm["code_challenge_methods_supported"])
-        self.assertTrue(asm["registration_endpoint"].endswith("/oauth/register"))
-
-        # 4. Dynamic Client Registration (rejects unsafe javascript: URI, accepts localhost/https)
-        bad_reg = self.other_client.post(
-            "/oauth/register",
-            json={"client_name": "Evil", "redirect_uris": ["javascript:alert(1)"]},
-        )
-        self.assertEqual(bad_reg.status_code, 400)
-
-        reg = self.other_client.post(
-            "/oauth/register",
-            json={"client_name": "Claude Desktop", "redirect_uris": ["http://localhost:5173/callback"]},
-        )
-        self.assertEqual(reg.status_code, 201)
-        client_id = reg.json()["client_id"]
-
-        # 5. Browser user visits /oauth/authorize -> sees clean Mnfz Allow screen -> clicks Allow
+        public = self.other_client.get("/mcp")
+        self.assertEqual(public.status_code, 200)
+        self.assertIn("OAuth 2.1", public.text)
+        self.assertNotIn("mnfz_pat_", public.text)
+        resource = self.other_client.get("/.well-known/oauth-protected-resource").json()["resource"]
+        self.assertTrue(resource.endswith("/mcp"))
+        server = self.other_client.get("/.well-known/oauth-authorization-server").json()
+        self.assertEqual(server["code_challenge_methods_supported"], ["S256"])
+        self.assertTrue(server["registration_endpoint"].endswith("/oauth/register"))
+        bad = self.other_client.post("/oauth/register",
+                                     json={"client_name": "Evil", "redirect_uris": ["javascript:alert(1)"]})
+        self.assertEqual(bad.status_code, 400)
+        callback = "http://localhost:5173/callback"
+        client_id = self.other_client.post("/oauth/register", json={
+            "client_name": "Desk Assistant", "redirect_uris": [callback]}).json()["client_id"]
         verifier = "mnfz-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz"
-        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
-        auth_page = self.client.get(
-            "/oauth/authorize",
-            params={
-                "response_type": "code",
-                "client_id": client_id,
-                "redirect_uri": "http://localhost:5173/callback",
-                "code_challenge": challenge,
-                "code_challenge_method": "S256",
-                "state": "xyz123",
-            },
-        )
-        self.assertEqual(auth_page.status_code, 200)
-        self.assertIn("Connect Claude Desktop to Mnfz", auth_page.text)
-        m = re.search(r'name="csrf" value="([^"]+)"', auth_page.text)
-        self.assertIsNotNone(m)
-        csrf = m.group(1)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        params = {"response_type": "code", "client_id": client_id, "redirect_uri": callback,
+                  "code_challenge": challenge, "code_challenge_method": "S256", "state": "xyz123",
+                  "resource": resource}
 
-        approve = self.client.post(
-            "/oauth/authorize/decision",
-            data={
-                "csrf": csrf,
-                "decision": "allow",
-                "client_id": client_id,
-                "redirect_uri": "http://localhost:5173/callback",
-                "code_challenge": challenge,
-                "state": "xyz123",
-                "scope": "mnfz:read mnfz:write",
-            },
-            follow_redirects=False,
-        )
+        # A guest browser is never offered an Allow button.
+        guest = TestClient(mnfz_app.app).get("/oauth/authorize", params=params)
+        self.assertEqual(guest.status_code, 200)
+        self.assertNotIn('value="allow"', guest.text)
+
+        user = support.sign_in(self.client)
+        doc_id = support.upload(self.client, _make_sample_thesis_pdf(), "thesis.pdf")
+        page = self.client.get("/oauth/authorize", params=params)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Desk Assistant", page.text)
+        self.assertIn(user["email"], page.text)
+        self.assertEqual(page.headers["cache-control"], "no-store")
+        self.assertEqual(page.headers["x-frame-options"], "DENY")
+        handle = re.search(r'name="request" value="([^"]+)"', page.text).group(1)
+        csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)
+        form = {"request": handle, "csrf": csrf, "decision": "allow", "doc": [doc_id],
+                "scope": ["books:read", "mnjm:suggest"]}
+        approve = self.client.post("/approve", data=form, follow_redirects=False)
         self.assertEqual(approve.status_code, 302)
-        loc = approve.headers["location"]
-        qs = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)
-        self.assertEqual(qs["state"][0], "xyz123")
-        code = qs["code"][0]
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(approve.headers["location"]).query)
+        self.assertEqual(query["state"][0], "xyz123")
+        self.assertEqual(self.client.post("/approve", data=form, follow_redirects=False).status_code, 404)
 
-        # 6. Wrong PKCE verifier fails (and burns single-use code); re-approve & exchange with right verifier succeeds!
-        # First test right verifier directly:
-        tok_res = self.other_client.post(
-            "/oauth/token",
-            data={
-                "grant_type": "authorization_code",
-                "code": code,
-                "client_id": client_id,
-                "redirect_uri": "http://localhost:5173/callback",
-                "code_verifier": verifier,
-            },
-        )
-        self.assertEqual(tok_res.status_code, 200)
-        access_token = tok_res.json()["access_token"]
-        self.assertEqual(tok_res.json()["token_type"], "Bearer")
-
-        # Replaying the same code must fail (single-use)
-        replay = self.other_client.post(
-            "/oauth/token",
-            data={
-                "grant_type": "authorization_code",
-                "code": code,
-                "client_id": client_id,
-                "redirect_uri": "http://localhost:5173/callback",
-                "code_verifier": verifier,
-            },
-        )
-        self.assertEqual(replay.status_code, 400)
-
-        # 7. External agent calls POST /mcp with Authorization: Bearer <access_token> and adds an idea to Mnjm!
-        mcp_call = self.other_client.post(
-            "/mcp",
-            headers={"Authorization": f"Bearer {access_token}"},
-            json={
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "tools/call",
-                "params": {
-                    "name": "mnfz_kg_upsert_entity",
-                    "arguments": {"name": "Zero-Secret OAuth", "entity_type": "Method", "source_agent": "Claude"},
-                },
-            },
-        )
-        self.assertEqual(mcp_call.status_code, 200)
-        self.assertTrue(mcp_call.json()["result"]["structuredContent"]["ok"])
-
-        # Confirm the browser user immediately sees it in their Mnjm graph AND sees "OAuth: Claude Desktop" in connected tokens!
-        g = self.client.get("/api/kg/graph").json()["graph"]
-        self.assertTrue(any(e["name"] == "Zero-Secret OAuth" for e in g["entities"]))
-        toks = self.client.get("/api/agent/tokens").json()["tokens"]
-        self.assertTrue(any(t["label"] == "OAuth: Claude Desktop" for t in toks))
+        exchange = {"grant_type": "authorization_code", "code": query["code"][0], "client_id": client_id,
+                    "redirect_uri": callback, "code_verifier": verifier, "resource": resource}
+        issued = self.other_client.post("/oauth/token", data=exchange)
+        self.assertEqual(issued.status_code, 200, issued.text)
+        self.assertEqual(issued.json()["token_type"], "Bearer")
+        self.assertEqual(self.other_client.post("/oauth/token", data=exchange).status_code, 400)
+        headers = {"Authorization": f"Bearer {issued.json()['access_token']}"}
+        rules = support.tool(self.other_client, headers, "mnfz_get_ontology")
+        saved = support.tool(self.other_client, headers, "mnfz_kg_upsert_entity", {
+            "request_id": support.request_id(), "rules_version": rules["version"], "name": "Zero-Secret OAuth",
+            "entity_type": "Method", "summary": "Approval without pasted secrets.",
+            "evidence": support.passage(doc_id, 1, "reusable bridging ontology")})
+        self.assertTrue(saved.get("ok"), saved)
+        graph = self.client.get("/api/kg/graph").json()["graph"]
+        self.assertTrue(any(e["name"] == "Zero-Secret OAuth" for e in graph["entities"]))
+        tokens = self.client.get("/api/agent/tokens").json()["tokens"]
+        self.assertEqual([t["label"] for t in tokens], ["Desk Assistant"])
 
     def test_universal_connect_prompt_and_device_pairing_flow(self):
-        import re
+        reference = self.other_client.get("/connect")
+        self.assertEqual(reference.status_code, 200)
+        for expected in ("/api/agent/pair/start", "/api/agent/pair/poll", "Mnjm"):
+            self.assertIn(expected, reference.text)
+        for absent in ("mnfz_pat_", "Hello AI Agent", "Claude", "ChatGPT", "Cursor", "Codex", "Antigravity"):
+            self.assertNotIn(absent, reference.text)
 
-        # 1. Agent visits /connect (zero secrets, neutral docs, no hardcoded vendor app lists!)
-        conn_res = self.other_client.get("/connect")
-        self.assertEqual(conn_res.status_code, 200)
-        self.assertIn("/api/agent/pair/start", conn_res.text)
-        self.assertIn("/api/agent/pair/poll", conn_res.text)
-        self.assertIn("Mnjm", conn_res.text)
-        self.assertNotIn("mnfz_pat_", conn_res.text)
-        self.assertNotIn("Hello AI Agent", conn_res.text)
-        for brand in ("Claude", "ChatGPT", "Cursor", "Codex", "Antigravity"):
-            self.assertNotIn(brand, conn_res.text)
-
-        # 2. Agent calls POST /api/agent/pair/start -> receives private device_code + safe verification_url
-        start = self.other_client.post("/api/agent/pair/start", json={"agent_name": "Instinct Agent"})
-        self.assertEqual(start.status_code, 200)
-        sdata = start.json()
-        device_code = sdata["device_code"]
-        user_code = sdata["user_code"]
-        self.assertTrue(user_code.startswith("MNFZ-"))
-        self.assertIn(f"/pair/{user_code}", sdata["verification_url"])
-
-        # 3. Polling before user clicks Allow returns 202 authorization_pending
-        pending = self.other_client.post("/api/agent/pair/poll", json={"device_code": device_code})
+        start = self.other_client.post("/api/agent/pair/start", json={
+            "agent_name": "Instinct Agent", "scopes": ["books:read", "mnjm:suggest"]}).json()
+        self.assertTrue(start["user_code"].startswith("MNFZ-"))
+        self.assertEqual(start["interval"], 5)
+        self.assertIn(f"/pair/{start['user_code']}", start["verification_url"])
+        poll = {"device_code": start["device_code"]}
+        pending = self.other_client.post("/api/agent/pair/poll", json=poll)
         self.assertEqual(pending.status_code, 202)
         self.assertEqual(pending.json()["status"], "authorization_pending")
+        hurried = self.other_client.post("/api/agent/pair/poll", json=poll)
+        self.assertEqual((hurried.status_code, hurried.json()["interval"]), (429, 10))
 
-        # 4. User clicks the approval link /pair/{user_code} in Mnfz browser -> sees agent name & code -> clicks Allow
-        page = self.client.get(f"/pair/{user_code}")
+        support.sign_in(self.client)
+        doc_id = support.upload(self.client, _make_sample_thesis_pdf(), "thesis.pdf")
+        page = self.client.get(f"/pair/{start['user_code']}")
         self.assertEqual(page.status_code, 200)
-        self.assertIn("Allow Instinct Agent?", page.text)
-        self.assertIn(user_code, page.text)
-        m = re.search(r'name="csrf" value="([^"]+)"', page.text)
-        self.assertIsNotNone(m)
+        self.assertIn("Instinct Agent", page.text)
+        self.assertIn(start["user_code"], page.text)
+        handle = re.search(r'name="request" value="([^"]+)"', page.text).group(1)
+        csrf = re.search(r'name="csrf" value="([^"]+)"', page.text).group(1)
+        done = self.client.post("/approve", data={"request": handle, "csrf": csrf, "decision": "allow",
+                                                  "scope": ["books:read", "mnjm:suggest"], "doc": [doc_id]})
+        self.assertEqual(done.status_code, 200)
+        self.assertIn("Approved", done.text)
 
-        approved_page = self.client.post(
-            "/pair/decision",
-            data={"csrf": m.group(1), "user_code": user_code, "decision": "allow"},
-        )
-        self.assertEqual(approved_page.status_code, 200)
-        self.assertIn("Connected to Instinct Agent!", approved_page.text)
-
-        # 5. Agent polls /api/agent/pair/poll -> receives private Bearer token ONCE over HTTPS
-        claimed = self.other_client.post("/api/agent/pair/poll", json={"device_code": device_code})
+        claimed = self.other_client.post("/api/agent/pair/poll", json=poll)
         self.assertEqual(claimed.status_code, 200)
-        cdata = claimed.json()
-        self.assertEqual(cdata["status"], "approved")
-        token = cdata["access_token"]
-        self.assertTrue(token.startswith("mnfz_pat_"))
-
-        # Replaying poll with same device_code fails (consumed after first delivery)
-        replay = self.other_client.post("/api/agent/pair/poll", json={"device_code": device_code})
-        self.assertEqual(replay.status_code, 400)
-
-        # 6. Agent immediately writes to Mnjm via REST API AND reads via MCP using the paired Bearer token!
-        add_ent = self.other_client.post(
-            "/api/kg/entities",
-            headers={"Authorization": f"Bearer {token}"},
-            json={"name": "Device Pairing", "entity_type": "Method", "source_agent": "Instinct Agent"},
-        )
-        self.assertEqual(add_ent.status_code, 200)
-        g = self.client.get("/api/kg/graph").json()["graph"]
-        self.assertTrue(any(e["name"] == "Device Pairing" for e in g["entities"]))
-        toks = self.client.get("/api/agent/tokens").json()["tokens"]
-        self.assertTrue(any(t["label"] == "Paired: Instinct Agent" for t in toks))
+        token = claimed.json()["access_token"]
+        self.assertTrue(token.startswith("mnfz_at_"))
+        self.assertEqual(self.other_client.post("/api/agent/pair/poll", json=poll).status_code, 400)
+        headers = {"Authorization": f"Bearer {token}"}
+        # Generic REST writes and the other audience both refuse this credential.
+        refused = self.other_client.post("/api/kg/entities", headers=headers,
+                                         json={"name": "Sneaky", "entity_type": "Method"})
+        self.assertEqual((refused.status_code, refused.json()["error"]["code"]), (403, "SCOPE_REQUIRED"))
+        self.assertEqual(support.rpc(self.other_client, headers, "ping").status_code, 401)
+        rules = self.other_client.post("/api/agent/tools/mnfz_get_ontology", headers=headers, json={}).json()
+        added = self.other_client.post("/api/agent/tools/mnfz_kg_upsert_entity", headers=headers, json={
+            "request_id": support.request_id(), "rules_version": rules["version"], "name": "Device Pairing",
+            "entity_type": "Method", "summary": "A code compared by the reader.",
+            "evidence": support.passage(doc_id, 1, "reusable bridging ontology")})
+        self.assertEqual(added.status_code, 200, added.text)
+        graph = self.client.get("/api/kg/graph").json()["graph"]
+        self.assertTrue(any(e["name"] == "Device Pairing" for e in graph["entities"]))
+        tokens = self.client.get("/api/agent/tokens").json()["tokens"]
+        self.assertTrue(any(t["label"] == "Instinct Agent" for t in tokens))
 
     def test_signed_in_pdf_and_notes_persist_across_logout_and_fresh_browser_login(self):
         old_data_dir = os.environ.get("MNFZ_DATA_DIR")
