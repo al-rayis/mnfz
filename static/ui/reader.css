@@ -71,3 +71,13 @@ body.reader-active .sp-topbar:focus-within { transform: none; opacity: 1; pointe
 .note-leaders { position: absolute; inset: 0 0 auto 0; height: 0; z-index: 5; pointer-events: none; }
 .note-leaders svg { position: absolute; overflow: visible; }
 .note-leaders line { stroke: var(--line); stroke-width: 1; }
+
+.goto-preview { font-size: 13px; color: var(--m3-sub); min-height: 20px; overflow-wrap: anywhere; }
+.sp-page-btn { min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* Touch selection */
+.word-layer { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.viewer { touch-action: pan-x pan-y; }
+.sel-handle { position: absolute; z-index: 8; width: 44px; height: 44px; margin-inline-start: 0; transform: translate(-22px, -6px); border: 0; padding: 0; background: transparent; touch-action: none; cursor: grab; }
+.sel-handle::before { content: ""; position: absolute; top: 4px; left: 14px; width: 16px; height: 16px; border-radius: 50%; background: var(--m3-primary); border: 2px solid var(--surface); box-sizing: border-box; }
+.sel-bar { top: auto; bottom: calc(96px + env(safe-area-inset-bottom)); padding: 4px; }
+#selLoupe { position: fixed; z-index: 1250; padding: 8px 14px; border-radius: 12px; background: var(--surface); color: var(--m3-text); border: 1px solid var(--line); font: 600 22px/30px var(--font-ui); pointer-events: none; box-shadow: 0 2px 8px rgb(0 0 0 / 20%); }

@@ -85,7 +85,7 @@ function position() {
 }
 function restore(pos, offset = 0) {
     const wrap = pageDOM[pos.page] && pageDOM[pos.page].wrap;
-    if (wrap) viewer.scrollTop = wrap.offsetTop + pos.frac * wrap.offsetHeight - offset;
+    if (wrap) viewer.scrollTo({ top: wrap.offsetTop + pos.frac * wrap.offsetHeight - offset, behavior: 'instant' });
 }
 function release(n) {
     const pd = pageDOM[n];
@@ -557,7 +557,16 @@ function openGoTo() {
     const then = (fn) => () => { close(); setTimeout(fn, 60); };
     const scrub = h('input', { type: 'range', min: 1, max: total, value: here, 'aria-label': t('page') });
     const number = h('input', { type: 'number', className: 'cn-field', min: 1, max: total, value: here, inputMode: 'numeric', 'aria-label': t('page') });
-    scrub.addEventListener('input', () => { number.value = scrub.value; });
+    const preview = h('div', { className: 'goto-preview', role: 'status' });
+    let marks = [];
+    const describe = () => {
+        const page = Number(scrub.value);
+        const chapter = [...marks].reverse().find((c) => c.page <= page);
+        const count = visibleNotes().filter((n) => n.page === page).length;
+        preview.textContent = [`${t('page')} ${page} ${t('of', { t: total })}`, chapter ? chapter.title.trim() : '', count ? t('several', { n: count }) : ''].filter(Boolean).join(' · ');
+    };
+    scrub.addEventListener('input', () => { number.value = scrub.value; describe(); });
+    describe();
     scrub.addEventListener('change', () => { goPage(Number(scrub.value)); });
     // "change" already fires on Enter and on leaving the field; Enter also closes the panel.
     number.addEventListener('change', () => { scrub.value = number.value; goPage(Number(number.value)); });
@@ -565,6 +574,8 @@ function openGoTo() {
     const list = h('select', { className: 'cn-field', 'aria-label': t('chapters'), hidden: true });
     chapters().then((items) => {
         if (!items.length) return;
+        marks = items;
+        describe();
         list.append(h('option', { value: '', textContent: t('chapters') }), ...items.map((c) => h('option', { value: c.page, textContent: c.title })));
         list.hidden = false;
     });
@@ -577,6 +588,7 @@ function openGoTo() {
     go.replaceChildren(...[
         h('header', {}, h('h2', { id: 'gotoTitle', textContent: t('go') }), h('button', { type: 'button', className: 'h2-icon', innerHTML: window.MnfzShell.icon('close'), 'aria-label': t('close'), on: { click: close } })),
         h('div', { className: 'goto-row' }, scrub, number, h('span', { textContent: t('of', { t: total }) })),
+        preview,
         btn(t('find'), then(() => { document.body.classList.add('show-find'); document.getElementById('librarySearchInput')?.focus(); }), { className: 'h2-btn', id: 'gotoFind' }),
         list,
         h('div', { className: 'goto-row' }, btn(t('prevNote'), then(() => step(-1)), { className: 'h2-btn', disabled: !ordered().length }),
@@ -663,6 +675,9 @@ const navButton = h('button', { type: 'button', className: 'menu-btn', id: 'read
 document.querySelector('.sp-top-right').prepend(navButton);
 const label = () => { navButton.setAttribute('aria-label', t('go')); navButton.title = t('go'); };
 label();
+/* The player's "Page" label opens long-document navigation, within thumb reach. */
+const dock = document.getElementById('npPageLbl');
+dock?.addEventListener('click', openGoTo);
 const baseLang = window.applyAppLang;
 window.applyAppLang = function () { baseLang.apply(this, arguments); label(); sheet?.remove(); sheet = null; sheetId = ''; queueLayout(); };
 if (localStorage.getItem('mnfz-paper') === 'warm' && document.documentElement.getAttribute('data-theme') !== 'dark') document.documentElement.setAttribute('data-paper', 'warm');
@@ -704,7 +719,30 @@ window.addQuickStickyNote = function () {
     if (note && !Number.isInteger(note.startIdx)) setTimeout(() => startReconnect(note.id), 150);
 };
 
-window.MnfzReader = { relayout, claim, jump, goPage, setZoom, step, openSheet, closeSheet, paper,
+/* Zoom so that the point under the fingers stays under them. */
+function zoomAt(value, x, y) {
+    const hit = document.elementFromPoint(x, y)?.closest('.page-wrap');
+    if (!hit) return setZoom(value);
+    const page = Number(hit.dataset.page), before = hit.getBoundingClientRect();
+    const fx = (x - before.left) / before.width, fy = (y - before.top) / before.height;
+    setZoom(value);
+    const wrap = pageDOM[page].wrap, view = viewer.getBoundingClientRect();
+    // Absolute target: smooth scrolling would make any relative adjustment read a stale position.
+    viewer.scrollTo({ top: wrap.offsetTop + fy * wrap.offsetHeight - (y - view.top),
+        left: wrap.offsetLeft + fx * wrap.offsetWidth - (x - view.left), behavior: 'instant' });
+}
+/* A note made from a selection: its words come with it. */
+function noteFor(page, start, end, quote) {
+    const note = { id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), page, startIdx: start, endIdx: end,
+        quote: quote.slice(0, 600), text: '', tag: '', layerId: 'highlights', ts: Date.now() };
+    stickyNotes.unshift(note);
+    saveStickyNotes();
+    paintStickyHighlightsOnPage(page);
+    relayout();
+    setTimeout(() => jump(note.id, true), 80);
+}
+
+window.MnfzReader = { zoomAt, noteFor, relayout, claim, jump, goPage, setZoom, step, openSheet, closeSheet, paper,
     stats: () => ({ rendered: Object.values(pageDOM).filter((p) => p.rendered).length, words: viewer.querySelectorAll('.word-box').length,
         cards: layer.children.length, zoom, back: history_.length }) };
 }());

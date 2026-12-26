@@ -5720,7 +5720,7 @@
 
     <div class="sp-np-right">
         <div class="sp-page-mini" title="Current Page">
-            <span id="npPageLbl">Page</span>
+            <button type="button" id="npPageLbl" class="sp-page-btn" aria-haspopup="dialog">Page</button>
             <input type="number" id="pageInput" min="1" value="1" aria-label="Current page number" onchange="jumpToPage()" disabled>
             <span>/</span>
             <span id="totalPages">—</span>
@@ -16210,6 +16210,7 @@ async function submitKgImport(e) {
 <script src="/ui/reader.js"></script>
 <script src="/ui/sync.js"></script>
 <script src="/ui/mnjm.js"></script>
+<script src="/ui/touch.js"></script>
 <script>
 document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-wa-copy]');
