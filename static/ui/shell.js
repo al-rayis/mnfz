@@ -360,12 +360,14 @@ window.addEventListener('mnfz:account', clearPrivateState);
 async function startSession() {
     if (isDesktop) return;
     const legacy = localStorage.getItem('mnfz_token');
+    const epoch = _sessionEpoch;
     try {
         const res = legacy
             ? await fetch('/auth/session/upgrade', { method: 'POST', headers: { Authorization: 'Bearer ' + legacy } })
             : await fetch('/auth/me', { credentials: 'same-origin' });
-        if (res.ok) {
-            const data = await res.json();
+        const data = res.ok ? await res.json() : null;
+        if (epoch !== _sessionEpoch) return;       // the reader signed in or out while this was on its way
+        if (data) {
             adoptSession(data.user);
         } else if (res.status === 401) {
             const had = !!_authUser;

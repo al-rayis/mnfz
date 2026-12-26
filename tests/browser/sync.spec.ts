@@ -83,3 +83,11 @@ test('a voice memo becomes a note on the sentence, and another account never see
   await page.reload();
   await expect.poll(() => page.evaluate(() => (window as any).eval('voiceNotes.length'))).toBe(0);
 });
+
+test('more drawings than fit in one request are all sent', async ({ page }, info) => {
+  const doc = await reader(page, `sync-many-${info.project.name}-${info.repeatEachIndex}`);
+  await page.evaluate(() => (window as any).eval("_inkState.strokes = Array.from({length: 450}, (_, i) => ({id:'many_'+i,page:1,layerId:'ink',color:'#C62828',width:1,points:[[0.1,0.2],[0.3,0.3]]})); saveDocInkStrokes();"));
+  await expect(page.locator('#saveState')).toHaveText('Saved to your Mnfz account', { timeout: 20000 });
+  const stored = await (await page.request.post('/api/ink/sync', { data: { doc_id: doc } })).json();
+  expect(stored.strokes.length).toBe(450);
+});

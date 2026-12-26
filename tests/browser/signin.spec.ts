@@ -33,3 +33,27 @@ test('sign in with Google, stay signed in, refuse a replay, sign out', async ({ 
   await expect.poll(async () => (await page.request.get('/auth/me')).status()).toBe(401);
   expect(errors.filter((e) => !/401/.test(e))).toEqual([]);
 });
+
+test('a slow "not signed in" reply cannot undo a sign-in, and a slow "signed in" cannot undo a sign-out', async ({ page }, info) => {
+  const sub = `slow-${info.project.name}-${Date.now()}`;
+  await prepare(page);
+  await google(page, sub, []);
+  await open(page, '/');
+  let hold = false;
+  await page.route('**/auth/me', async (route) => {
+    if (!hold) return route.continue();
+    const answered = await route.fetch();                 // the server answers now, the page hears it late
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.fulfill({ response: answered }).catch(() => {});
+  });
+  hold = true;
+  const signedIn = page.waitForResponse((r) => r.url().endsWith('/auth/google') && r.status() === 200);
+  await page.evaluate(() => (window as any).startGoogleLogin());
+  await signedIn;
+  await page.waitForTimeout(2500);
+  expect(await page.evaluate(() => (window as any).eval('isSignedIn()'))).toBeTruthy();
+  await page.reload();
+  await page.evaluate(() => (window as any).signOut());
+  await page.waitForTimeout(2500);
+  expect(await page.evaluate(() => (window as any).eval('isSignedIn()'))).toBeFalsy();
+});

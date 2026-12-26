@@ -174,7 +174,7 @@ async function flush() {
             if (!notes.conflict) state(isSignedIn() ? 'account' : 'device');
             channel?.postMessage({ doc: serverPdfDocId || currentDocId });
         } else if (chip.dataset.state === 'retry' || (chip.dataset.state === 'saving' && !drawingPending)) chip.hidden = true;
-        if (notes.more) again = true;
+        if (notes.more || (ink && drawingPending)) again = true;      // more than one batch, or drawn meanwhile
     } catch (error) {
         if (error.auth) state('signin');
         else retryLater();

@@ -6515,7 +6515,9 @@ try { _authUser = JSON.parse(localStorage.getItem('mnfz_user') || 'null'); } cat
 // Marker only: the credential is an HttpOnly cookie the page cannot read.
 let _authToken = _authUser ? 'session' : null;
 
+let _sessionEpoch = 0;          // moves on every sign-in or sign-out, so an older reply can be recognised
 function adoptSession(user) {
+    _sessionEpoch++;
     const before = _authUser ? String(_authUser.id) : '';
     _authUser = user || null;
     _authToken = user ? 'session' : null;
@@ -10221,9 +10223,10 @@ async function signOut() {
 
 function authFetch(url, options = {}) {
     if (!_authToken) return Promise.reject(new Error('Not signed in'));
+    const epoch = _sessionEpoch;
     return fetch(url, { ...options, credentials: 'same-origin', headers: accountHeaders(options.headers) })
         .then(res => {
-            if (res.status === 401) adoptSession(null);   // expired: ask to sign in, never fall back to guest
+            if (res.status === 401 && epoch === _sessionEpoch) adoptSession(null);   // expired: ask to sign in, never fall back to guest
             return res;
         });
 }
