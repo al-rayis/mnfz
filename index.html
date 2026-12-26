@@ -6101,6 +6101,8 @@ function uploadFormData(url, formData, onProgress) {
             if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
         };
         xhr.onload = () => {
+            const saved = xhr.getResponseHeader('X-Mnfz-Saved');
+            if (saved && window.MnfzSync) window.MnfzSync.saved(saved);
             const data = xhr.response != null ? xhr.response
                 : (() => { try { return JSON.parse(xhr.responseText); } catch (_) { return null; } })();
             if (xhr.status >= 200 && xhr.status < 300) {
@@ -16206,6 +16208,7 @@ async function submitKgImport(e) {
 <script src="/ui/shell.js"></script>
 <script src="/ui/connect.js"></script>
 <script src="/ui/reader.js"></script>
+<script src="/ui/sync.js"></script>
 <script>
 document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-wa-copy]');

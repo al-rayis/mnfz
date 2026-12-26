@@ -645,6 +645,8 @@ class AnchoredNoteRequest(BaseModel):
     layerId: str = "highlights"
     source: str = "user"
     ts: int | None = None
+    rev: int | None = None       # server revision this device last saw
+    dirty: bool | None = None    # false: nothing changed here, do not write
 
 
 class SyncNotesRequest(BaseModel):
@@ -778,8 +780,17 @@ async def api_sync_notes(req: SyncNotesRequest, request: Request, authorization:
     if not (req.doc_id or "").strip():
         return JSONResponse({"error": "doc_id is required."}, status_code=400)
     owner, minted = _workspace_owner(request, authorization, mint=True)
+    conflicts = []
+    known = {n["id"]: n for n in auth.list_anchored_notes(owner, doc_id=req.doc_id)}
     for item in req.notes[:300]:
-        auth.upsert_anchored_note(
+        if item.dirty is False:
+            continue
+        note_id, current = item.id, known.get(item.id)
+        if (current and item.rev is not None and current["rev"] > item.rev and current["origin"] == "reader"
+                and current["text"] != item.text):
+            note_id = f"{item.id[:60]}_copy{current['rev']}"     # edited elsewhere: keep both
+            conflicts.append({"id": item.id, "copy_id": note_id})
+        saved, _ = auth.upsert_anchored_note(
             owner_key=owner,
             doc_id=req.doc_id,
             page=item.page,
@@ -790,14 +801,30 @@ async def api_sync_notes(req: SyncNotesRequest, request: Request, authorization:
             source=item.source,
             space_id=item.space_id or req.space_id,
             chapter_hint=item.chapter_hint,
-            note_id=item.id,
+            note_id=note_id,
             start_idx=item.startIdx,
             end_idx=item.endIdx,
             ts_ms=item.ts,
         )
+        if not current or saved["rev"] != current["rev"]:
+            sync.note_changed(owner, saved["id"], req.doc_id, rev=saved["rev"])
     sync.anchor_reader_notes(owner, req.doc_id)
     merged = auth.list_anchored_notes(owner, doc_id=req.doc_id)
-    return _attach_sid_if_minted({"ok": True, "notes": merged}, request, minted)
+    return _attach_sid_if_minted({"ok": True, "notes": merged, "conflicts": conflicts}, request, minted)
+
+
+class InkSyncRequest(BaseModel):
+    doc_id: str
+    add: list[dict] = []
+    remove: list[str] = []
+
+
+@app.post("/api/ink/sync")
+async def api_ink_sync(req: InkSyncRequest, request: Request, authorization: str | None = Header(None)):
+    if not re.fullmatch(r"[0-9a-f]{64}", req.doc_id):
+        raise ApiError("INVALID_INPUT", "doc_id is not valid.")
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    return _attach_sid_if_minted(sync.ink_sync(owner, req.doc_id, req.add, req.remove), request, minted)
 
 
 @app.get("/api/spaces/{space_id}/search")
@@ -2173,6 +2200,7 @@ async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
     except _PdfError as err:
         return JSONResponse({"error": err.message, "code": err.code}, status_code=err.status)
     remember_pdf_for_render(doc_id, pdf_bytes, sid, password=password)
+    account_save = ""              # "saved" | "library-full" | "failed" for signed-in readers
     try:
         owner_key, _ = _workspace_owner(request, authorization, mint=False)
         effective_owner = owner_key or (f"s:{sid}" if not DESKTOP else "local")
@@ -2184,14 +2212,21 @@ async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
         if effective_owner.startswith("u:"):
             uid = int(effective_owner.removeprefix("u:"))
             safe_name = os.path.basename((file.filename or "document.pdf").strip()) or "document.pdf"
-            auth.save_user_pdf_file(uid, doc_id, pdf_bytes)
-            auth.save_user_doc(uid, doc_id, safe_name, len(pages), len(pdf_bytes))
+            account_save = "failed"
+            try:
+                auth.save_user_pdf_file(uid, doc_id, pdf_bytes)
+                auth.save_user_doc(uid, doc_id, safe_name, len(pages), len(pdf_bytes))
+                account_save = "saved"
+            except ApiError as err:
+                account_save = "library-full" if err.code == "LIBRARY_FULL" else "failed"
     except Exception:
         pass
 
     if PREWARM_PARAGRAPHS > 0:
         background_tasks.add_task(_prewarm_document, pages, _saved_voice(request, authorization))
     response = Response(content=body, media_type="application/json")
+    if account_save:
+        response.headers["X-Mnfz-Saved"] = account_save
     if not existing_sid:
         _set_sid_cookie(response, request, sid)
     return response

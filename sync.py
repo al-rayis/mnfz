@@ -233,3 +233,49 @@ def anchor_reader_notes(owner: str, doc_id: str, page_budget: int = 40) -> int:
         conn.close()
         done += 1
     return done
+
+
+# Personal drawings. A stroke never changes once drawn, so devices merge by id and deletions are tombstones.
+MAX_STROKES_PER_BOOK = 4000
+
+
+def _clean_stroke(raw) -> dict:
+    import re
+    from errors import ApiError
+    try:
+        stroke = {"id": str(raw["id"]), "page": int(raw["page"]), "layerId": str(raw.get("layerId") or "ink")[:48],
+                  "color": str(raw.get("color") or "#C62828"), "width": float(raw.get("width") or 2),
+                  "points": [[round(float(x), 5), round(float(y), 5)] for x, y, *_ in raw["points"]]}
+    except (KeyError, TypeError, ValueError):
+        raise ApiError("INVALID_INPUT", "That drawing could not be read.")
+    if (not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", stroke["id"]) or not 1 <= stroke["page"] <= 10_000
+            or not re.fullmatch(r"#[0-9A-Fa-f]{3,8}|rgba?\([0-9., %]{1,40}\)", stroke["color"])
+            or not 0 < stroke["width"] <= 64 or not 1 <= len(stroke["points"]) <= 2000
+            or not all(-0.01 <= v <= 1.01 for point in stroke["points"] for v in point)):
+        raise ApiError("INVALID_INPUT", "That drawing could not be read.")
+    return stroke
+
+
+def ink_sync(owner: str, doc_id: str, add: list, remove: list) -> dict:
+    import json
+    import identity
+    from errors import ApiError
+    strokes = [_clean_stroke(s) for s in add[:200]]
+    now, changed = time.time(), 0
+    with identity.write_tx() as conn:
+        have = conn.execute("SELECT COUNT(*) FROM ink_strokes WHERE owner_key=? AND doc_id=? AND deleted_at IS NULL",
+                            (owner, doc_id)).fetchone()[0]
+        if have + len(strokes) > MAX_STROKES_PER_BOOK:
+            raise ApiError("INVALID_INPUT", "This book has too many drawings. Erase some first.")
+        for stroke in strokes:                      # a tombstoned id stays deleted
+            changed += conn.execute("INSERT OR IGNORE INTO ink_strokes VALUES (?,?,?,?,?,NULL,?)", (
+                owner, doc_id, stroke["id"], stroke["page"], json.dumps(stroke), now)).rowcount
+        for stroke_id in [str(i)[:64] for i in remove[:500]]:
+            changed += conn.execute("UPDATE ink_strokes SET deleted_at=?, updated_at=? WHERE owner_key=? AND doc_id=? "
+                                    "AND id=? AND deleted_at IS NULL", (now, now, owner, doc_id, stroke_id)).rowcount
+        if changed:
+            record_change(conn, owner, "ink", doc_id, doc_id)
+        live = [json.loads(r[0]) for r in conn.execute(
+            "SELECT data_json FROM ink_strokes WHERE owner_key=? AND doc_id=? AND deleted_at IS NULL "
+            "ORDER BY updated_at, id", (owner, doc_id))]
+    return {"ok": True, "strokes": live}

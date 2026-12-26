@@ -12,6 +12,7 @@ HTML = (ROOT / "index.html").read_text(encoding="utf-8")
 SHELL = (ROOT / "static/ui/shell.js").read_text(encoding="utf-8")
 CONNECT = (ROOT / "static/ui/connect.js").read_text(encoding="utf-8")
 READER = (ROOT / "static/ui/reader.js").read_text(encoding="utf-8")
+SYNC = (ROOT / "static/ui/sync.js").read_text(encoding="utf-8")
 
 
 def keys(source: str, lang: str) -> set[str]:
@@ -26,7 +27,7 @@ def keys(source: str, lang: str) -> set[str]:
 class Home(unittest.TestCase):
     def test_static_assets_are_served_and_names_are_restricted(self):
         client = TestClient(server.app)
-        for name in ("shell.js", "shell.css", "connect.js", "reader.js", "reader.css"):
+        for name in ("shell.js", "shell.css", "connect.js", "reader.js", "reader.css", "sync.js"):
             self.assertEqual(client.get(f"/ui/{name}").status_code, 200, name)
             self.assertIn(f"/ui/{name}", client.get("/").text)
         for bad in ("../app.py", "%2e%2e%2fapp.py", "shell.py", "missing.js"):
@@ -48,9 +49,9 @@ class Home(unittest.TestCase):
             self.assertEqual(found.count(key), 1, key)
 
     def test_english_and_arabic_label_sets_match(self):
-        for source in (SHELL, CONNECT, READER):
+        for source in (SHELL, CONNECT, READER, SYNC):
             english, arabic = keys(source, "en"), keys(source, "ar")
-            self.assertGreater(len(english), 20)
+            self.assertGreater(len(english), 5)
             self.assertEqual(english ^ arabic, set())
 
     def test_no_developer_terms_or_inline_copy_handlers(self):

@@ -1,0 +1,179 @@
+/* Mnfz sync: an outbox of real changes, visible save states, retries, queued deletions and drawings.
+ * "Saved to your account" appears only after the server has acknowledged the write. */
+(function () {
+'use strict';
+const STR = {
+    en: { saving: 'Saving…', account: 'Saved to your Mnfz account', device: 'Saved on this device',
+        retry: 'Saved on this device. Will try your account again.', conflict: 'This note also changed elsewhere. Both versions are kept.',
+        signin: 'Sign in again to save to your account.', full: 'Library full. Open now on this device only. Remove a book to save it.',
+        unsaved: 'Open on this device. Not saved to your account yet.' },
+    ar: { saving: 'جارٍ الحفظ…', account: 'حُفظ في حسابك على منفذ', device: 'محفوظ على هذا الجهاز',
+        retry: 'محفوظ على هذا الجهاز. سنحاول الحفظ في حسابك مرة أخرى.', conflict: 'تغيّرت هذه الملاحظة في مكان آخر أيضًا. أبقينا النسختين.',
+        signin: 'سجّل الدخول من جديد للحفظ في حسابك.', full: 'المكتبة ممتلئة. الملف مفتوح على هذا الجهاز فقط. احذف كتابًا لحفظه.',
+        unsaved: 'الملف مفتوح على هذا الجهاز ولم يُحفظ في حسابك بعد.' },
+};
+const t = (k) => STR[document.documentElement.lang === 'ar' ? 'ar' : 'en'][k];
+const BACKOFF = [2000, 5000, 15000, 30000, 60000];
+const DELETES = () => 'mnfz-note-deletes:' + currentLibraryOwner();
+
+const chip = document.createElement('div');
+chip.id = 'saveState';
+chip.setAttribute('role', 'status');
+chip.hidden = true;
+document.body.append(chip);
+let hideTimer;
+function state(key) {
+    clearTimeout(hideTimer);
+    chip.hidden = false;
+    chip.dataset.state = key;
+    chip.textContent = t(key);
+    if (key === 'account' || key === 'device' || key === 'conflict') hideTimer = setTimeout(() => { chip.hidden = true; }, 4000);
+}
+
+const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (_) { return fallback; } };
+const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} };
+const sig = (n) => JSON.stringify([Number(n.page || 1), Number.isInteger(n.startIdx) ? n.startIdx : null,
+    Number.isInteger(n.endIdx) ? n.endIdx : null, n.text || '', n.tag || '', n.layerId || 'highlights']);
+const channel = 'BroadcastChannel' in window ? new BroadcastChannel('mnfz-sync') : null;
+
+let running = false, again = false, attempt = 0, retryTimer;
+function retryLater() {
+    state('retry');
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(flush, BACKOFF[Math.min(attempt++, BACKOFF.length - 1)]);
+}
+
+async function post(url, body) {
+    const res = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: _workspaceHeaders(), body: JSON.stringify(body) });
+    if (res.status === 401 || res.status === 403) throw Object.assign(new Error('auth'), { auth: true });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+}
+
+/* A deletion made offline is remembered until the server confirms it, so the note cannot come back. */
+async function flushDeletes() {
+    for (const id of read(DELETES(), [])) {
+        const res = await fetch(`/api/notes/${encodeURIComponent(id)}`, { method: 'DELETE', credentials: 'same-origin', headers: _workspaceHeaders() });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        write(DELETES(), read(DELETES(), []).filter((x) => x !== id));
+    }
+}
+
+async function syncNotes() {
+    const doc = serverPdfDocId || currentDocId;
+    if (!doc || !Array.isArray(stickyNotes)) return { wrote: false };
+    const owner = currentLibraryOwner(), ackKey = stickyStorageKey() + ':ack';
+    let ack = read(ackKey, {});
+    const dirty = stickyNotes.filter((n) => n.origin !== 'assistant' && (!ack[n.id] || ack[n.id].sig !== sig(n))).slice(0, 50);
+    const sent = new Map(dirty.map((n) => [n.id, sig(n)]));
+    if (dirty.length) state('saving');
+    const data = await post('/api/notes/sync', { doc_id: doc, space_id: _activeSpaceId || '', notes: dirty.map((n) => ({
+        id: n.id, doc_id: doc, space_id: n.space_id || _activeSpaceId || '', page: Number(n.page || 1), chapter_hint: n.chapter_hint || '',
+        startIdx: Number.isInteger(n.startIdx) ? n.startIdx : null, endIdx: Number.isInteger(n.endIdx) ? n.endIdx : null,
+        quote: n.quote || '', text: n.text || '', tag: n.tag || '', layerId: n.layerId || 'highlights', source: n.source || 'user',
+        ts: n.ts || Date.now(), rev: ack[n.id] ? ack[n.id].rev : null, dirty: true })) });
+    // Another book or account was opened while waiting: drop the reply.
+    if (owner !== currentLibraryOwner() || doc !== (serverPdfDocId || currentDocId)) return { wrote: false };
+
+    const local = new Map(stickyNotes.map((n) => [n.id, n]));
+    const deleting = new Set(read(DELETES(), []));
+    const next = [], nextAck = {};
+    for (const server of data.notes || []) {
+        if (deleting.has(server.id)) continue;
+        const mine = local.get(server.id);
+        const conflicted = (data.conflicts || []).some((c) => c.id === server.id);
+        const editedInFlight = mine && !conflicted && sent.has(server.id) && sig(mine) !== sent.get(server.id);
+        const editedUnsent = mine && !sent.has(server.id) && ack[server.id] && ack[server.id].sig !== sig(mine);
+        next.push(editedInFlight || editedUnsent ? { ...server, ...mine, rev: server.rev } : server);
+        nextAck[server.id] = { sig: sig(server), rev: server.rev };
+        local.delete(server.id);
+    }
+    // Left over: never acknowledged means still unsent; acknowledged means deleted or dismissed elsewhere.
+    for (const note of local.values()) if (!ack[note.id] && note.origin !== 'assistant') next.push(note);
+    const changed = JSON.stringify(next.map((n) => [n.id, sig(n), n.review, n.anchor_state]).sort())
+        !== JSON.stringify(stickyNotes.map((n) => [n.id, sig(n), n.review, n.anchor_state]).sort());
+    stickyNotes = next.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    write(ackKey, nextAck);
+    write(stickyStorageKey(), stickyNotes);
+    if (changed) {
+        updatePenBadge();
+        for (let p = 1; p <= pdfPages.length; p++) paintStickyHighlightsOnPage(p);
+        renderStickyNotesRail();
+    }
+    if ((data.conflicts || []).length) state('conflict');
+    const remaining = stickyNotes.some((n) => n.origin !== 'assistant' && (!nextAck[n.id] || nextAck[n.id].sig !== sig(n)));
+    return { wrote: dirty.length > 0, more: remaining && dirty.length === 50, conflict: (data.conflicts || []).length > 0 };
+}
+
+async function syncInk() {
+    const doc = serverPdfDocId;
+    if (!doc) return false;
+    const owner = currentLibraryOwner(), key = _inkStorageKey() + ':ack';
+    const ack = read(key, []), have = new Set(_inkState.strokes.map((s) => s.id));
+    const add = _inkState.strokes.filter((s) => !ack.includes(s.id)).slice(0, 200);
+    const remove = ack.filter((id) => !have.has(id));
+    const data = await post('/api/ink/sync', { doc_id: doc, add, remove });
+    if (owner !== currentLibraryOwner() || doc !== serverPdfDocId) return false;
+    const server = new Map(data.strokes.map((s) => [s.id, s]));
+    const added = new Set(add.map((s) => s.id));
+    // Keep what was drawn while waiting; keep erased what was erased while waiting.
+    const erasedNow = new Set([...have].filter((id) => !_inkState.strokes.some((s) => s.id === id)));
+    const fresh = _inkState.strokes.filter((s) => !server.has(s.id) && !ack.includes(s.id) && !added.has(s.id));
+    const before = _inkState.strokes.map((s) => s.id).sort().join();
+    _inkState.strokes = [...data.strokes.filter((s) => !erasedNow.has(s.id)), ...fresh];
+    write(key, data.strokes.map((s) => s.id));
+    write(_inkStorageKey(), _inkState.strokes);
+    if (before !== _inkState.strokes.map((s) => s.id).sort().join()) renderAllInkPages();
+    return add.length > 0 || remove.length > 0;
+}
+
+async function flush() {
+    if (running) { again = true; return; }
+    if (!currentDocId) return;
+    running = true;
+    clearTimeout(retryTimer);
+    try {
+        await flushDeletes();
+        const notes = await syncNotes();
+        const ink = await syncInk();
+        attempt = 0;
+        if (notes.wrote || ink) {
+            if (!notes.conflict) state(isSignedIn() ? 'account' : 'device');
+            channel?.postMessage({ doc: serverPdfDocId || currentDocId });
+        } else if (chip.dataset.state === 'retry') chip.hidden = true;
+        if (notes.more) again = true;
+    } catch (error) {
+        if (error.auth) state('signin');
+        else retryLater();
+    } finally {
+        running = false;
+        if (again) { again = false; flush(); }
+    }
+}
+let debounce;
+const soon = (ms = 420) => { clearTimeout(debounce); debounce = setTimeout(flush, ms); };
+
+window.syncStickyNotesToServer = async function () { await flush(); };
+window.deleteServerStickyNote = async function (id) {
+    if (!id) return;
+    write(DELETES(), [...new Set([...read(DELETES(), []), id])].slice(-500));
+    await flush();
+};
+const baseSaveInk = window.saveDocInkStrokes;
+window.saveDocInkStrokes = function () { baseSaveInk(); soon(900); };
+
+/* Refresh on return and reconnect. No timers while idle. */
+let lastPull = 0;
+function pull() {
+    if (document.hidden || !document.body.classList.contains('reader-active') || Date.now() - lastPull < 5000) return;
+    lastPull = Date.now();
+    flush();
+}
+window.addEventListener('online', () => { attempt = 0; flush(); });
+window.addEventListener('focus', pull);
+document.addEventListener('visibilitychange', pull);
+if (channel) channel.onmessage = (e) => { if (e.data && e.data.doc === (serverPdfDocId || currentDocId)) soon(50); };
+window.addEventListener('mnfz:account', () => { clearTimeout(retryTimer); clearTimeout(debounce); attempt = 0; chip.hidden = true; });
+
+window.MnfzSync = { flush, state, saved: (value) => { if (value === 'library-full') state('full'); else if (value === 'failed') state('unsaved'); } };
+}());

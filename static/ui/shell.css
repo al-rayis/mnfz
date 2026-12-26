@@ -149,6 +149,9 @@ body.a11y-reduce-motion .appmenu { transition: none; }
 .cn-status:empty { display: none; }
 .cn-back { align-self: center; }
 
+#saveState { position: fixed; z-index: 1180; inset-inline-start: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: min(320px, calc(100vw - 24px)); padding: 8px 14px; border-radius: 18px; background: var(--surface); color: var(--m3-text); border: 1px solid var(--line); font: 500 13px/18px var(--font-ui); pointer-events: none; }
+#saveState[data-state="retry"], #saveState[data-state="full"], #saveState[data-state="unsaved"], #saveState[data-state="signin"] { border-color: #B3261E; }
+
 /* The offline desktop app has no accounts, so online-only destinations are hidden there. */
 html[data-runtime="desktop"] #agentConnectOthersBtn, html[data-runtime="desktop"] #agentConnectWhatsappBtn,
 html[data-runtime="desktop"] .appmenu a[href="/desktop"] { display: none !important; }

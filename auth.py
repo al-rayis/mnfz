@@ -344,11 +344,18 @@ def user_pdf_path(user_id: int, doc_id: str) -> str | None:
 
 
 def save_user_pdf_file(user_id: int, doc_id: str, pdf_bytes: bytes) -> bool:
-    """Persist a signed-in user's PDF binary on disk so it survives logout, login, and cross-device sync."""
+    """Persist a signed-in user's PDF binary on disk so it survives logout, login, and cross-device sync.
+
+    A full library refuses the new file. It never removes a book the reader saved earlier.
+    """
+    from errors import ApiError
     path = user_pdf_path(user_id, doc_id)
     if not path or not pdf_bytes:
         return False
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    if not os.path.isfile(path) and sum(n.endswith(".pdf") for n in os.listdir(folder)) >= MAX_USER_CLOUD_PDFS:
+        raise ApiError("LIBRARY_FULL")
     tmp = f"{path}.{uuid.uuid4().hex[:8]}.tmp"
     try:
         with open(tmp, "wb") as f:
@@ -360,21 +367,6 @@ def save_user_pdf_file(user_id: int, doc_id: str, pdf_bytes: bytes) -> bool:
                 os.remove(tmp)
             except OSError:
                 pass
-    # Keep per-user cloud PDF count within MAX_USER_CLOUD_PDFS (evict oldest files beyond cap)
-    try:
-        d = os.path.dirname(path)
-        files = sorted(
-            (os.path.join(d, fn) for fn in os.listdir(d) if fn.endswith(".pdf")),
-            key=lambda p: os.path.getmtime(p),
-            reverse=True,
-        )
-        for stale in files[MAX_USER_CLOUD_PDFS:]:
-            try:
-                os.remove(stale)
-            except OSError:
-                pass
-    except OSError:
-        pass
     return True
 
 
@@ -894,6 +886,9 @@ def upsert_anchored_note(
                  tag = excluded.tag,
                  layer_id = excluded.layer_id,
                  source = excluded.source,
+                 rev = anchored_notes.rev + (anchored_notes.text != excluded.text
+                     OR anchored_notes.start_idx IS NOT excluded.start_idx
+                     OR anchored_notes.end_idx IS NOT excluded.end_idx),
                  updated_at = excluded.updated_at
                WHERE anchored_notes.owner_key = excluded.owner_key AND anchored_notes.actor_kind != 'agent'
                  AND anchored_notes.deleted_at IS NULL""",

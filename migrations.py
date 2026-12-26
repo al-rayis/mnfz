@@ -112,7 +112,16 @@ def _v2(conn: sqlite3.Connection) -> None:
     _script(conn, V2_ANCHORS_SYNC)
 
 
-STEPS = ((1, lambda c: _script(c, V1_IDENTITY)), (2, _v2), (3, lambda c: _script(c, V3_MNJM)))
+V4_INK = """
+CREATE TABLE IF NOT EXISTS ink_strokes (
+    owner_key TEXT NOT NULL, doc_id TEXT NOT NULL, id TEXT NOT NULL, page INTEGER NOT NULL,
+    data_json TEXT NOT NULL, deleted_at REAL, updated_at REAL NOT NULL,
+    PRIMARY KEY (owner_key, doc_id, id));
+"""
+
+
+STEPS = ((1, lambda c: _script(c, V1_IDENTITY)), (2, _v2), (3, lambda c: _script(c, V3_MNJM)),
+         (4, lambda c: _script(c, V4_INK)))
 
 
 def _copy(source: str, target: str) -> None:
