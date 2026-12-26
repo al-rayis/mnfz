@@ -898,7 +898,124 @@
         .word-box:hover{background-color:var(--hover-hl)}
         .word-box.hl-word{background-color:var(--word-hl)!important}
         .word-box.hl-sent{background-color:var(--sent-hl)}
-        .word-box.skip-word{opacity:.35;cursor:default}
+        .word-box.skip-word{opacity:.48;cursor:pointer;border-bottom:1px dotted rgba(95,99,104,.55)}
+        .word-box.skip-word:hover{opacity:.9;background:rgba(11,87,208,.12)}
+        .skip-pill-btn {
+            display: none;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface);
+            color: var(--m3-sub);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .skip-pill-btn.show { display: inline-flex; }
+        .skip-pill-btn:hover {
+            border-color: var(--m3-primary);
+            color: var(--m3-primary);
+            background: var(--m3-primary-container);
+        }
+        .skip-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 50vh;
+            overflow-y: auto;
+            margin: 10px 0 14px;
+        }
+        .skip-item {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 9px 11px;
+            border-radius: 11px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+        }
+        .skip-item-main { min-width: 0; flex: 1; }
+        .skip-reason-badge {
+            display: inline-block;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1.5px 7px;
+            border-radius: 999px;
+            background: var(--m3-primary-container);
+            color: var(--m3-on-primary-container);
+            margin-bottom: 4px;
+        }
+        .skip-item-txt {
+            font-size: 12.5px;
+            color: var(--m3-text);
+            line-height: 1.45;
+            word-break: break-word;
+        }
+        .m3-trust-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px 14px;
+            margin: 10px 0 6px;
+            padding: 9px 13px;
+            border-radius: 12px;
+            border: 1px solid var(--m3-outline-variant);
+            background: var(--m3-surface-low);
+            font-size: 12px;
+            color: var(--m3-sub);
+            line-height: 1.5;
+        }
+        .m3-trust-links {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .m3-trust-link {
+            border: none;
+            background: none;
+            padding: 0;
+            color: var(--m3-primary);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+        .m3-home-footer {
+            margin-top: 34px;
+            padding: 16px 4px 24px;
+            border-top: 1px solid var(--m3-outline-variant);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 12px;
+            color: var(--m3-sub);
+        }
+        .trust-body {
+            font-size: 13px;
+            line-height: 1.65;
+            color: var(--m3-text);
+            max-height: 54vh;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .trust-body h3 {
+            font-size: 13.5px;
+            font-weight: 700;
+            margin: 12px 0 4px;
+            color: var(--m3-text);
+        }
+        .trust-body h3:first-child { margin-top: 0; }
+        .trust-body p, .trust-body li { color: var(--m3-sub); margin-bottom: 6px; }
+        .trust-body ul { padding-inline-start: 18px; margin: 4px 0 8px; }
 
         /* ── Toast ── */
         .toast{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);
@@ -5163,6 +5280,14 @@
                     </div>
                 </div>
                 <div class="sp-cards-row" id="recentGrid"></div>
+                <div class="m3-trust-strip" id="preUploadNotice" role="note">
+                    <span id="preUploadNoticeTxt">Cloud mode: PDFs are extracted on Mnfz servers for reading &amp; audio only — never sold or used to train AI. Prefer 100% offline? Use the Desktop app.</span>
+                    <span class="m3-trust-links">
+                        <button type="button" class="m3-trust-link" id="preUploadPrivacyBtn" onclick="openTrustModal('privacy')">Privacy</button>
+                        <button type="button" class="m3-trust-link" id="preUploadTermsBtn" onclick="openTrustModal('terms')">Terms</button>
+                        <button type="button" class="m3-trust-link" id="preUploadHelpBtn" onclick="openTrustModal('help')">Help</button>
+                    </span>
+                </div>
             </section>
 
             <!-- Shelf 3: Saved Voice Profiles (shown in Voices view) -->
@@ -5187,6 +5312,16 @@
             <section class="home-section" id="mixSection" style="display:none">
                 <div id="mixGrid"></div>
             </section>
+
+            <footer class="m3-home-footer" id="homeTrustFooter">
+                <span id="homeFooterNote">Mnfz — Free, open-source bilingual PDF-to-speech study reader</span>
+                <span class="m3-trust-links">
+                    <button type="button" class="m3-trust-link" id="footerPrivacyBtn" onclick="openTrustModal('privacy')">Privacy</button>
+                    <button type="button" class="m3-trust-link" id="footerTermsBtn" onclick="openTrustModal('terms')">Terms</button>
+                    <button type="button" class="m3-trust-link" id="footerHelpBtn" onclick="openTrustModal('help')">Help</button>
+                    <a class="m3-trust-link" href="/desktop" id="footerDesktopLink">Desktop &amp; Chrome Ext</a>
+                </span>
+            </footer>
         </div>
 
         <div class="placeholder" id="placeholder" style="display:none"><span class="ico">PDF</span><span id="placeholderTxt">No PDF loaded yet</span></div>
@@ -5286,13 +5421,22 @@
                 <strong id="accReadableTitle">Extracted Transcript</strong><span id="accReadableDesc">Opens clean text view for screen readers.</span>
             </button>
             <button class="access-toggle" id="accessSkipFooters" onclick="toggleAccessPref('skipFooters')" aria-pressed="false">
-                <strong id="accSkipFootersTitle">Skip Footers &amp; References</strong><span id="accSkipFootersDesc">Skips page numbers, footnotes, and references to jump to the next page.</span>
+                <strong id="accSkipFootersTitle">Clean Academic Audio (Skip Footers &amp; Refs)</strong><span id="accSkipFootersDesc">Safely skips page numbers, citations, tiny footnotes, and references — reversible per span.</span>
             </button>
-            <button class="access-toggle" id="accessProgressWidget" onclick="toggleProgressWidgetVisible()" aria-pressed="true">
+            <button class="access-toggle" id="accessReadEverything" onclick="toggleAccessPref('readEverything')" aria-pressed="false">
+                <strong id="accReadEverythingTitle">Read Everything (Literal Replay)</strong><span id="accReadEverythingDesc">Bypass all header, footer, and citation filters and read every word verbatim.</span>
+            </button>
+            <button class="access-toggle" id="accessSkippedBtn" onclick="openSkippedModal()" aria-pressed="false">
+                <strong id="accSkippedTitle">Skipped Text on This Page</strong><span id="accSkippedDesc">Inspect why lines were muted and restore any span in one tap.</span>
+            </button>
+            <button class="access-toggle" id="accessProgressWidget" onclick="toggleProgressWidgetVisible()" aria-pressed="false">
                 <strong id="accProgressWidgetTitle">Reading Progress Widget</strong><span id="accProgressWidgetDesc">Show the floating Apple / percentage progress widget while reading.</span>
             </button>
             <button class="access-toggle" id="accessStatsBtn" onclick="openStatsModal()" aria-pressed="false">
                 <strong id="accStatsTitle">Reading Statistics</strong><span id="accStatsDesc">View listening time, pages read, books, notes, and streak.</span>
+            </button>
+            <button class="access-toggle" id="accessTrustBtn" onclick="openTrustModal('privacy')" aria-pressed="false">
+                <strong id="accTrustTitle">Privacy, Terms &amp; Help</strong><span id="accTrustDesc">See what stays on your device vs. cloud, data retention, and shortcuts.</span>
             </button>
         </div>
         <div class="access-scale" aria-label="Transcript text size">
@@ -5407,6 +5551,7 @@
             <span>/</span>
             <span id="totalPages">—</span>
         </div>
+        <button class="skip-pill-btn" id="skippedCountPill" type="button" onclick="openSkippedModal()" title="View or restore skipped text on this page"></button>
         <button class="sp-t-btn" id="footerSearchBtn" type="button" onclick="focusReaderSearch()" title="Search inside PDF (/)" aria-label="Search inside PDF">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         </button>
@@ -7455,6 +7600,7 @@ async function goToPage(n) {
         scrollToPage(n);
         visiblePage = n;
         pageInput.value = n;
+        if (typeof updateSkippedCountPill === 'function') updateSkippedCountPill();
     }
 }
 
@@ -7679,37 +7825,42 @@ async function renderPageInto(pageNum) {
         span.style.top    = (w.y0 * yS) + 'px';
         span.style.width  = ((w.x1 - w.x0) * xS) + 'px';
         span.style.height = ((w.y1 - w.y0) * yS) + 'px';
-        span.title        = w.text;
+        span.title        = w.skip && w._skipReason
+            ? `${w.text} — ${skipReasonLabel(w._skipReason, document.documentElement.lang === 'ar')} (${document.documentElement.lang === 'ar' ? 'اضغط للاستعادة والتشغيل' : 'Click to restore & play'})`
+            : w.text;
 
         if (!w.skip) {
             sm.push(fullIdx);
             sp.push(span);
-            // Capture pageNum + the in-progress speakMap so the click finds
-            // the right speakable index even if the user clicked a skip word.
-            const myFullIdx = fullIdx;
-            let _wClickTimer = null;
-            span.addEventListener('click', () => {
-                if (typeof penModeActive !== 'undefined' && penModeActive) return;
-                clearTimeout(_wClickTimer);
-                const target = sm.findIndex(fi => fi >= myFullIdx);
-                _wClickTimer = setTimeout(() => {
-                    if (target >= 0) playFromWord(pageNum, target);
-                }, 220);
-            });
-            span.addEventListener('dblclick', () => {
-                if (typeof penModeActive !== 'undefined' && penModeActive) return;
-                // Cancel the pending single-click playback
-                clearTimeout(_wClickTimer);
-                // Build a short snippet around the double-clicked word as note context
-                const pageWords = pdfPages[pageNum - 1].words;
-                const s = Math.max(0, myFullIdx - 4);
-                const e = Math.min(pageWords.length - 1, myFullIdx + 5);
-                const snippet = pageWords.slice(s, e + 1)
-                    .filter(w => !w.skip).map(w => w.text).join(' ');
-                const target = sm.findIndex(fi => fi >= myFullIdx);
-                startNote(snippet, pageNum, target >= 0 ? target : null);
-            });
         }
+        const myFullIdx = fullIdx;
+        let _wClickTimer = null;
+        span.addEventListener('click', () => {
+            if (typeof penModeActive !== 'undefined' && penModeActive) return;
+            clearTimeout(_wClickTimer);
+            _wClickTimer = setTimeout(() => {
+                const curWord = pdfPages[pageNum - 1] && pdfPages[pageNum - 1].words[myFullIdx];
+                if (curWord && curWord.skip && curWord._skipSpanId) {
+                    restoreSkippedSpan(pageNum, curWord._skipSpanId, myFullIdx);
+                    return;
+                }
+                const liveMap = (pageDOM[pageNum] && pageDOM[pageNum].speakMap) || sm;
+                const target = liveMap.findIndex(fi => fi >= myFullIdx);
+                if (target >= 0) playFromWord(pageNum, target);
+            }, 220);
+        });
+        span.addEventListener('dblclick', () => {
+            if (typeof penModeActive !== 'undefined' && penModeActive) return;
+            clearTimeout(_wClickTimer);
+            const pageWords = pdfPages[pageNum - 1].words;
+            const s = Math.max(0, myFullIdx - 4);
+            const e = Math.min(pageWords.length - 1, myFullIdx + 5);
+            const snippet = pageWords.slice(s, e + 1)
+                .filter(w => !w.skip).map(w => w.text).join(' ');
+            const liveMap = (pageDOM[pageNum] && pageDOM[pageNum].speakMap) || sm;
+            const target = liveMap.findIndex(fi => fi >= myFullIdx);
+            startNote(snippet, pageNum, target >= 0 ? target : null);
+        });
         wb.push(span);
         frag.appendChild(span);
     });
@@ -7919,9 +8070,13 @@ async function loadPDF(explicitFile, options = {}) {
 
         serverPdfDocId = data.doc_id || '';
         pdfPages = data.pages;
+        if (typeof _restoredSkipSpans !== 'undefined') _restoredSkipSpans.clear();
         for (const p of pdfPages) {
             if (p && Array.isArray(p.words)) {
-                for (const w of p.words) w._serverSkip = !!w.skip;
+                for (const w of p.words) {
+                    w._serverSkip = !!w.skip;
+                    w._serverReason = w.skip_reason || (w.skip ? 'running_header' : '');
+                }
             }
         }
         if (typeof applySkipFootersToPages === 'function') applySkipFootersToPages(false);
@@ -8567,6 +8722,10 @@ window.addEventListener('keydown', e => {
         if (mm && mm.classList.contains('open')) { closeMindMapModal(); e.preventDefault(); return; }
         const st = document.getElementById('statsModalOverlay');
         if (st && st.classList.contains('open')) { closeStatsModal(); e.preventDefault(); return; }
+        const sk = document.getElementById('skippedModalOverlay');
+        if (sk && sk.classList.contains('open')) { closeSkippedModal(); e.preventDefault(); return; }
+        const tr = document.getElementById('trustModalOverlay');
+        if (tr && tr.classList.contains('open')) { closeTrustModal(); e.preventDefault(); return; }
         const vc = document.getElementById('voiceCloneModalOverlay');
         if (vc && vc.classList.contains('open')) { closeVoiceCloneModal(); e.preventDefault(); return; }
         const authM = document.getElementById('authModalOverlay');
@@ -8640,12 +8799,13 @@ const accessToggles = {
     motion: document.getElementById('accessMotion'),
     readable: document.getElementById('accessReadable'),
     skipFooters: document.getElementById('accessSkipFooters'),
+    readEverything: document.getElementById('accessReadEverything'),
 };
 
 let accessPrefs = loadAccessPrefs();
 
 function loadAccessPrefs() {
-    const defaults = { contrast:false, focus:false, guide:false, motion:false, readable:false, skipFooters:false, scale:1 };
+    const defaults = { contrast:false, focus:false, guide:false, motion:false, readable:false, skipFooters:false, readEverything:false, scale:1 };
     try {
         return { ...defaults, ...JSON.parse(localStorage.getItem(ACCESS_KEY) || '{}') };
     } catch(_) {
@@ -8657,76 +8817,187 @@ function saveAccessPrefs() {
     localStorage.setItem(ACCESS_KEY, JSON.stringify(accessPrefs));
 }
 
-function isFooterOrReferenceWord(w, pageData, footerLineSet) {
-    if (!w || !pageData) return false;
-    const h = pageData.height || 1;
-    const relY = (w.y0 || 0) / h;
-    const txt = (w.text || '').trim();
-    if (!txt) return false;
-    // Standalone bracketed citations like [1], [12, 14], [1-3] or raw URLs anywhere
-    if (/^\[\d+(?:[\s,\-–]+\d+)*\]$/.test(txt) || /^https?:\/\//i.test(txt) || /^doi:/i.test(txt)) {
-        return true;
-    }
-    const lineKey = `${w.block}:${w.line}`;
-    if (footerLineSet && footerLineSet.has(lineKey)) return true;
-    // Bottom footer zone (bottom 12% of page): page numbers, running footers, footnotes
-    if (relY >= 0.88) return true;
-    return false;
+var _restoredSkipSpans = new Set();
+
+function skipReasonLabel(reason, isAr) {
+    const map = isAr ? {
+        running_header: 'رأس صفحة متكرر',
+        running_footer: 'تذييل صفحة متكرر',
+        page_number: 'رقم الصفحة',
+        citation: 'إحالة مرجعية أو رابط',
+        footnote: 'هامش سفلي',
+        references: 'قسم المراجع',
+    } : {
+        running_header: 'Running header',
+        running_footer: 'Running footer',
+        page_number: 'Page number',
+        citation: 'Citation / URL',
+        footnote: 'Footnote',
+        references: 'References section',
+    };
+    return map[reason] || (isAr ? 'نص مُتخطّى' : 'Skipped');
 }
 
-function computeFooterLineSet(pageData) {
-    const flagged = new Set();
-    if (!pageData || !Array.isArray(pageData.words) || !pageData.words.length) return flagged;
+function computePageSkipMap(pageData, pageNum) {
+    // High-precision rules: never clips 2-column body text or numbered agenda/section items
+    const out = new Map();
+    if (!pageData || !Array.isArray(pageData.words) || !pageData.words.length) return out;
+    if (accessPrefs && accessPrefs.readEverything) return out;
+
+    const skipOn = !!(accessPrefs && accessPrefs.skipFooters);
     const h = pageData.height || 1;
     const byLine = new Map();
-    for (const w of pageData.words) {
+    pageData.words.forEach((w, idx) => {
         const key = `${w.block}:${w.line}`;
         if (!byLine.has(key)) byLine.set(key, []);
-        byLine.get(key).push(w);
-    }
-    let inRefFooterBlock = false;
-    const sortedLines = Array.from(byLine.entries()).sort((a, b) => (a[1][0].y0 || 0) - (b[1][0].y0 || 0));
-    for (const [key, lineWords] of sortedLines) {
-        const relY = (lineWords[0].y0 || 0) / h;
+        byLine.get(key).push({ w, idx });
+    });
+
+    // Preserve true column-aware reading order from pageData.words (never sort blindly by y0,
+    // which would let a right-column "References" heading clip left-column body text below it).
+    const orderedLines = Array.from(byLine.entries());
+    let inRefSection = false;
+
+    for (const [lkey, entries] of orderedLines) {
+        const lineWords = entries.map(e => e.w);
+        const relY0 = Math.min(...lineWords.map(w => w.y0 || 0)) / h;
+        const relY1 = Math.max(...lineWords.map(w => w.y1 || w.y0 || 0)) / h;
         const lineText = lineWords.map(w => (w.text || '').trim()).join(' ').trim();
-        // Page number lines near top or bottom (e.g. "12", "- 12 -", "Page 12", "12 / 200", "١٢")
-        if ((relY >= 0.85 || relY <= 0.08) &&
-            /^[-–—·•\s]*(?:page|p\.|صفحة)?\s*[\d٠-٩]+(?:\s*(?:\/|of|من)\s*[\d٠-٩]+)?[-–—·•\s]*$/i.test(lineText)) {
-            flagged.add(key);
+        const avgFontRatio = lineWords.reduce((s, w) => s + (Number(w.font_ratio) || 1), 0) / Math.max(1, lineWords.length);
+
+        // 1. Server-verified repeated running header/footer line
+        if (lineWords.every(w => !!w._serverSkip)) {
+            const reason = lineWords[0]._serverReason || (relY0 < 0.5 ? 'running_header' : 'running_footer');
+            const spanId = `line:${lkey}`;
+            if (!_restoredSkipSpans.has(`${pageNum}:${spanId}`)) {
+                for (const e of entries) out.set(e.idx, { reason, spanId });
+            }
             continue;
         }
-        // Footnote / reference section near bottom 22% of page
-        if (relY >= 0.78) {
-            if (inRefFooterBlock
-                || /^(?:references|bibliography|footnotes|notes|source|sources|المراجع|الهوامش|المصادر)\b/i.test(lineText)
-                || /^(?:\[\d+\]|\d+[\.\)]\s+[A-Z\u0600-\u06FF]|[*†‡§]\s+)/.test(lineText)) {
-                inRefFooterBlock = true;
-                flagged.add(key);
+
+        if (!skipOn) continue;
+
+        // 2. Standalone page numbers strictly in outer top 7% or bottom 8% margin
+        if ((relY0 <= 0.07 || relY1 >= 0.92) &&
+            /^[-–—·•\s]*(?:page|p\.|صفحة)?\s*[\d٠-٩]+(?:\s*(?:\/|of|من)\s*[\d٠-٩]+)?[-–—·•\s]*$/i.test(lineText)) {
+            const spanId = `line:${lkey}`;
+            if (!_restoredSkipSpans.has(`${pageNum}:${spanId}`)) {
+                for (const e of entries) out.set(e.idx, { reason: 'page_number', spanId });
+            }
+            continue;
+        }
+
+        // 3. Explicit standalone References / Bibliography section heading (<= 4 words on its own line)
+        if (!inRefSection && lineWords.length <= 4 &&
+            /^(?:[\d٠-٩]+[\.\)]?\s*)?(?:references|bibliography|works\s+cited|المراجع|المصادر)\s*:?$/i.test(lineText)) {
+            inRefSection = true;
+            const spanId = `line:${lkey}`;
+            if (!_restoredSkipSpans.has(`${pageNum}:${spanId}`)) {
+                for (const e of entries) out.set(e.idx, { reason: 'references', spanId });
+            }
+            continue;
+        }
+        if (inRefSection) {
+            const spanId = `line:${lkey}`;
+            if (!_restoredSkipSpans.has(`${pageNum}:${spanId}`)) {
+                for (const e of entries) out.set(e.idx, { reason: 'references', spanId });
+            }
+            continue;
+        }
+
+        // 4. Genuine footnotes strictly in bottom 15% AND either clearly smaller font (<=0.84x) or explicit symbol (*, †, ‡, §)
+        if (relY0 >= 0.85 && (avgFontRatio <= 0.84 || /^[*†‡§]\s+\S/.test(lineText))) {
+            const spanId = `line:${lkey}`;
+            if (!_restoredSkipSpans.has(`${pageNum}:${spanId}`)) {
+                for (const e of entries) out.set(e.idx, { reason: 'footnote', spanId });
+            }
+            continue;
+        }
+
+        // 5. Inline bracketed numeric citations like [1], [12, 14], [1-3] or raw URLs/DOIs
+        for (const e of entries) {
+            const txt = (e.w.text || '').trim();
+            if (/^\[\d+(?:[\s,\-–]+\d+)*\]$/.test(txt) || /^https?:\/\//i.test(txt) || /^doi:/i.test(txt)) {
+                const spanId = `tok:${e.idx}`;
+                if (!_restoredSkipSpans.has(`${pageNum}:${spanId}`)) {
+                    out.set(e.idx, { reason: 'citation', spanId });
+                }
             }
         }
     }
-    return flagged;
+    return out;
+}
+
+function updateSkippedCountPill() {
+    const pill = document.getElementById('skippedCountPill');
+    const accDesc = document.getElementById('accSkippedDesc');
+    const isAr = document.documentElement.lang === 'ar';
+    if (!pdfPages.length) {
+        if (pill) pill.classList.remove('show');
+        return;
+    }
+    const pageNum = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length));
+    const pdData = pdfPages[pageNum - 1];
+    const spans = (pdData && Array.isArray(pdData._skippedSpans)) ? pdData._skippedSpans : [];
+    if (pill) {
+        if (spans.length > 0) {
+            pill.textContent = isAr ? `${spans.length} مُتخطّى` : `${spans.length} skipped`;
+            pill.classList.add('show');
+        } else {
+            pill.classList.remove('show');
+        }
+    }
+    if (accDesc) {
+        accDesc.textContent = spans.length > 0
+            ? (isAr ? `${spans.length} مقاطع مُتخطّاة في صفحة ${pageNum} — اضغط للمراجعة أو الاستعادة.` : `${spans.length} muted ${spans.length === 1 ? 'span' : 'spans'} on page ${pageNum} — inspect or restore.`)
+            : (isAr ? 'لا يوجد نص مُتخطّى في الصفحة الحالية.' : 'No muted text on the current page.');
+    }
 }
 
 function applySkipFootersToPages(refreshRendered = true) {
     if (!Array.isArray(pdfPages) || !pdfPages.length) return;
-    const skipOn = !!(accessPrefs && accessPrefs.skipFooters);
+    const isAr = document.documentElement.lang === 'ar';
     for (let i = 0; i < pdfPages.length; i++) {
         const pdData = pdfPages[i];
         if (!pdData || !Array.isArray(pdData.words)) continue;
-        const footerLines = skipOn ? computeFooterLineSet(pdData) : null;
-        for (const w of pdData.words) {
-            const baseSkip = (w._serverSkip !== undefined) ? w._serverSkip : !!w.skip;
-            w.skip = baseSkip || (skipOn && isFooterOrReferenceWord(w, pdData, footerLines));
-        }
+        const pageNum = i + 1;
+        const skipMap = computePageSkipMap(pdData, pageNum);
+        const spanBuckets = new Map();
+
+        pdData.words.forEach((w, fullIdx) => {
+            const hit = skipMap.get(fullIdx);
+            w.skip = !!hit;
+            w._skipReason = hit ? hit.reason : '';
+            w._skipSpanId = hit ? hit.spanId : '';
+            if (hit) {
+                if (!spanBuckets.has(hit.spanId)) {
+                    spanBuckets.set(hit.spanId, { id: hit.spanId, page: pageNum, reason: hit.reason, words: [], wordIndices: [] });
+                }
+                const b = spanBuckets.get(hit.spanId);
+                b.words.push(w.text || '');
+                b.wordIndices.push(fullIdx);
+            }
+        });
+        pdData._skippedSpans = Array.from(spanBuckets.values()).map(b => ({
+            id: b.id,
+            page: b.page,
+            reason: b.reason,
+            text: b.words.join(' ').trim(),
+            wordIndices: b.wordIndices,
+        }));
+
         if (refreshRendered) {
-            const pageNum = i + 1;
             const pd = pageDOM[pageNum];
             if (pd && pd.wordBoxes && pd.wordBoxes.length) {
                 const sp = [], sm = [];
                 pdData.words.forEach((w, fullIdx) => {
                     const box = pd.wordBoxes[fullIdx];
-                    if (box) box.classList.toggle('skip-word', !!w.skip);
+                    if (box) {
+                        box.classList.toggle('skip-word', !!w.skip);
+                        box.title = w.skip && w._skipReason
+                            ? `${w.text} — ${skipReasonLabel(w._skipReason, isAr)} (${isAr ? 'اضغط للاستعادة والتشغيل' : 'Click to restore & play'})`
+                            : w.text;
+                    }
                     if (!w.skip && box) {
                         sm.push(fullIdx);
                         sp.push(box);
@@ -8741,6 +9012,159 @@ function applySkipFootersToPages(refreshRendered = true) {
         pageChunks.clear();
         if (currentPage) setActivePage(currentPage, false);
         renderReadablePane();
+    }
+    updateSkippedCountPill();
+    const skOverlay = document.getElementById('skippedModalOverlay');
+    if (skOverlay && skOverlay.classList.contains('open')) renderSkippedModalBody();
+}
+
+function restoreSkippedSpan(pageNum, spanId, playWordFullIdx = null) {
+    const isAr = document.documentElement.lang === 'ar';
+    _restoredSkipSpans.add(`${pageNum}:${spanId}`);
+    applySkipFootersToPages(true);
+    setStatus(isAr ? 'تمت استعادة النص المُتخطّى للقراءة.' : 'Restored skipped text into playback.', 'ok');
+    if (playWordFullIdx != null && pageDOM[pageNum] && pageDOM[pageNum].speakMap) {
+        const target = pageDOM[pageNum].speakMap.findIndex(fi => fi >= playWordFullIdx);
+        if (target >= 0) playFromWord(pageNum, target);
+    }
+}
+
+function restoreAllSkippedOnPage(pageNum) {
+    const pdData = pdfPages[pageNum - 1];
+    if (!pdData || !Array.isArray(pdData._skippedSpans)) return;
+    for (const sp of pdData._skippedSpans) {
+        _restoredSkipSpans.add(`${pageNum}:${sp.id}`);
+    }
+    applySkipFootersToPages(true);
+    const isAr = document.documentElement.lang === 'ar';
+    setStatus(isAr ? `تمت استعادة كل النص في صفحة ${pageNum}.` : `Restored all skipped text on page ${pageNum}.`, 'ok');
+}
+
+function renderSkippedModalBody() {
+    const list = document.getElementById('skippedListBody');
+    const sub = document.getElementById('skippedModalSub');
+    if (!list) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const pageNum = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length || 1));
+    const pdData = pdfPages[pageNum - 1];
+    const spans = (pdData && Array.isArray(pdData._skippedSpans)) ? pdData._skippedSpans : [];
+    if (sub) {
+        sub.textContent = isAr
+            ? `صفحة ${pageNum} — كل مقطع مُتخطّى معروض أدناه مع سببه ويمكن استعادته بضغطة واحدة.`
+            : `Page ${pageNum} — every muted span is listed below with its reason and can be restored in one click.`;
+    }
+    if (!spans.length) {
+        list.innerHTML = `<div style="font-size:13px;color:var(--m3-sub);padding:12px 2px">
+            ${accessPrefs.readEverything
+                ? (isAr ? 'وضع «قراءة كل شيء» مفعّل — تُقرأ كل كلمة في الصفحة حرفياً.' : 'Read Everything (Literal Replay) is ON — every word on this page is read verbatim.')
+                : (isAr ? 'لا توجد أي مقاطع مُتخطّاة في هذه الصفحة.' : 'No text is skipped on this page.')}
+        </div>`;
+        return;
+    }
+    list.innerHTML = spans.map(sp => `
+        <div class="skip-item">
+            <div class="skip-item-main">
+                <span class="skip-reason-badge">${esc(skipReasonLabel(sp.reason, isAr))}</span>
+                <div class="skip-item-txt" dir="auto">${esc(sp.text.slice(0, 220))}${sp.text.length > 220 ? '…' : ''}</div>
+            </div>
+            <button type="button" class="m3-btn tonal sm" onclick="restoreSkippedSpan(${pageNum}, '${esc(sp.id)}')">${isAr ? 'استعادة' : 'Restore'}</button>
+        </div>
+    `).join('');
+}
+
+function openSkippedModal() {
+    if (typeof closeAccessPanel === 'function') closeAccessPanel();
+    const overlay = document.getElementById('skippedModalOverlay');
+    if (!overlay) return;
+    renderSkippedModalBody();
+    overlay.classList.add('open');
+}
+
+function closeSkippedModal() {
+    const overlay = document.getElementById('skippedModalOverlay');
+    if (overlay) overlay.classList.remove('open');
+}
+
+var _trustActiveTab = 'privacy';
+function openTrustModal(tab) {
+    if (typeof closeAccessPanel === 'function') closeAccessPanel();
+    const overlay = document.getElementById('trustModalOverlay');
+    if (!overlay) return;
+    switchTrustTab(tab || 'privacy');
+    overlay.classList.add('open');
+}
+function closeTrustModal() {
+    const overlay = document.getElementById('trustModalOverlay');
+    if (overlay) overlay.classList.remove('open');
+}
+function switchTrustTab(tab) {
+    _trustActiveTab = (tab === 'terms' || tab === 'help') ? tab : 'privacy';
+    const isAr = document.documentElement.lang === 'ar';
+    const isDesktop = document.body.classList.contains('desktop-mode');
+    ['privacy', 'terms', 'help'].forEach(t => {
+        const b = document.getElementById('trustTab_' + t);
+        if (b) b.classList.toggle('active', _trustActiveTab === t);
+    });
+    const body = document.getElementById('trustModalBody');
+    if (!body) return;
+    if (_trustActiveTab === 'privacy') {
+        body.innerHTML = isAr ? `
+            <h3>${isDesktop ? 'وضع سطح المكتب (دون إنترنت 100%)' : 'ماذا يغادر جهازك في الوضع السحابي؟'}</h3>
+            <ul>
+                <li><strong>ملفات PDF:</strong> ${isDesktop ? 'تُعالج محلياً على جهازك فقط ولا تُرفع لأي خادم.' : 'تُرسل إلى خادم منفذ لاستخراج النص وتوليد الصوت فقط وتُحفظ مؤقتاً في ذاكرة الخادم أثناء الجلسة. لا نبيع ملفاتك ولا ندرّب الذكاء الاصطناعي عليها.'}</li>
+                <li><strong>المكتبة والملاحظات والطبقات:</strong> تُحفظ محلياً في متصفحك (IndexedDB / localStorage) ويمكنك حذفها في أي وقت.</li>
+                <li><strong>رفيق الدراسة (AI):</strong> مفاتيح API تبقى في متصفحك فقط ولا تُحفظ على خوادم منفذ. لا يُرسل إلا نص الفقرة الحالية وملاحظاتك فقط عند الضغط على إرسال.</li>
+                <li><strong>استنساخ الصوت:</strong> معزول لجلستك فقط أو محلياً على جهازك ويمكن حذفه نهائياً في أي وقت.</li>
+            </ul>
+            <h3>تفضّل خصوصية كاملة دون إنترنت؟</h3>
+            <p>يمكنك استخدام تطبيق سطح المكتب المجاني على Mac وWindows حيث تعمل القراءة والصوت محلياً بالكامل.</p>
+        ` : `
+            <h3>${isDesktop ? 'Offline Desktop Mode (100% Local)' : 'What leaves your device on mnfz.tech (Cloud)'}</h3>
+            <ul>
+                <li><strong>PDF files:</strong> ${isDesktop ? 'Processed 100% locally on your computer. Files never leave your device.' : 'Sent to Mnfz servers to extract text, render pages, and synthesize speech. Held temporarily in memory during your session. We never sell your files or train AI models on them.'}</li>
+                <li><strong>Library, sticky notes &amp; layers:</strong> Stored locally in your browser (IndexedDB &amp; localStorage). You can delete any book, note, or stat anytime.</li>
+                <li><strong>Study Buddy (AI):</strong> Built-in offline coach needs no external API. If you add a Gemini, Claude, or OpenAI key, the key stays in your browser only and only the active paragraph is sent when you explicitly ask.</li>
+                <li><strong>Voice profiles:</strong> Isolated to your session (or local device in Desktop) and deletable at any time.</li>
+            </ul>
+            <h3>Need 100% offline privacy?</h3>
+            <p>Download the free <a href="/desktop" style="color:var(--m3-primary)">Mnfz Desktop app</a> for Mac or Windows to keep sensitive theses and papers strictly on your own machine.</p>
+        `;
+    } else if (_trustActiveTab === 'terms') {
+        body.innerHTML = isAr ? `
+            <h3>مشروع مجاني ومفتوح المصدر</h3>
+            <p>منفذ مشروع مجاني ومفتوح المصدر يُقدَّم كما هو لمساعدة الطلاب والباحثين والقراء.</p>
+            <ul>
+                <li>لا ترفع سوى المستندات التي يحق لك قراءتها، ولا تستنسخ أي صوت إلا بصوتك الشخصي أو بإذن صريح من صاحبه.</li>
+                <li>مخرجات رفيق الدراسة وأدوات التركيز هي للمساعدة التعليمية فقط وليست استشارة طبية أو قانونية.</li>
+            </ul>
+        ` : `
+            <h3>Free &amp; Open-Source Terms</h3>
+            <p>Mnfz is a free, open-source project provided as-is for students, researchers, and general readers.</p>
+            <ul>
+                <li>Upload only PDFs you have the right to read, and enroll only your own voice or a voice you have explicit permission to use.</li>
+                <li>Study Buddy prompts and quizzes are educational aids only — always verify claims against the original document. Mnfz does not provide medical or legal advice.</li>
+            </ul>
+        `;
+    } else {
+        body.innerHTML = isAr ? `
+            <h3>دليل سريع واختصارات</h3>
+            <ul>
+                <li><strong>تشغيل / إيقاف مؤقت:</strong> اضغط <code>Space</code> أو انقر على أي كلمة في الصفحة.</li>
+                <li><strong>النص المُتخطّى:</strong> إذا كان وضع «القراءة الأكاديمية النظيفة» مفعّلاً، انقر على أي كلمة باهتة لاستعادتها فوراً، أو افتح «النص المُتخطّى» من الإعدادات، أو فعّل «قراءة كل شيء».</li>
+                <li><strong>الطبقات والرسم:</strong> اضغط <code>L</code> لفتح الطبقات أو استخدم القرص الدائري العائم.</li>
+                <li><strong>إغلاق أي لوحة:</strong> اضغط <code>Escape</code> في أي وقت.</li>
+            </ul>
+            <p>واجهت مشكلة؟ أبلغ عنها عبر <a href="https://github.com/al-rayis/mnfz/issues" target="_blank" rel="noopener" style="color:var(--m3-primary)">GitHub Issues</a>.</p>
+        ` : `
+            <h3>Quick Help &amp; Shortcuts</h3>
+            <ul>
+                <li><strong>Play / Pause:</strong> Press <code>Space</code> or click any word on the PDF page.</li>
+                <li><strong>Reversible Clean Audio:</strong> Skipped headers, page numbers, or footnotes appear lightly dimmed. Click any dimmed word to restore &amp; play it immediately, open <em>Skipped Text</em>, or toggle <em>Read Everything (Literal Replay)</em>.</li>
+                <li><strong>Layers &amp; Quick Dial:</strong> Press <code>L</code> for Layers, <code>B</code> for Study Buddy, or hover the floating Material 3 dial.</li>
+                <li><strong>Close any panel/modal:</strong> Press <code>Escape</code> anytime.</li>
+            </ul>
+            <p>Found a PDF layout bug? Report it on <a href="https://github.com/al-rayis/mnfz/issues" target="_blank" rel="noopener" style="color:var(--m3-primary)">GitHub Issues</a>.</p>
+        `;
     }
 }
 
@@ -8819,6 +9243,7 @@ function renderReadablePane() {
     }
 
     const pageNum = Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length));
+    if (typeof updateSkippedCountPill === 'function') updateSkippedCountPill();
     readableTitle.textContent = isAr
         ? `النص القابل للقراءة · الصفحة ${pageNum} / ${pdfPages.length}`
         : `Readable Transcript · Page ${pageNum} / ${pdfPages.length}`;
@@ -9799,6 +10224,33 @@ function applyAppLang(lang) {
     setTxt('mmExportSvgBtn', isAr ? 'تصدير SVG' : 'Export SVG');
     setTxt('statsTabOverview', isAr ? 'نظرة عامة' : 'Overview');
     setTxt('statsTabSkills', isAr ? 'المهارات والمجالات' : 'Skills & Fields');
+    setTxt('accSkipFootersTitle', isAr ? 'صوت أكاديمي نظيف (تخطي الهوامش والمراجع)' : 'Clean Academic Audio (Skip Footers & Refs)');
+    setTxt('accSkipFootersDesc', isAr ? 'يتخطى أرقام الصفحات والإحالات والهوامش الصغيرة فقط — مع إمكانية الاستعادة بضغطة واحدة.' : 'Safely skips page numbers, citations, tiny footnotes, and references — reversible per span.');
+    setTxt('accReadEverythingTitle', isAr ? 'قراءة كل شيء (حرفياً)' : 'Read Everything (Literal Replay)');
+    setTxt('accReadEverythingDesc', isAr ? 'يتجاوز كل فلاتر الرؤوس والتذييلات ويقرأ كل كلمة في الصفحة.' : 'Bypass all header, footer, and citation filters and read every word verbatim.');
+    setTxt('accSkippedTitle', isAr ? 'النص المُتخطّى في هذه الصفحة' : 'Skipped Text on This Page');
+    setTxt('accTrustTitle', isAr ? 'الخصوصية والشروط والمساعدة' : 'Privacy, Terms & Help');
+    setTxt('accTrustDesc', isAr ? 'تعرّف على ما يبقى على جهازك وما يُرسل للسحابة، وكيفية الحذف.' : 'See what stays on your device vs. cloud, data retention, and shortcuts.');
+    const isDesktopNow = document.body.classList.contains('desktop-mode');
+    setTxt('preUploadNoticeTxt', isAr
+        ? (isDesktopNow
+            ? 'وضع سطح المكتب: تبقى ملفاتك وملاحظاتك وأصواتك على جهازك بنسبة 100% ولا تغادر حاسوبك أبداً.'
+            : 'الوضع السحابي: تُعالَج ملفات PDF على خوادم منفذ للقراءة والصوت فقط — لا نبيع ملفاتك ولا ندرّب الذكاء الاصطناعي عليها. تفضّل 100% دون إنترنت؟ جرّب تطبيق سطح المكتب.')
+        : (isDesktopNow
+            ? 'Offline Desktop mode: your PDFs, notes, and voices stay 100% on this device and never leave your computer.'
+            : 'Cloud mode: PDFs are extracted on Mnfz servers for reading & audio only — never sold or used to train AI. Prefer 100% offline? Use the Desktop app.'));
+    ['preUploadPrivacyBtn', 'footerPrivacyBtn', 'trustTab_privacy'].forEach(id => setTxt(id, isAr ? 'الخصوصية' : 'Privacy'));
+    ['preUploadTermsBtn', 'footerTermsBtn', 'trustTab_terms'].forEach(id => setTxt(id, isAr ? 'الشروط' : 'Terms'));
+    ['preUploadHelpBtn', 'footerHelpBtn', 'trustTab_help'].forEach(id => setTxt(id, isAr ? 'المساعدة' : 'Help'));
+    setTxt('footerDesktopLink', isAr ? 'تطبيق سطح المكتب وإضافة كروم' : 'Desktop & Chrome Ext');
+    setTxt('homeFooterNote', isAr ? 'منفذ — قارئ PDF صوتي دراسي مجاني ومفتوح المصدر بالعربية والإنجليزية' : 'Mnfz — Free, open-source bilingual PDF-to-speech study reader');
+    setTxt('skippedModalHeading', isAr ? 'النص المُتخطّى في هذه الصفحة' : 'Skipped Text on This Page');
+    setTxt('skippedRestoreAllBtn', isAr ? 'استعادة الكل في الصفحة' : 'Restore all on page');
+    setTxt('skippedLiteralBtn', isAr ? 'قراءة كل شيء (حرفياً)' : 'Read everything (literal)');
+    setTxt('skippedCloseBtn', isAr ? 'إغلاق' : 'Close');
+    setTxt('trustModalHeading', isAr ? 'الخصوصية والشروط والمساعدة' : 'Privacy, Terms & Help');
+    setTxt('trustCloseBtn', isAr ? 'إغلاق' : 'Close');
+    if (typeof updateSkippedCountPill === 'function') updateSkippedCountPill();
     setTxt('stickyUndoBtn', isAr ? 'تراجع' : 'Undo');
     setTxt('vcConsentLbl', isAr
         ? 'أؤكد أن هذا صوتي الشخصي أو لدي إذن صريح من صاحبه. تُحفظ التسجيلات بخصوصية لجلستك فقط (أو على جهازك في تطبيق سطح المكتب) ويمكن حذفها في أي وقت.'
@@ -13792,6 +14244,46 @@ syncUserStatusUI();
             </div>
         </div>
         <div class="mm-canvas-wrap" id="mmCanvasWrap"></div>
+    </div>
+</div>
+
+<!-- Skipped Text Inspector Modal (Reversible Clean Audio) -->
+<div class="vc-modal-overlay" id="skippedModalOverlay" onclick="if(event.target===this)closeSkippedModal()">
+    <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="skippedModalHeading" style="max-width:480px">
+        <div class="vc-modal-head">
+            <div>
+                <h2 id="skippedModalHeading">Skipped Text on This Page</h2>
+                <div class="vc-sub" id="skippedModalSub">Every muted span is listed below with its reason and can be restored in one click.</div>
+            </div>
+            <button type="button" class="m3-btn sm" onclick="closeSkippedModal()" aria-label="Close">✕</button>
+        </div>
+        <div class="skip-list" id="skippedListBody"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:12px;border-top:1px solid var(--m3-outline-variant)">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="m3-btn tonal sm" id="skippedRestoreAllBtn" onclick="restoreAllSkippedOnPage(Math.max(1, Math.min(isPlaying ? currentPage : visiblePage, pdfPages.length || 1)))">Restore all on page</button>
+                <button type="button" class="m3-btn text sm" id="skippedLiteralBtn" onclick="toggleAccessPref('readEverything', true)">Read everything (literal)</button>
+            </div>
+            <button type="button" class="m3-btn filled sm" id="skippedCloseBtn" onclick="closeSkippedModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Privacy, Terms & Help Modal (Deterministic Trust Surface) -->
+<div class="vc-modal-overlay" id="trustModalOverlay" onclick="if(event.target===this)closeTrustModal()">
+    <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="trustModalHeading" style="max-width:520px">
+        <div class="vc-modal-head">
+            <h2 id="trustModalHeading">Privacy, Terms &amp; Help</h2>
+            <button type="button" class="m3-btn sm" onclick="closeTrustModal()" aria-label="Close">✕</button>
+        </div>
+        <div class="stats-tabs" role="tablist">
+            <button type="button" class="stats-tab active" id="trustTab_privacy" role="tab" onclick="switchTrustTab('privacy')">Privacy</button>
+            <button type="button" class="stats-tab" id="trustTab_terms" role="tab" onclick="switchTrustTab('terms')">Terms</button>
+            <button type="button" class="stats-tab" id="trustTab_help" role="tab" onclick="switchTrustTab('help')">Help</button>
+        </div>
+        <div class="trust-body" id="trustModalBody"></div>
+        <div style="display:flex;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--m3-outline-variant);margin-top:12px">
+            <button type="button" class="m3-btn filled sm" id="trustCloseBtn" onclick="closeTrustModal()">Close</button>
+        </div>
     </div>
 </div>
 

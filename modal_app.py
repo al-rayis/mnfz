@@ -15,7 +15,7 @@ import os
 import modal
 
 # Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
-BUILD_ID = "2026-12-26-chrome-extension-mv3-v2"
+BUILD_ID = "2026-12-26-step1-clean-audio-reversible-and-trust"
 RELEASE = "https://github.com/al-rayis/mnfz/releases/download/desktop-v1.0.0-preview.1"
 APP_DIR = "/app"
 DATA_DIR = "/data"
