@@ -304,6 +304,8 @@ class TestKnowledgeGraphAndOntology(unittest.TestCase):
     def test_index_html_has_knowledge_graph_and_ontology_ui_hooks(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("Hermes", html)
+        self.assertIn(">Mnjm<", html)
+        self.assertIn("منجم", html)
         for marker in (
             'id="agentOpenKgBtn"',
             'id="kgModalOverlay"',
