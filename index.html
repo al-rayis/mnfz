@@ -5316,10 +5316,12 @@
         <nav class="m3-rail-nav">
             <button class="m3-rail-dest active" id="railDestSpaces" type="button" onclick="showLibraryHome();setLibraryFilter('agent')">
                 <span class="m3-rail-pill" style="overflow:visible">
-                    <svg class="mnfz-bot-svg" width="24" height="26" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-3px">
-                        <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                    <svg class="mnfz-bot-svg" width="24" height="26" viewBox="0 0 54 52" aria-hidden="true" style="margin-top:-3px">
+                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
+                    <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
                         <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.6" stroke-linecap="round"/>
                         <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.7" stroke-linecap="round"/>
+                </g>
                         <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.6" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.4" fill="var(--bot-wave)"/></g>
                         <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.6" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.5" fill="var(--bot-wave)"/></g>
                         <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.6"/>
@@ -5434,10 +5436,12 @@
                 <div class="agent-main-col">
                     <div class="agent-top-bar">
                         <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-4px">
-                                <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
+                            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 54 52" aria-hidden="true" style="margin-top:-4px">
+                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
+                    <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                                 <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                                 <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                </g>
                                 <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g>
                                 <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g>
                                 <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
@@ -15186,10 +15190,12 @@ async function renderStandaloneAgentView(skipFetch = false) {
     if (!_standaloneAgentMsgs.length) {
         feed.innerHTML = `
             <div class="agent-hero">
-                <svg class="mnfz-bot-svg" width="56" height="60" viewBox="0 0 48 52" aria-hidden="true">
+                <svg class="mnfz-bot-svg" width="56" height="60" viewBox="0 0 54 52" aria-hidden="true">
+                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
                     <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                     <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                     <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                </g>
                     <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g>
                     <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g>
                     <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
@@ -15616,10 +15622,12 @@ async function renderWhatsappConnectModal() {
 <aside class="sb-pane" id="studyBuddyPane" aria-label="Study Buddy">
     <div class="sb-hdr">
         <div class="sb-hdr-title">
-            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 48 52" aria-hidden="true">
-                <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
+            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 54 52" aria-hidden="true">
+                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
+                    <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                 <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                 <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                </g>
                 <g class="bot-ant-l">
                     <line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
                     <circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/>
@@ -15816,10 +15824,12 @@ async function renderWhatsappConnectModal() {
     <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="whatsappModalHeading" style="max-width:580px">
         <div class="vc-modal-head">
             <div style="display:flex;align-items:center;gap:10px">
-                <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-3px">
+                <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 54 52" aria-hidden="true" style="margin-top:-3px">
+                <g class="bot-waves" transform="translate(11.5, -0.5) rotate(28 24 14)">
                     <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                     <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                     <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                </g>
                     <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g>
                     <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g>
                     <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
