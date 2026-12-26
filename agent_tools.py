@@ -634,13 +634,16 @@ def get_evidence(p: Principal, args: dict) -> dict:
                              "ORDER BY created_at, id", (p.owner_key, args["target_kind"], args["target_id"]))
             if r["doc_id"] in p.docs]
     offset, limit = args.get("cursor", 0), args.get("limit", 3)
+    table = "kg_entities" if args["target_kind"] == "idea" else "kg_edges"
+    state = _rows(f"SELECT status FROM {table} WHERE id=? AND owner_key=?", (args["target_id"], p.owner_key))
+    review = state[0]["status"] if state else "proposed"           # only the reader changes this
     titles = identity.owned_docs(p.owner_key)
     items = []
     for row in rows[offset:offset + limit]:
         anchor = json.loads(row["anchor_json"])
         items.append({"quote": anchor["quote"], "doc_id": row["doc_id"], "title": titles.get(row["doc_id"], ""),
                       "page": row["page_num"], "startIdx": anchor["startIdx"], "endIdx": anchor["endIdx"],
-                      "author": row["actor_label"], "review": "proposed",
+                      "author": row["actor_label"], "review": review,
                       "deep_link": deep_link(row["doc_id"], row["page_num"])})
     return {"items": items, "next_cursor": offset + limit if len(rows) > offset + limit else None}
 

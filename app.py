@@ -53,6 +53,7 @@ import identity
 from anchors import (_BIDI_CONTROL_RE, _fix_reversed_lam_alef, _is_reversed_lam_alef, clean_extracted_text,
                      join_extracted_tokens, normalize_arabic_text)
 import sync
+import agent_tools
 import synth_pipeline as pipeline
 from errors import ApiError
 
@@ -2230,6 +2231,62 @@ async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
     if not existing_sid:
         _set_sid_cookie(response, request, sid)
     return response
+
+@app.post("/api/agent/documents")
+async def api_agent_add_document(request: Request, file: UploadFile = File(...), request_id: str = Form(...),
+                                 space_id: str = Form("")):
+    """A paired assistant adds a PDF it was handed, only with the reader's "Add PDFs" permission."""
+    p = agent_web.require_grant(request, "/api/agent")
+    p.need("pdf:add")
+    identity.rate_limit(f"pdf:{p.grant_id}", 10, 3600)
+    try:
+        uuid.UUID(request_id)
+    except ValueError:
+        raise ApiError("INVALID_INPUT", "request_id must be a UUID.")
+    if space_id and space_id not in p.spaces:
+        raise ApiError("BOOK_UNAVAILABLE")
+    pdf_bytes = await file.read(MAX_PDF_BYTES + 1)
+    if len(pdf_bytes) > MAX_PDF_BYTES:
+        raise ApiError("FILE_TOO_LARGE")
+    if not pdf_bytes.startswith(b"%PDF"):
+        raise ApiError("INVALID_INPUT", "Send a PDF file.")
+    result = await anyio.to_thread.run_sync(
+        _store_agent_pdf, p, pdf_bytes, os.path.basename((file.filename or "document.pdf").strip())[:240],
+        request_id, space_id)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+def _store_agent_pdf(p, pdf_bytes: bytes, name: str, request_id: str, space_id: str) -> dict:
+    doc_id = hashlib.sha256(pdf_bytes).hexdigest()
+    args = {"request_id": request_id, "doc_id": doc_id, "space_id": space_id}
+    with identity.write_tx() as conn:
+        payload, previous = agent_tools._receipt(conn, p, "add_document", args)
+    if previous:
+        return previous
+    try:
+        pages, chapters, _ = _parse_and_encode(pdf_bytes, doc_id, "")
+    except _PdfError as err:
+        raise ApiError("UNLOCK_REQUIRED" if "password" in err.code else "INVALID_INPUT", err.message)
+    uid = int(p.owner_key[2:])
+    existed = auth.read_user_pdf_file(uid, doc_id) is not None
+    auth.save_user_pdf_file(uid, doc_id, pdf_bytes)          # raises LIBRARY_FULL; deletes nothing
+    auth.save_user_doc(uid, doc_id, name or "document.pdf", len(pages), len(pdf_bytes))
+    if pages:
+        auth.save_doc_pages_text(p.owner_key, doc_id, pages)
+    if chapters:
+        auth.save_doc_chapters(p.owner_key, doc_id, chapters)
+    if space_id:
+        auth.add_doc_to_space(p.owner_key, space_id, doc_id, name, doc_id, len(pages))
+    with identity.write_tx() as conn:
+        row = conn.execute("SELECT resources_json FROM agent_grants WHERE id=?", (p.grant_id,)).fetchone()
+        resources = json.loads(row["resources_json"])
+        resources["docs"] = sorted({*resources.get("docs", []), doc_id})
+        conn.execute("UPDATE agent_grants SET resources_json=? WHERE id=?", (json.dumps(resources), p.grant_id))
+        seq = sync.record_change(conn, p.owner_key, "document", doc_id, doc_id)
+        return agent_tools._keep(conn, p, "add_document", args, payload, {
+            "ok": True, "doc_id": doc_id, "page_count": len(pages), "has_file": True, "created": not existed,
+            "rev": 1, "change_seq": seq, "deep_link": agent_tools.deep_link(doc_id, 1, space_id=space_id)})
+
 
 @app.get("/page-image/{doc_id}/{page_num}")
 def page_image(doc_id: str, page_num: int, request: Request, scale: float = 1.6):
