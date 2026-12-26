@@ -1,8 +1,10 @@
 """
 Google OAuth authentication, JWT tokens, and SQLite user database for Mnfz.
 """
+import hashlib
 import os
 import re
+import secrets
 import sqlite3
 import time
 import json
@@ -137,11 +139,31 @@ def init_db():
             updated_at   REAL NOT NULL DEFAULT (unixepoch())
         );
 
+        CREATE TABLE IF NOT EXISTS agent_tokens (
+            id           TEXT PRIMARY KEY,
+            owner_key    TEXT NOT NULL,
+            label        TEXT NOT NULL DEFAULT 'WhatsApp / Hermes Agent',
+            token_hash   TEXT UNIQUE NOT NULL,
+            token_prefix TEXT NOT NULL,
+            created_at   REAL NOT NULL DEFAULT (unixepoch()),
+            last_used_at REAL
+        );
+
+        CREATE TABLE IF NOT EXISTS doc_pages (
+            owner_key TEXT NOT NULL,
+            doc_id    TEXT NOT NULL,
+            page_num  INTEGER NOT NULL,
+            text      TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (owner_key, doc_id, page_num)
+        );
+
         CREATE INDEX IF NOT EXISTS idx_spaces_owner ON spaces(owner_key);
         CREATE INDEX IF NOT EXISTS idx_space_docs_doc ON space_docs(doc_id);
         CREATE INDEX IF NOT EXISTS idx_doc_chapters_lookup ON doc_chapters(owner_key, doc_id);
         CREATE INDEX IF NOT EXISTS idx_anchored_notes_owner_doc ON anchored_notes(owner_key, doc_id);
         CREATE INDEX IF NOT EXISTS idx_anchored_notes_space ON anchored_notes(owner_key, space_id);
+        CREATE INDEX IF NOT EXISTS idx_agent_tokens_owner ON agent_tokens(owner_key);
+        CREATE INDEX IF NOT EXISTS idx_doc_pages_lookup ON doc_pages(owner_key, doc_id);
     """)
     conn.commit()
     conn.close()
@@ -754,5 +776,200 @@ def delete_anchored_note(owner_key: str, note_id: str) -> bool:
         )
         conn.commit()
         return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+# ── Personal Agent Tokens (WhatsApp / Hermes) & Document Page Search ─────────
+
+def _hash_agent_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def create_agent_token(owner_key: str, label: str = "WhatsApp / Hermes Agent") -> dict:
+    """Create a revocable personal API token (mnfz_pat_...) stored SHA-256 hashed in SQLite."""
+    raw = "mnfz_pat_" + secrets.token_urlsafe(28)
+    tid = "tok_" + uuid.uuid4().hex[:10]
+    prefix = raw[:16] + "…"
+    now = time.time()
+    clean_label = (label or "WhatsApp / Hermes Agent").strip()[:80]
+    conn = get_db()
+    try:
+        conn.execute(
+            """INSERT INTO agent_tokens (id, owner_key, label, token_hash, token_prefix, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (tid, owner_key, clean_label, _hash_agent_token(raw), prefix, now),
+        )
+        conn.commit()
+        return {
+            "id": tid,
+            "label": clean_label,
+            "token": raw,
+            "token_prefix": prefix,
+            "created_at": now,
+        }
+    finally:
+        conn.close()
+
+
+def list_agent_tokens(owner_key: str) -> list[dict]:
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            """SELECT id, label, token_prefix, created_at, last_used_at
+               FROM agent_tokens WHERE owner_key = ? ORDER BY created_at DESC""",
+            (owner_key,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def revoke_agent_token(owner_key: str, token_id: str) -> bool:
+    conn = get_db()
+    try:
+        cur = conn.execute(
+            "DELETE FROM agent_tokens WHERE id = ? AND owner_key = ?", (token_id, owner_key)
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def resolve_agent_token_owner(raw_token: str) -> str | None:
+    """Resolve an mnfz_pat_... token to its owner_key, updating last_used_at."""
+    tok = (raw_token or "").strip()
+    if not tok.startswith("mnfz_pat_"):
+        return None
+    h = _hash_agent_token(tok)
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT id, owner_key FROM agent_tokens WHERE token_hash = ?", (h,)
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute("UPDATE agent_tokens SET last_used_at = ? WHERE id = ?", (time.time(), row["id"]))
+        conn.commit()
+        return row["owner_key"]
+    finally:
+        conn.close()
+
+
+def save_doc_pages_text(owner_key: str, doc_id: str, pages: list[dict]) -> int:
+    """Persist lightweight extracted page text for agent search & read_pages tools."""
+    if not owner_key or not doc_id or not pages:
+        return 0
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM doc_pages WHERE owner_key = ? AND doc_id = ?", (owner_key, doc_id))
+        rows = []
+        for idx, p in enumerate(pages[:1000], start=1):
+            txt = (p.get("text") or "").strip()[:12000]
+            if txt:
+                rows.append((owner_key, doc_id, idx, txt))
+        if rows:
+            conn.executemany(
+                "INSERT INTO doc_pages (owner_key, doc_id, page_num, text) VALUES (?, ?, ?, ?)",
+                rows,
+            )
+        conn.commit()
+        return len(rows)
+    finally:
+        conn.close()
+
+
+def get_doc_pages_text(owner_key: str, doc_id: str, start_page: int = 1, end_page: int = 5) -> list[dict]:
+    lo = max(1, int(start_page or 1))
+    hi = max(lo, min(lo + 14, int(end_page or lo)))  # cap at 15 pages per call
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            """SELECT page_num AS page, text FROM doc_pages
+               WHERE owner_key = ? AND doc_id = ? AND page_num BETWEEN ? AND ?
+               ORDER BY page_num ASC""",
+            (owner_key, doc_id, lo, hi),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def search_space_content(owner_key: str, space_id: str, query: str, limit: int = 12) -> list[dict]:
+    """Search across all attached PDFs (and notes) inside a Space and return deep-linked snippets."""
+    q = (query or "").strip()
+    if not q:
+        return []
+    ql = q.lower()
+    terms = [t for t in re.split(r"\s+", ql) if len(t) >= 2] or [ql]
+    conn = get_db()
+    try:
+        srow = conn.execute(
+            "SELECT id FROM spaces WHERE id = ? AND owner_key = ?", (space_id, owner_key)
+        ).fetchone()
+        if not srow:
+            return []
+        docs = [
+            dict(r) for r in conn.execute(
+                "SELECT doc_id, server_doc_id, filename FROM space_docs WHERE space_id = ?", (space_id,)
+            ).fetchall()
+        ]
+        # Map both client doc_id and server_doc_id -> canonical doc metadata
+        doc_keys: dict[str, dict] = {}
+        for d in docs:
+            doc_keys[d["doc_id"]] = d
+            if d.get("server_doc_id"):
+                doc_keys[d["server_doc_id"]] = d
+        hits = []
+        if doc_keys:
+            placeholders = ",".join("?" for _ in doc_keys)
+            rows = conn.execute(
+                f"""SELECT doc_id, page_num, text FROM doc_pages
+                    WHERE owner_key = ? AND doc_id IN ({placeholders})""",
+                (owner_key, *doc_keys.keys()),
+            ).fetchall()
+            seen_pages: set[tuple[str, int]] = set()
+            for r in rows:
+                txt = r["text"] or ""
+                tl = txt.lower()
+                score = sum(tl.count(t) for t in terms)
+                if score <= 0:
+                    continue
+                meta = doc_keys.get(r["doc_id"], {})
+                canon_id = meta.get("doc_id") or r["doc_id"]
+                pkey = (canon_id, int(r["page_num"]))
+                if pkey in seen_pages:
+                    continue
+                seen_pages.add(pkey)
+                pos = tl.find(terms[0])
+                start = max(0, pos - 90) if pos >= 0 else 0
+                snippet = txt[start:start + 260].strip()
+                hits.append({
+                    "kind": "page",
+                    "score": score,
+                    "doc_id": canon_id,
+                    "filename": meta.get("filename") or canon_id,
+                    "page": int(r["page_num"]),
+                    "snippet": snippet,
+                    "deep_link": build_note_deep_link(canon_id, int(r["page_num"]), space_id=space_id),
+                })
+        # Also search notes in this Space
+        for n in list_anchored_notes(owner_key, space_id=space_id):
+            combined = f"{n.get('chapter_hint','')} {n.get('quote','')} {n.get('text','')}".lower()
+            score = sum(combined.count(t) for t in terms)
+            if score > 0:
+                hits.append({
+                    "kind": "note",
+                    "score": score + 1,
+                    "doc_id": n["doc_id"],
+                    "note_id": n["id"],
+                    "filename": doc_keys.get(n["doc_id"], {}).get("filename") or n["doc_id"],
+                    "page": n["page"],
+                    "snippet": (n.get("text") or n.get("quote") or "")[:260],
+                    "deep_link": n["deep_link"],
+                })
+        hits.sort(key=lambda h: h["score"], reverse=True)
+        return hits[:max(1, min(30, int(limit or 12)))]
     finally:
         conn.close()

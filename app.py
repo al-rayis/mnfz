@@ -611,13 +611,23 @@ async def get_prefs(authorization: str | None = Header(None)):
 # ── Spaces, Chapters & Synced Anchored Notes (Phase 1) ───────────────────────
 
 def _workspace_owner(request: Request, authorization: str | None = None, *, mint: bool = True) -> tuple[str, str | None]:
-    """Resolve owner_key for Spaces, Chapters & Anchored Notes.
-    Works seamlessly in Desktop ('local'), signed-in Cloud ('u:<id>'),
-    and anonymous Cloud sessions ('s:<mnfz_sid>')."""
+    """Resolve owner_key for Mnfz Agent Workspaces, Chapters, Notes & Search.
+    Supports Desktop ('local'), Personal Agent API Tokens ('mnfz_pat_...'),
+    signed-in Google JWT ('u:<id>'), and anonymous Cloud sessions ('s:<mnfz_sid>')."""
     if DESKTOP:
         return "local", None
+    raw_bearer = ""
     if authorization and authorization.startswith("Bearer "):
-        payload = auth.verify_app_token(authorization[7:])
+        raw_bearer = authorization[7:].strip()
+    x_tok = (request.headers.get("x-mnfz-token") or "").strip()
+    pat = raw_bearer if raw_bearer.startswith("mnfz_pat_") else (x_tok if x_tok.startswith("mnfz_pat_") else "")
+    if pat:
+        pat_owner = auth.resolve_agent_token_owner(pat)
+        if pat_owner:
+            return pat_owner, None
+        raise HTTPException(status_code=401, detail="Invalid or revoked Mnfz Agent token")
+    if raw_bearer:
+        payload = auth.verify_app_token(raw_bearer)
         if payload and payload.get("sub"):
             return f"u:{payload['sub']}", None
     sid = _client_sid(request)
@@ -829,6 +839,71 @@ async def api_sync_notes(req: SyncNotesRequest, request: Request, authorization:
         )
     merged = auth.list_anchored_notes(owner, doc_id=req.doc_id)
     return _attach_sid_if_minted({"ok": True, "notes": merged}, request, minted)
+
+
+class CreateAgentTokenRequest(BaseModel):
+    label: str = "WhatsApp / Hermes Agent"
+
+
+@app.get("/api/agent/tokens")
+async def api_list_agent_tokens(request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    return _attach_sid_if_minted({"tokens": auth.list_agent_tokens(owner)}, request, minted)
+
+
+@app.post("/api/agent/tokens")
+async def api_create_agent_token(req: CreateAgentTokenRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    tok = auth.create_agent_token(owner, label=req.label)
+    return _attach_sid_if_minted({"ok": True, "token": tok}, request, minted)
+
+
+@app.delete("/api/agent/tokens/{token_id}")
+async def api_revoke_agent_token(token_id: str, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    ok = auth.revoke_agent_token(owner, token_id)
+    return _attach_sid_if_minted({"ok": ok}, request, minted)
+
+
+@app.get("/api/spaces/{space_id}/search")
+async def api_search_space(space_id: str, request: Request, q: str = "", limit: int = 12,
+                           authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    hits = auth.search_space_content(owner, space_id, q, limit=limit)
+    return _attach_sid_if_minted({"space_id": space_id, "query": q, "hits": hits}, request, minted)
+
+
+@app.get("/api/docs/{doc_id}/pages")
+async def api_read_doc_pages(doc_id: str, request: Request, start: int = 1, end: int = 5,
+                             authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    pages = auth.get_doc_pages_text(owner, doc_id, start_page=start, end_page=end)
+    return _attach_sid_if_minted({"doc_id": doc_id, "start": start, "end": end, "pages": pages}, request, minted)
+
+
+@app.get("/api/agent/hermes-skill.zip")
+def download_hermes_skill_zip():
+    """Serve the open-source hermes-skill/mnfz-reader/ bundle as a ready-to-extract ZIP."""
+    import io
+    import zipfile
+    from pathlib import Path
+    skill_dir = Path(__file__).resolve().parent / "hermes-skill" / "mnfz-reader"
+    if not skill_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Hermes skill bundle not found")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for path in sorted(skill_dir.rglob("*")):
+            if not path.is_file() or path.name.startswith(".") or "__pycache__" in path.parts:
+                continue
+            zf.write(path, arcname=f"mnfz-reader/{path.relative_to(skill_dir).as_posix()}")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="mnfz-reader-hermes-skill.zip"',
+            "Cache-Control": "public, max-age=300",
+        },
+    )
 
 
 # ── Mnfz Desktop waitlist ─────────────────────────────────────────────────────
@@ -1472,6 +1547,8 @@ async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
         effective_owner = owner_key or (f"s:{sid}" if not DESKTOP else "local")
         if chapters:
             auth.save_doc_chapters(effective_owner, doc_id, chapters)
+        if pages:
+            auth.save_doc_pages_text(effective_owner, doc_id, pages)
     except Exception:
         pass
 

@@ -920,6 +920,18 @@
         .m3-sticky-link:hover{background:rgba(110,84,12,.12)}
         .m3-sticky-card.deep-link-focus{outline:2.5px solid var(--m3-primary)!important;box-shadow:0 0 0 6px color-mix(in srgb,var(--m3-primary) 22%,transparent)!important;animation:mnfzNotePulse 1.3s ease}
         @keyframes mnfzNotePulse{0%{transform:scale(1)}35%{transform:scale(1.025)}100%{transform:scale(1)}}
+        .agent-chat-box{display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:16px;background:var(--m3-surface-container-low);border:1px solid var(--m3-outline-variant)}
+        .agent-chat-msgs{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;padding-inline-end:4px}
+        .agent-msg{padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.5;max-width:92%;white-space:pre-wrap}
+        .agent-msg.user{align-self:flex-end;background:var(--m3-primary);color:#fff}
+        .agent-msg.bot{align-self:flex-start;background:var(--m3-surface);color:var(--m3-text);border:1px solid var(--m3-outline-variant)}
+        .agent-chat-row{display:flex;gap:8px;align-items:center}
+        .agent-chat-row input{flex:1;padding:9px 12px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:13px}
+        .agent-mic-btn{width:36px;height:36px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);cursor:pointer;display:grid;place-items:center;flex-shrink:0}
+        .agent-mic-btn.recording{background:#d93025;border-color:#d93025;color:#fff;animation:mnfzNotePulse 1s infinite}
+        .agent-quick-chips{display:flex;flex-wrap:wrap;gap:6px}
+        .agent-quick-chip{padding:4px 10px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-sub);font:inherit;font-size:11.5px;cursor:pointer}
+        .agent-quick-chip:hover{border-color:var(--m3-primary);color:var(--m3-primary)}
 
         /* ── Word overlay ── */
         .word-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:auto;z-index:3}
@@ -5282,10 +5294,19 @@
             </button>
 
             <button class="m3-rail-dest" id="railDestSpaces" type="button" onclick="showLibraryHome();setLibraryFilter('spaces')">
-                <span class="m3-rail-pill">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                <span class="m3-rail-pill" style="overflow:visible">
+                    <svg class="mnfz-bot-svg" width="24" height="26" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-3px">
+                        <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                        <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.6" stroke-linecap="round"/>
+                        <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.7" stroke-linecap="round"/>
+                        <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.6" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.4" fill="var(--bot-wave)"/></g>
+                        <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.6" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.5" fill="var(--bot-wave)"/></g>
+                        <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.6"/>
+                        <g class="bot-eye-group"><circle cx="18.2" cy="34.2" r="2.2" fill="var(--bot-ink)"/><circle cx="29.8" cy="34.2" r="2.2" fill="var(--bot-ink)"/></g>
+                        <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
                 </span>
-                <span class="m3-rail-lbl" id="railLblSpaces">Spaces</span>
+                <span class="m3-rail-lbl" id="railLblSpaces">Mnfz Agent</span>
             </button>
 
             <button class="m3-rail-dest" id="railDestVoices" type="button" onclick="showLibraryHome();setLibraryFilter('voices')">
@@ -5358,15 +5379,32 @@
                 </div>
             </section>
 
-            <!-- Shelf 2.5: Research Spaces (group related PDFs + unified notes + deep links) -->
+            <!-- Shelf 2.5: Mnfz Agent Workspaces (interactive agent + related PDFs + unified notes + deep links) -->
             <section class="home-section" id="spacesHomeSection" aria-labelledby="spacesHomeTitle" style="display:none">
                 <div class="section-heading">
-                    <div>
-                        <h2 id="spacesHomeTitle">Spaces</h2>
-                        <p id="spacesHomeSub" style="margin:3px 0 0;font-size:13px;color:var(--m3-sub)">Group related books, papers, and agent notes in one research workspace with deep links straight to each page.</p>
+                    <div style="display:flex;align-items:center;gap:12px">
+                        <svg class="mnfz-bot-svg" width="34" height="37" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-4px">
+                            <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
+                            <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
+                            <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                            <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g>
+                            <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g>
+                            <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
+                            <rect x="11.5" y="28" width="25" height="4.2" rx="2.1" fill="rgba(255,255,255,0.52)"/>
+                            <g class="bot-eye-group"><circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/><circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/></g>
+                            <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
+                        </svg>
+                        <div>
+                            <h2 id="spacesHomeTitle">Mnfz Agent</h2>
+                            <p id="spacesHomeSub" style="margin:3px 0 0;font-size:13px;color:var(--m3-sub)">Your interactive agent workspaces — group books, chat or speak notes straight onto PDF chapters, and jump to any page in one click.</p>
+                        </div>
                     </div>
                     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                        <button type="button" class="m3-btn filled sm" id="spacesNewBtn" onclick="promptCreateSpace()">+ New Space</button>
+                        <button type="button" class="m3-btn tonal sm" id="agentConnectWhatsappBtn" onclick="openWhatsappConnectModal()" style="display:inline-flex;align-items:center;gap:6px">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#188038" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                            <span id="agentConnectWhatsappLbl">Connect WhatsApp</span>
+                        </button>
+                        <button type="button" class="m3-btn filled sm" id="spacesNewBtn" onclick="promptCreateSpace()">+ New Workspace</button>
                     </div>
                 </div>
                 <div id="spacesViewBody"></div>
@@ -5646,30 +5684,7 @@
             <span class="ly-btn-badge" id="layersVisBadge"></span>
         </button>
         <button class="sp-t-btn" id="studyBuddyBtn" type="button" onclick="toggleStudyBuddy()" title="Study Buddy — Critical Thinking Coach (B)" aria-label="Study Buddy" aria-pressed="false">
-            <svg class="mnfz-bot-svg" width="26" height="28" viewBox="0 0 48 52" aria-hidden="true">
-                <!-- 3 radiating signal waves -->
-                <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
-                <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
-                <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
-                <!-- Playful antennas -->
-                <g class="bot-ant-l">
-                    <line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
-                    <circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/>
-                </g>
-                <g class="bot-ant-r">
-                    <line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
-                    <circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/>
-                </g>
-                <!-- Rounded bot head -->
-                <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
-                <rect x="11.5" y="28" width="25" height="4.2" rx="2.1" fill="rgba(255,255,255,0.52)"/>
-                <!-- Blinking eyes & wide happy smile -->
-                <g class="bot-eye-group">
-                    <circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/>
-                    <circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/>
-                </g>
-                <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
-            </svg>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
         </button>
         <button class="sp-t-btn" id="transcriptToggleBtn" type="button" onclick="toggleAccessPref('readable')" title="Readable Transcript" aria-label="Readable Transcript">
             <svg class="rtl-flip" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
@@ -6715,7 +6730,7 @@ function renderFilterChips() {
     const chips = [
         { key: 'all', label: isAr ? 'الكل' : 'All' },
         { key: 'books', label: isAr ? 'الكتب' : 'Books' },
-        { key: 'spaces', label: isAr ? 'المساحات' : 'Spaces' },
+        { key: 'spaces', label: isAr ? 'وكيل منفذ' : 'Mnfz Agent' },
         { key: 'continue', label: isAr ? 'قيد القراءة' : 'In Progress' },
         { key: 'voices', label: isAr ? 'الأصوات' : 'Voice Profiles' },
         { key: 'arabic', label: isAr ? 'العربية' : 'Arabic' },
@@ -8935,6 +8950,8 @@ window.addEventListener('keydown', e => {
         if (mm && mm.classList.contains('open')) { closeMindMapModal(); e.preventDefault(); return; }
         const st = document.getElementById('statsModalOverlay');
         if (st && st.classList.contains('open')) { closeStatsModal(); e.preventDefault(); return; }
+        const wa = document.getElementById('whatsappModalOverlay');
+        if (wa && wa.classList.contains('open')) { closeWhatsappConnectModal(); e.preventDefault(); return; }
         const sk = document.getElementById('skippedModalOverlay');
         if (sk && sk.classList.contains('open')) { closeSkippedModal(); e.preventDefault(); return; }
         const tr = document.getElementById('trustModalOverlay');
@@ -10346,13 +10363,14 @@ function applyAppLang(lang) {
     setAttr('railUploadBtn', 'aria-label', isAr ? 'فتح كتاب PDF' : 'Open PDF Book');
     setTxt('railLblAll', isAr ? 'المكتبة' : 'Library');
     setTxt('railLblBooks', isAr ? 'الكتب' : 'Books');
-    setTxt('railLblSpaces', isAr ? 'المساحات' : 'Spaces');
+    setTxt('railLblSpaces', isAr ? 'وكيل منفذ' : 'Mnfz Agent');
     setTxt('railLblVoices', isAr ? 'الأصوات' : 'Voices');
-    setTxt('spacesHomeTitle', isAr ? 'المساحات البحثية' : 'Spaces');
+    setTxt('spacesHomeTitle', isAr ? 'وكيل منفذ' : 'Mnfz Agent');
     setTxt('spacesHomeSub', isAr
-        ? 'اجمع الكتب والأوراق المرتبطة وملاحظات الوكيل في مساحة واحدة مع روابط مباشرة تفتح الصفحة والملاحظة فوراً.'
-        : 'Group related books, papers, and agent notes in one research workspace with deep links straight to each page.');
-    setTxt('spacesNewBtn', isAr ? '+ مساحة جديدة' : '+ New Space');
+        ? 'مساحات عمل تفاعلية مع وكيلك — اجمع كتبك وأوراقك، تحدّث أو سجّل ملاحظات صوتية تُثبّت تلقائياً على الفصول، وانتقل لأي صفحة بضغطة واحدة.'
+        : 'Your interactive agent workspaces — group books, chat or speak notes straight onto PDF chapters, and jump to any page in one click.');
+    setTxt('spacesNewBtn', isAr ? '+ مساحة عمل جديدة' : '+ New Workspace');
+    setTxt('agentConnectWhatsappLbl', isAr ? 'ربط واتساب (Hermes)' : 'Connect WhatsApp');
     setTxt('railLblStudio', isAr ? 'الاستوديو' : 'Studio');
 
     // Center Library Canvas
@@ -14695,7 +14713,7 @@ async function renderSpacesView(skipFetch = false) {
             ? sp.notes.map(n => {
                 const docLabel = (n.filename || (allDocs.find(it => it.id === n.doc_id)?.fileName) || n.doc_id).replace(/\.pdf$/i, '');
                 const srcTag = (n.source && n.source !== 'user')
-                    ? `<span class="m3-note-src">${n.source === 'voice_note' ? (isAr ? 'صوتية' : 'Voice') : (n.source === 'hermes' ? 'Hermes' : (isAr ? 'الوكيل' : 'Agent'))}</span>`
+                    ? `<span class="m3-note-src">${n.source === 'voice_note' ? (isAr ? 'صوتية' : 'Voice') : (n.source === 'hermes' ? 'Hermes' : (isAr ? 'وكيل منفذ' : 'Mnfz Agent'))}</span>`
                     : '';
                 return `
                 <div class="space-note-item">
@@ -14710,14 +14728,26 @@ async function renderSpacesView(skipFetch = false) {
                     <div class="space-note-body" dir="auto">${esc(n.text)}</div>
                 </div>`;
             }).join('')
-            : `<div style="font-size:12.5px;color:var(--m3-muted)">${isAr ? 'لا توجد ملاحظات في هذه المساحة بعد. أضف ملاحظة لفصل معيّن أو أثناء القراءة وستظهر هنا وعلى صفحة الـ PDF تلقائياً.' : 'No notes in this Space yet. Pin a note to a chapter below or highlight while reading — every note syncs straight onto the PDF page.'}</div>`;
+            : `<div style="font-size:12.5px;color:var(--m3-muted)">${isAr ? 'لا توجد ملاحظات بعد. اطلب من وكيل منفذ أعلاه إضافة ملاحظة لأي فصل أو ثبّت ملاحظة أدناه وستظهر تلقائياً على صفحة الـ PDF.' : 'No notes yet. Ask Mnfz Agent above to add a note for any chapter, or pin one below — every note syncs straight onto the PDF page.'}</div>`;
+
+        const thread = _agentSpaceThreads[sp.id] || [];
+        const threadHtml = thread.length
+            ? thread.map(m => `
+                <div class="agent-msg ${m.role === 'user' ? 'user' : 'bot'}" dir="auto">
+                    <div>${esc(m.text)}</div>
+                    ${m.link ? `<div style="margin-top:6px"><button type="button" class="m3-btn tonal sm" onclick="openDocAtDeepLink('${esc(m.link.docId)}', ${Number(m.link.page || 1)}, '${esc(m.link.noteId || '')}')">${isAr ? `فتح صفحة ${m.link.page} ←` : `Open Page ${m.link.page} →`}</button></div>` : ''}
+                </div>
+            `).join('')
+            : `<div class="agent-msg bot" dir="auto">${isAr
+                ? `مرحباً! أنا وكيل منفذ في «${esc(sp.name)}». قل لي مثلاً: «أضف ملاحظة للفصل 6: مراجعة منهجية البحث» وسأثبتها مباشرة على صفحة الـ PDF وأعطيك رابطاً فورياً لها، أو اسألني عن ملاحظاتك.`
+                : `Hi! I'm your Mnfz Agent for "${esc(sp.name)}". Tell me something like "Add a note to Chapter 6: check evaluation metrics" and I'll pin it straight onto that PDF page with a direct link — or ask me to synthesize your notes.`}</div>`;
 
         body.innerHTML = `
             <div class="space-detail-wrap">
                 <div class="space-detail-head">
                     <div>
                         <button type="button" class="m3-btn text sm" onclick="_activeSpaceId='';_activeSpaceDetail=null;renderSpacesView(true)" style="padding:0 4px;margin-bottom:4px">
-                            ${isAr ? '→ كل المساحات' : '← All Spaces'}
+                            ${isAr ? '→ كل مساحات وكيل منفذ' : '← All Mnfz Agent Workspaces'}
                         </button>
                         <div style="display:flex;align-items:center;gap:10px">
                             <span style="width:12px;height:12px;border-radius:999px;background:${esc(sp.color || '#1a73e8')}"></span>
@@ -14726,17 +14756,35 @@ async function renderSpacesView(skipFetch = false) {
                         ${sp.description ? `<p style="margin:4px 0 0;font-size:13px;color:var(--m3-sub)" dir="auto">${esc(sp.description)}</p>` : ''}
                     </div>
                     <div style="display:flex;gap:8px;align-items:center">
-                        <button type="button" class="m3-btn text sm" onclick="deleteSpaceById('${esc(sp.id)}')">${isAr ? 'حذف المساحة' : 'Delete Space'}</button>
+                        <button type="button" class="m3-btn text sm" onclick="deleteSpaceById('${esc(sp.id)}')">${isAr ? 'حذف مساحة العمل' : 'Delete Workspace'}</button>
                     </div>
                 </div>
+
+                <!-- Interactive Mnfz Agent Chat & Voice Command Bar -->
+                <div class="agent-chat-box" id="agentWorkspaceChat">
+                    <div class="agent-chat-msgs" id="agentChatMsgs">${threadHtml}</div>
+                    <div class="agent-quick-chips">
+                        <button type="button" class="agent-quick-chip" onclick="prefillAgentPrompt('${isAr ? 'أضف ملاحظة للفصل 1: ' : 'Add a note to Chapter 1: '}')">${isAr ? '+ ملاحظة لفصل…' : '+ Note to Chapter…'}</button>
+                        <button type="button" class="agent-quick-chip" onclick="sendAgentWorkspaceMessage('${isAr ? 'لخّص أهم الأفكار والروابط في ملاحظاتي داخل مساحة العمل هذه.' : 'Summarize the key themes and connections across my notes in this workspace.'}')">${isAr ? 'لخّص ملاحظاتي' : 'Summarize my notes'}</button>
+                        <button type="button" class="agent-quick-chip" onclick="sendAgentWorkspaceMessage('${isAr ? 'ما هي الثغرات أو الأسئلة النقدية التي يجب أن أركز عليها في هذه المساحة؟' : 'What gaps or critical questions should I challenge next across these documents?'}')">${isAr ? 'أسئلة نقدية' : 'Challenge my thinking'}</button>
+                    </div>
+                    <form class="agent-chat-row" onsubmit="event.preventDefault();sendAgentWorkspaceMessage()">
+                        <button type="button" class="agent-mic-btn" id="agentVoiceBtn" onclick="toggleAgentVoiceInput()" title="${isAr ? 'تحدث مع وكيل منفذ بالصوت' : 'Speak to Mnfz Agent (Voice Note)'}" aria-label="Voice input">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                        </button>
+                        <input id="agentChatInput" type="text" dir="auto" placeholder="${isAr ? 'اطلب من وكيل منفذ إضافة ملاحظة لفصل أو اسأله عن مستنداتك…' : 'Ask Mnfz Agent to pin a note to Chapter 6, or ask about your docs…'}" />
+                        <button type="submit" class="m3-btn filled sm" id="agentChatSendBtn">${isAr ? 'إرسال' : 'Send'}</button>
+                    </form>
+                </div>
+
                 <div class="space-cols">
                     <div class="space-panel">
-                        <h3><span>${isAr ? 'المستندات في هذه المساحة' : 'Documents in Space'} (${(sp.docs || []).length})</span></h3>
+                        <h3><span>${isAr ? 'المستندات في مساحة العمل' : 'Workspace Documents'} (${(sp.docs || []).length})</span></h3>
                         ${docsHtml}
                         ${attachPicker}
                     </div>
                     <div class="space-panel">
-                        <h3><span>${isAr ? 'كل الملاحظات والروابط المباشرة' : 'All Notes & Page Links'} (${(sp.notes || []).length})</span></h3>
+                        <h3><span>${isAr ? 'الملاحظات والروابط المباشرة للـ PDF' : 'Anchored Notes & PDF Links'} (${(sp.notes || []).length})</span></h3>
                         ${pinDocOpts ? `
                         <form class="space-pin-form" onsubmit="submitSpaceChapterNote(event)">
                             <select id="spacePinDocSel" aria-label="Target PDF">${pinDocOpts}</select>
@@ -14751,19 +14799,21 @@ async function renderSpacesView(skipFetch = false) {
                 </div>
             </div>
         `;
+        const msgsEl = document.getElementById('agentChatMsgs');
+        if (msgsEl) msgsEl.scrollTop = msgsEl.scrollHeight;
         return;
     }
 
     if (!_spacesCache.length) {
         body.innerHTML = `
             <div class="space-panel" style="align-items:flex-start;margin-top:10px">
-                <strong style="font-size:15px">${isAr ? 'أنشئ أول مساحة بحثية لك' : 'Create your first Research Space'}</strong>
+                <strong style="font-size:15px">${isAr ? 'أنشئ أول مساحة عمل لوكيل منفذ' : 'Create your first Mnfz Agent Workspace'}</strong>
                 <span style="font-size:13px;color:var(--m3-sub);line-height:1.55">
                     ${isAr
-                        ? 'اجمع أوراقك وكتبك المرتبطة في مساحة واحدة. أي ملاحظة تضيفها لفصل معيّن تنتقل تلقائياً إلى صفحة الـ PDF مع رابط مباشر يعيدك إليها فوراً.'
-                        : 'Group related PDFs, books, and papers into one Space. Notes pinned to a chapter automatically land on the exact PDF page with a direct deep link back.'}
+                        ? 'اجمع كتبك وأوراقك المرتبطة في مساحة عمل تفاعلية مع وكيل منفذ. تحدّث معه أو اطلب إضافة ملاحظة لأي فصل وستظهر تلقائياً على صفحة الـ PDF مع رابط مباشر.'
+                        : 'Group related PDFs, books, and papers into an interactive Mnfz Agent workspace. Chat or speak a note for any chapter and it pins straight onto the PDF page with a direct link.'}
                 </span>
-                <button type="button" class="m3-btn filled sm" onclick="promptCreateSpace()">${isAr ? '+ إنشاء مساحة جديدة' : '+ Create Space'}</button>
+                <button type="button" class="m3-btn filled sm" onclick="promptCreateSpace()">${isAr ? '+ إنشاء مساحة عمل' : '+ Create Workspace'}</button>
             </div>
         `;
         return;
@@ -14783,6 +14833,156 @@ async function renderSpacesView(skipFetch = false) {
             </button>
         `).join('')}
     </div>`;
+}
+
+const _agentSpaceThreads = {};
+let _agentVoiceRec = null;
+let _agentLastInputWasVoice = false;
+
+function prefillAgentPrompt(prefix) {
+    const inp = document.getElementById('agentChatInput');
+    if (!inp) return;
+    inp.value = prefix;
+    inp.focus();
+}
+
+function toggleAgentVoiceInput() {
+    const isAr = document.documentElement.lang === 'ar';
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const btn = document.getElementById('agentVoiceBtn');
+    if (!SR) {
+        setStatus(isAr ? 'التعرف الصوتي غير مدعوم في هذا المتصفح — جرّب Chrome.' : 'Voice input is not supported in this browser — try Chrome.', 'err');
+        return;
+    }
+    if (_agentVoiceRec) {
+        try { _agentVoiceRec.stop(); } catch (_) {}
+        _agentVoiceRec = null;
+        if (btn) btn.classList.remove('recording');
+        return;
+    }
+    const rec = new SR();
+    rec.lang = isAr ? 'ar-SA' : 'en-US';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    _agentVoiceRec = rec;
+    if (btn) btn.classList.add('recording');
+    rec.onresult = (ev) => {
+        const spoken = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+        if (spoken) {
+            _agentLastInputWasVoice = true;
+            const inp = document.getElementById('agentChatInput');
+            if (inp) inp.value = spoken;
+            sendAgentWorkspaceMessage(spoken, true);
+        }
+    };
+    rec.onerror = () => {
+        if (btn) btn.classList.remove('recording');
+        _agentVoiceRec = null;
+    };
+    rec.onend = () => {
+        if (btn) btn.classList.remove('recording');
+        _agentVoiceRec = null;
+    };
+    rec.start();
+}
+
+async function sendAgentWorkspaceMessage(explicitText = '', fromVoice = false) {
+    if (!_activeSpaceId || !_activeSpaceDetail) return;
+    const isAr = document.documentElement.lang === 'ar';
+    const inp = document.getElementById('agentChatInput');
+    const raw = (explicitText || (inp ? inp.value : '') || '').trim();
+    if (!raw) return;
+    if (inp) inp.value = '';
+    const isVoice = fromVoice || _agentLastInputWasVoice;
+    _agentLastInputWasVoice = false;
+
+    if (!_agentSpaceThreads[_activeSpaceId]) _agentSpaceThreads[_activeSpaceId] = [];
+    const thread = _agentSpaceThreads[_activeSpaceId];
+    thread.push({ role: 'user', text: raw });
+    renderSpacesView(true);
+
+    // Detect natural-language "add/pin note to chapter/page ..." intent (EN & AR)
+    const noteIntentRe = /(?:add|pin|save|put|write|create)\s+(?:a\s+)?note|(?:أضف|ثبّت|ثبت|سجّل|سجل|اكتب)\s+ملاحظة/i;
+    const targetMatch = raw.match(/(?:chapter|ch\.?|section|part|page|p\.?|الفصل|الباب|صفحة)\s*([0-9٠-٩]+(?:\.[0-9٠-٩]+)?|one|two|three|four|five|six|seven|eight|nine|ten|الأول|الاول|الثاني|الثالث|الرابع|الخامس|السادس|السابع|الثامن|التاسع|العاشر)/i);
+    const sp = _activeSpaceDetail;
+    const defaultDocId = (document.getElementById('spacePinDocSel') && document.getElementById('spacePinDocSel').value)
+        || (sp.docs && sp.docs[0] && sp.docs[0].doc_id)
+        || (currentDocId || '');
+
+    if (noteIntentRe.test(raw) && defaultDocId) {
+        const targetRaw = targetMatch ? targetMatch[0].trim() : '';
+        const isPageTarget = /^(?:page|p\.?|صفحة)/i.test(targetRaw);
+        const arToEn = s => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+        const purePage = isPageTarget ? (parseInt(arToEn(targetMatch[1]), 10) || 1) : null;
+        let noteBody = raw;
+        const colonIdx = raw.indexOf(':');
+        if (colonIdx > 0 && colonIdx < raw.length - 2) {
+            noteBody = raw.slice(colonIdx + 1).trim();
+        } else {
+            noteBody = raw.replace(noteIntentRe, '').replace(targetRaw, '').replace(/^(?:to|on|for|about|in|على|في|عن|لـ|ل)\s+/i, '').trim() || raw;
+        }
+        try {
+            const res = await fetch('/api/notes', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: _workspaceHeaders(),
+                body: JSON.stringify({
+                    doc_id: defaultDocId,
+                    space_id: _activeSpaceId,
+                    page: purePage,
+                    chapter_hint: purePage ? '' : targetRaw,
+                    text: noteBody,
+                    source: isVoice ? 'voice_note' : 'agent',
+                }),
+            });
+            if (res.ok) {
+                const data = await res.json();
+                const pg = data.note ? data.note.page : 1;
+                const ch = data.resolved_chapter ? ` (${data.resolved_chapter})` : (targetRaw ? ` (${targetRaw})` : '');
+                thread.push({
+                    role: 'bot',
+                    text: isAr
+                        ? `تم تثبيت ملاحظتك على صفحة ${pg}${ch} ومزامنتها مباشرة مع ملف الـ PDF.`
+                        : `Pinned your note directly to Page ${pg}${ch} and synced it to your PDF margin.`,
+                    link: { docId: defaultDocId, page: pg, noteId: data.note ? data.note.id : '' },
+                });
+                await openSpaceDetail(_activeSpaceId);
+                return;
+            }
+        } catch (_) {}
+    }
+
+    // Otherwise route to Study Buddy backend with full Workspace docs + notes context
+    try {
+        const docsSummary = (sp.docs || []).map(d => d.filename || d.doc_id).join(', ');
+        const notesSummary = (sp.notes || []).slice(0, 12).map(n => ({
+            page: n.page,
+            quote: n.chapter_hint || n.quote || '',
+            text: n.text || '',
+        }));
+        const res = await fetch('/study-buddy/chat', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({
+                message: raw,
+                paragraph: `Workspace "${sp.name}". Documents: ${docsSummary || 'None yet'}.`,
+                page_text: (sp.notes || []).slice(0, 15).map(n => `[Page ${n.page}] ${n.text}`).join('\n'),
+                doc_title: sp.name,
+                page: 1,
+                notes: notesSummary,
+                history: thread.slice(-8).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text })),
+                lang: isAr ? 'ar' : 'en',
+                mode: 'socratic',
+            }),
+        });
+        const data = await res.json();
+        const reply = (data && data.reply) || (isAr ? 'لم أتمكن من الرد الآن، حاول مرة أخرى.' : 'I could not generate a reply right now — please try again.');
+        thread.push({ role: 'bot', text: reply });
+    } catch (_) {
+        thread.push({ role: 'bot', text: isAr ? 'تعذر الاتصال بوكيل منفذ.' : 'Could not reach Mnfz Agent right now.' });
+    }
+    renderSpacesView(true);
 }
 
 async function handleStartupDeepLink() {
@@ -14805,6 +15005,142 @@ async function handleStartupDeepLink() {
     } catch (_) {}
 }
 setTimeout(handleStartupDeepLink, 350);
+
+/* ── Connect WhatsApp / Hermes Agent Modal ── */
+let _latestGeneratedAgentToken = '';
+
+async function openWhatsappConnectModal() {
+    const ov = document.getElementById('whatsappModalOverlay');
+    if (!ov) return;
+    ov.classList.add('open');
+    await renderWhatsappConnectModal();
+}
+
+function closeWhatsappConnectModal() {
+    const ov = document.getElementById('whatsappModalOverlay');
+    if (ov) ov.classList.remove('open');
+}
+
+async function generateNewAgentToken() {
+    const isAr = document.documentElement.lang === 'ar';
+    try {
+        const res = await fetch('/api/agent/tokens', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({ label: 'WhatsApp / Hermes Agent' }),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        _latestGeneratedAgentToken = (data.token && data.token.token) || '';
+        setStatus(isAr ? 'تم إنشاء مفتاح وكيل منفذ بنجاح.' : 'Generated new Mnfz Agent token.', 'ok');
+        await renderWhatsappConnectModal();
+    } catch (_) {
+        setStatus(isAr ? 'تعذّر إنشاء المفتاح.' : 'Could not generate Agent token.', 'err');
+    }
+}
+
+async function revokeAgentTokenById(tokenId) {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!confirm(isAr ? 'إلغاء هذا المفتاح؟ سيتوقف وكيل واتساب المرتبط به.' : 'Revoke this token? Any connected Hermes/WhatsApp agent using it will disconnect.')) return;
+    try {
+        await fetch(`/api/agent/tokens/${encodeURIComponent(tokenId)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+        });
+        _latestGeneratedAgentToken = '';
+        await renderWhatsappConnectModal();
+        setStatus(isAr ? 'تم إلغاء المفتاح.' : 'Agent token revoked.', 'ok');
+    } catch (_) {}
+}
+
+async function copyTextFeedback(text, msgEn, msgAr) {
+    const isAr = document.documentElement.lang === 'ar';
+    try {
+        await navigator.clipboard.writeText(text);
+        setStatus(isAr ? msgAr : msgEn, 'ok');
+    } catch (_) {
+        prompt(isAr ? 'انسخ النص:' : 'Copy:', text);
+    }
+}
+
+async function renderWhatsappConnectModal() {
+    const body = document.getElementById('whatsappModalBody');
+    if (!body) return;
+    const isAr = document.documentElement.lang === 'ar';
+    setTxt('whatsappModalHeading', isAr ? 'ربط وكيل منفذ مع واتساب (Hermes)' : 'Connect Mnfz Agent to WhatsApp (Hermes)');
+    setTxt('whatsappModalSub', isAr
+        ? 'تحدّث مع وكيلك أو أرسل رسائل صوتية عبر واتساب لتثبيت الملاحظات مباشرة على صفحات PDF.'
+        : 'Chat or send voice notes on WhatsApp to search your books and pin notes straight onto PDF pages.');
+    setTxt('whatsappCloseBtn', isAr ? 'إغلاق' : 'Close');
+
+    let tokens = [];
+    try {
+        const res = await fetch('/api/agent/tokens', { credentials: 'same-origin', headers: _workspaceHeaders() });
+        if (res.ok) {
+            const d = await res.json();
+            tokens = Array.isArray(d.tokens) ? d.tokens : [];
+        }
+    } catch (_) {}
+
+    const baseUrl = location.origin;
+    const tokDisplay = _latestGeneratedAgentToken || 'mnfz_pat_YOUR_TOKEN_HERE';
+    const setupCmd = `mkdir -p ~/.hermes/skills && curl -fsSL ${baseUrl}/api/agent/hermes-skill.zip -o /tmp/mnfz-skill.zip && unzip -o /tmp/mnfz-skill.zip -d ~/.hermes/skills && rm -f /tmp/mnfz-skill.zip && export MNFZ_BASE_URL="${baseUrl}" MNFZ_API_TOKEN="${tokDisplay}"`;
+
+    const tokenListHtml = tokens.length
+        ? tokens.map(t => `
+            <div class="space-doc-row" style="padding:8px 10px">
+                <span style="font-size:12.5px"><strong>${esc(t.label)}</strong> · <code>${esc(t.token_prefix)}</code></span>
+                <button type="button" class="m3-btn text sm" onclick="revokeAgentTokenById('${esc(t.id)}')">${isAr ? 'إلغاء' : 'Revoke'}</button>
+            </div>
+        `).join('')
+        : `<div style="font-size:12.5px;color:var(--m3-muted)">${isAr ? 'لا يوجد مفتاح نشط بعد. اضغط «إنشاء مفتاح وكيل» أدناه.' : 'No active agent token yet. Click Generate Agent Token below.'}</div>`;
+
+    const signedInTip = (typeof isSignedIn === 'function' && !isSignedIn())
+        ? `<div style="padding:8px 11px;border-radius:10px;background:var(--m3-primary-container);color:var(--m3-on-primary-container);font-size:12px">
+            ${isAr ? 'نصيحة: سجّل الدخول بحساب Google أولاً لربط المفتاح بمكتبتك الدائمة عبر كل الأجهزة.' : 'Tip: Sign in with Google first so this token stays linked to your permanent library across devices.'}
+           </div>`
+        : '';
+
+    body.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.55">
+            ${signedInTip}
+            <div class="space-panel" style="padding:12px 14px;gap:8px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <strong>${isAr ? '1. مفتاح وكيل منفذ (Personal API Token)' : '1. Personal Mnfz Agent Token'}</strong>
+                    <button type="button" class="m3-btn filled sm" id="waGenTokenBtn" onclick="generateNewAgentToken()">${isAr ? '+ إنشاء مفتاح وكيل' : '+ Generate Agent Token'}</button>
+                </div>
+                ${_latestGeneratedAgentToken ? `
+                <div style="padding:9px 11px;border-radius:10px;background:var(--m3-surface);border:1px solid var(--m3-primary);display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <code id="waFreshTokenVal" style="font-size:12px;word-break:break-all">${esc(_latestGeneratedAgentToken)}</code>
+                    <button type="button" class="m3-btn tonal sm" onclick="copyTextFeedback('${esc(_latestGeneratedAgentToken)}','Copied Mnfz Agent token.','تم نسخ مفتاح الوكيل.')">${isAr ? 'نسخ' : 'Copy'}</button>
+                </div>` : ''}
+                ${tokenListHtml}
+            </div>
+
+            <div class="space-panel" style="padding:12px 14px;gap:8px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <strong>${isAr ? '2. تثبيت مهارة منفذ داخل Hermes Agent' : '2. Install the Mnfz Skill in Hermes Agent'}</strong>
+                    <a class="m3-btn tonal sm" href="/api/agent/hermes-skill.zip" style="text-decoration:none">${isAr ? 'تحميل ملف المهارة (.zip)' : 'Download Skill (.zip)'}</a>
+                </div>
+                <pre style="margin:0;padding:9px 11px;border-radius:10px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant);font-size:11.5px;overflow-x:auto;white-space:pre-wrap;word-break:break-all">${esc(setupCmd)}</pre>
+                <div style="display:flex;justify-content:flex-end">
+                    <button type="button" class="m3-btn text sm" onclick="copyTextFeedback(${JSON.stringify(setupCmd)},'Copied Hermes setup command.','تم نسخ أمر تثبيت Hermes.')">${isAr ? 'نسخ الأمر' : 'Copy command'}</button>
+                </div>
+            </div>
+
+            <div class="space-panel" style="padding:12px 14px;gap:6px">
+                <strong>${isAr ? '3. اربط واتساب عبر Hermes Gateway' : '3. Pair Your WhatsApp via Hermes Gateway'}</strong>
+                <div style="font-size:12.5px;color:var(--m3-sub)">
+                    ${isAr
+                        ? 'شغّل <code>hermes gateway</code>، اضبط <code>WHATSAPP_ALLOWED_NUMBERS</code> على رقمك فقط للأمان، امسح رمز QR من <strong>واتساب ← الأجهزة المرتبطة</strong>، ثم أرسل رسالة نصية أو صوتية مثل: <em>«أضف ملاحظة للفصل 6 عن المنهجية»</em> — سيثبّتها الوكيل على صفحة الـ PDF ويرسل لك رابطها المباشر!'
+                        : 'Run <code>hermes gateway</code>, lock <code>WHATSAPP_ALLOWED_NUMBERS</code> to your own phone number, scan the QR code in <strong>WhatsApp → Linked Devices</strong>, and send any text or voice note like <em>"Add a critique note to Chapter 6 about ORAFT"</em> — Hermes pins it onto your PDF page and replies with a direct Mnfz link!'}
+                </div>
+            </div>
+        </div>
+    `;
+}
 </script>
 
 <!-- Floating / Hovering Reading Progress & Bigger Eaten-Apple Widget -->
@@ -15042,6 +15378,35 @@ setTimeout(handleStartupDeepLink, 350);
         <div class="trust-body" id="trustModalBody"></div>
         <div style="display:flex;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--m3-outline-variant);margin-top:12px">
             <button type="button" class="m3-btn filled sm" id="trustCloseBtn" onclick="closeTrustModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Connect WhatsApp / Hermes Agent Modal -->
+<div class="vc-modal-overlay" id="whatsappModalOverlay" onclick="if(event.target===this)closeWhatsappConnectModal()">
+    <div class="vc-modal" role="dialog" aria-modal="true" aria-labelledby="whatsappModalHeading" style="max-width:580px">
+        <div class="vc-modal-head">
+            <div style="display:flex;align-items:center;gap:10px">
+                <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 48 52" aria-hidden="true" style="margin-top:-3px">
+                    <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
+                    <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
+                    <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
+                    <g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g>
+                    <g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g>
+                    <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/>
+                    <g class="bot-eye-group"><circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/><circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/></g>
+                    <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
+                </svg>
+                <div>
+                    <h2 id="whatsappModalHeading">Connect Mnfz Agent to WhatsApp (Hermes)</h2>
+                    <div class="vc-sub" id="whatsappModalSub">Chat or send voice notes on WhatsApp to search your books and pin notes straight onto PDF pages.</div>
+                </div>
+            </div>
+            <button type="button" class="m3-btn sm" onclick="closeWhatsappConnectModal()" aria-label="Close">✕</button>
+        </div>
+        <div id="whatsappModalBody"></div>
+        <div style="display:flex;justify-content:flex-end;padding-top:12px;margin-top:12px;border-top:1px solid var(--m3-outline-variant)">
+            <button type="button" class="m3-btn filled sm" id="whatsappCloseBtn" onclick="closeWhatsappConnectModal()">Close</button>
         </div>
     </div>
 </div>

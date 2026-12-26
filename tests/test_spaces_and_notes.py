@@ -174,18 +174,81 @@ class TestSpacesAndSyncedNotes(unittest.TestCase):
         self.assertEqual(self.client.delete(f"/api/spaces/{space_id}").status_code, 200)
         self.assertEqual(self.client.get(f"/api/spaces/{space_id}").status_code, 404)
 
+    def test_agent_token_auth_search_read_pages_and_hermes_skill_zip(self):
+        # Upload thesis PDF -> stores chapters + page text
+        pdf_toc = _make_thesis_pdf_with_toc()
+        ext = self.client.post("/extract", files={"file": ("thesis.pdf", pdf_toc, "application/pdf")})
+        self.assertEqual(ext.status_code, 200)
+        doc_id = ext.json()["doc_id"]
+
+        # Create workspace & attach thesis
+        space_id = self.client.post("/api/spaces", json={"name": "PhD Self-Improvement"}).json()["space"]["id"]
+        self.client.post(f"/api/spaces/{space_id}/docs", json={
+            "doc_id": doc_id, "server_doc_id": doc_id, "filename": "thesis.pdf", "total_pages": 7,
+        })
+
+        # Generate a Personal Agent API Token (mnfz_pat_...)
+        t_res = self.client.post("/api/agent/tokens", json={"label": "WhatsApp / Hermes"})
+        self.assertEqual(t_res.status_code, 200)
+        tok = t_res.json()["token"]
+        self.assertTrue(tok["token"].startswith("mnfz_pat_"))
+        pat_headers = {"Authorization": f"Bearer {tok['token']}"}
+
+        # Using a completely fresh HTTP client (no browser cookies!) authenticate via mnfz_pat_...
+        hermes_client = TestClient(mnfz_app.app)
+        sp_list = hermes_client.get("/api/spaces", headers=pat_headers)
+        self.assertEqual(sp_list.status_code, 200)
+        self.assertTrue(any(s["id"] == space_id for s in sp_list.json()["spaces"]))
+
+        # Search inside workspace for "ORAFT" -> hits page 6 with deep_link!
+        srch = hermes_client.get(f"/api/spaces/{space_id}/search?q=ORAFT", headers=pat_headers)
+        self.assertEqual(srch.status_code, 200)
+        hits = srch.json()["hits"]
+        self.assertTrue(any(h["page"] == 6 and "ORAFT" in h["snippet"] for h in hits))
+
+        # Read pages 5..7 via API
+        pgs = hermes_client.get(f"/api/docs/{doc_id}/pages?start=5&end=7", headers=pat_headers)
+        self.assertEqual(pgs.status_code, 200)
+        self.assertEqual([p["page"] for p in pgs.json()["pages"]], [5, 6, 7])
+
+        # Pin a WhatsApp voice note via Hermes token to "Chapter 6" -> resolves to page 6!
+        pin = hermes_client.post("/api/notes", headers=pat_headers, json={
+            "doc_id": doc_id, "space_id": space_id, "chapter_hint": "Chapter 6",
+            "text": "Voice note from WhatsApp about ORAFT.", "source": "voice_note",
+        })
+        self.assertEqual(pin.status_code, 200)
+        self.assertEqual(pin.json()["note"]["page"], 6)
+        self.assertEqual(pin.json()["note"]["source"], "voice_note")
+
+        # Revoke token -> subsequent calls with that token MUST return 401
+        self.assertEqual(self.client.delete(f"/api/agent/tokens/{tok['id']}").status_code, 200)
+        self.assertEqual(hermes_client.get("/api/spaces", headers=pat_headers).status_code, 401)
+
+        # Hermes skill ZIP endpoint returns valid ZIP containing SKILL.md and mnfz_tool.py
+        import io, zipfile
+        zres = self.client.get("/api/agent/hermes-skill.zip")
+        self.assertEqual(zres.status_code, 200)
+        with zipfile.ZipFile(io.BytesIO(zres.content), "r") as zf:
+            names = set(zf.namelist())
+            self.assertIn("mnfz-reader/SKILL.md", names)
+            self.assertIn("mnfz-reader/mnfz_tool.py", names)
+
     def test_index_html_has_phase1_spaces_and_deep_link_hooks(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         for marker in (
             'id="railDestSpaces"',
             'id="spacesHomeSection"',
+            'id="agentConnectWhatsappBtn"',
+            'id="whatsappModalOverlay"',
             'function renderSpacesView(',
             'function submitSpaceChapterNote(',
             'function syncStickyNotesToServer(',
             'function copyStickyNoteDeepLink(',
             'function handleStartupDeepLink(',
+            'function openWhatsappConnectModal(',
+            'function sendAgentWorkspaceMessage(',
         ):
-            self.assertIn(marker, html, f"Missing Phase 1 marker in index.html: {marker}")
+            self.assertIn(marker, html, f"Missing Phase 1/Agent marker in index.html: {marker}")
 
 
 if __name__ == "__main__":
