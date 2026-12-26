@@ -27,6 +27,8 @@ def configure():
         MNFZ_DESKTOP="1",
         MNFZ_MODAL_GPU_VOICE="0",
         MNFZ_DATA_DIR=str(data),
+        # Notes and Mnjm live beside the user's other data, never inside the installed app.
+        MNFZ_DB_PATH=str(data / "mnfz.db"),
         MNFZ_VOICE_CLONES_DIR=str(data / "Voices"),
         AUDIO_CACHE_DIR=str(data / "Audio"),
         QWEN_TTS_MODEL_DIR=str(ROOT / "qwen"),

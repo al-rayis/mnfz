@@ -59,8 +59,7 @@ import agent_tools
 import synth_pipeline as pipeline
 from errors import ApiError
 
-if not DESKTOP:
-    auth.init_db()
+auth.init_db()          # desktop too: its notes and drawings are stored locally
 
 log = logging.getLogger("uvicorn.error")
 
