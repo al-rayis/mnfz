@@ -1868,13 +1868,13 @@
             line-height: 1;
         }
         .ly-btn-badge.show { display: inline-flex; }
-        /* Floating Hovering 4-Direction Radial Tool Dial */
+        /* Floating Sculpted 3D Circular Radial Tool Puck */
         .rad-dial {
             position: fixed;
-            left: 66px;
+            left: 68px;
             bottom: 138px;
-            width: 54px;
-            height: 54px;
+            width: 58px;
+            height: 58px;
             z-index: 81;
             display: none;
             align-items: center;
@@ -1882,108 +1882,172 @@
             user-select: none;
             touch-action: none;
             overflow: visible;
+            perspective: 520px;
         }
         body.reader-active .rad-dial { display: flex; }
-        html[dir="rtl"] .rad-dial { left: auto; right: 66px; }
+        html[dir="rtl"] .rad-dial { left: auto; right: 68px; }
         .rad-ring {
             position: relative;
             flex-shrink: 0;
-            width: 54px;
-            height: 54px;
-            min-width: 54px;
+            width: 58px;
+            height: 58px;
+            min-width: 58px;
             border-radius: 50%;
-            background: color-mix(in srgb, var(--m3-surface) 94%, transparent);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1.5px solid var(--m3-outline-variant);
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.10);
-            transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), height 0.2s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+            background: linear-gradient(145deg, #FFFFFF 0%, #E8EEF7 55%, #D5DFEE 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            box-shadow:
+                0 12px 26px rgba(11, 87, 208, 0.20),
+                0 5px 10px rgba(0, 0, 0, 0.16),
+                inset 0 2px 3px rgba(255, 255, 255, 0.92),
+                inset 0 -5px 9px rgba(11, 45, 105, 0.16);
+            transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), height 0.24s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease;
             display: flex;
             align-items: center;
             justify-content: center;
+            transform-style: preserve-3d;
+        }
+        :root[data-theme="dark"] .rad-ring {
+            background: linear-gradient(145deg, #353941 0%, #24272E 58%, #1A1D22 100%);
+            border-color: rgba(168, 199, 250, 0.28);
+            box-shadow:
+                0 14px 30px rgba(0, 0, 0, 0.55),
+                0 4px 10px rgba(11, 87, 208, 0.25),
+                inset 0 2px 2px rgba(255, 255, 255, 0.16),
+                inset 0 -5px 10px rgba(0, 0, 0, 0.55);
+        }
+        /* Sculpted diagonal glossy sheen on the circular disc */
+        .rad-ring::after {
+            content: '';
+            position: absolute;
+            inset: 2px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0) 55%, rgba(11, 87, 208, 0.06) 100%);
+            pointer-events: none;
+            z-index: 4;
+        }
+        :root[data-theme="dark"] .rad-ring::after {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 45%, transparent 60%);
         }
         .rad-dial:hover .rad-ring,
         .rad-dial.open .rad-ring,
         .rad-dial.flicking .rad-ring,
         .rad-dial:focus-within .rad-ring {
-            width: 156px;
-            height: 156px;
-            min-width: 156px;
-            border-color: var(--m3-primary);
-            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24), 0 0 0 2px color-mix(in srgb, var(--m3-primary) 22%, transparent);
+            width: 158px;
+            height: 158px;
+            min-width: 158px;
+            box-shadow:
+                0 20px 40px rgba(11, 87, 208, 0.28),
+                0 8px 16px rgba(0, 0, 0, 0.18),
+                inset 0 2px 4px rgba(255, 255, 255, 0.95),
+                inset 0 -6px 12px rgba(11, 45, 105, 0.18);
         }
-        .rad-center {
-            position: relative;
-            z-index: 3;
-            width: 40px;
-            height: 40px;
+        /* Physical weighted 3D tilt when hovered / pressed */
+        .rad-ring.tilt-up { transform: rotateX(12deg) translateY(1px); }
+        .rad-ring.tilt-down { transform: rotateX(-12deg) translateY(2px); }
+        .rad-ring.tilt-left { transform: rotateY(-12deg) translateY(1px); }
+        .rad-ring.tilt-right { transform: rotateY(12deg) translateY(1px); }
+        .rad-ring.pressed { transform: scale(0.96) translateY(2px); }
+        .rad-wedges {
+            position: absolute;
+            inset: 4px;
             border-radius: 50%;
-            border: 1.5px solid var(--m3-outline-variant);
-            background: var(--m3-surface-low);
-            color: var(--m3-text);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: transform 0.14s ease, background 0.15s, color 0.15s, border-color 0.15s;
+            overflow: hidden;
+            z-index: 2;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.12);
         }
-        .rad-center.tool-active {
-            background: var(--m3-primary);
-            color: var(--m3-on-primary);
-            border-color: var(--m3-primary);
+        .rad-dial:hover .rad-wedges,
+        .rad-dial.open .rad-wedges,
+        .rad-dial.flicking .rad-wedges,
+        .rad-dial:focus-within .rad-wedges {
+            opacity: 1;
+            pointer-events: auto;
         }
         .rad-petal {
             position: absolute;
-            z-index: 2;
-            border: 1px solid var(--m3-outline-variant);
-            background: var(--m3-surface);
-            color: var(--m3-text);
-            border-radius: 999px;
+            inset: 0;
+            border: none;
+            background: linear-gradient(155deg, rgba(255, 255, 255, 0.72), rgba(226, 234, 246, 0.92));
+            color: #1F2A44;
+            cursor: pointer;
+            padding: 0;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+        :root[data-theme="dark"] .rad-petal {
+            background: linear-gradient(155deg, rgba(56, 62, 74, 0.92), rgba(35, 39, 48, 0.96));
+            color: #E3E8F2;
+        }
+        /* Subtle faceted contrast between alternating wedges (matching sculpted disc aesthetic) */
+        .rad-petal.up { clip-path: polygon(50% 50%, 0% 0%, 100% 0%); background: linear-gradient(180deg, #F8FAFE 0%, #E7EFFA 100%); }
+        .rad-petal.down { clip-path: polygon(50% 50%, 100% 100%, 0% 100%); background: linear-gradient(0deg, #E2EBF8 0%, #EDF3FC 100%); }
+        .rad-petal.left { clip-path: polygon(50% 50%, 0% 100%, 0% 0%); background: linear-gradient(90deg, #DCE6F5 0%, #EBF1FA 100%); }
+        .rad-petal.right { clip-path: polygon(50% 50%, 100% 0%, 100% 100%); background: linear-gradient(270deg, #F3F7FD 0%, #E4ECF8 100%); }
+        :root[data-theme="dark"] .rad-petal.up { background: linear-gradient(180deg, #3A404D 0%, #2C313C 100%); }
+        :root[data-theme="dark"] .rad-petal.down { background: linear-gradient(0deg, #272B35 0%, #303642 100%); }
+        :root[data-theme="dark"] .rad-petal.left { background: linear-gradient(90deg, #2C313B 0%, #343A47 100%); }
+        :root[data-theme="dark"] .rad-petal.right { background: linear-gradient(270deg, #383E4B 0%, #2B303A 100%); }
+        .rad-petal-content {
+            position: absolute;
             display: inline-flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 1px;
+            gap: 2px;
             font-size: 9.5px;
-            font-weight: 700;
-            line-height: 1.05;
-            cursor: pointer;
-            opacity: 0;
+            font-weight: 800;
+            letter-spacing: 0.01em;
+            line-height: 1;
             pointer-events: none;
-            transform: scale(0.5);
-            transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.12s, color 0.12s, border-color 0.12s;
         }
-        .rad-dial:hover .rad-petal,
-        .rad-dial.open .rad-petal,
-        .rad-dial.flicking .rad-petal,
-        .rad-dial:focus-within .rad-petal {
-            opacity: 1;
-            pointer-events: auto;
-            transform: scale(1);
-        }
-        .rad-petal.up {
-            top: 7px; left: 50%; margin-left: -20px;
-            width: 40px; height: 42px;
-        }
-        .rad-petal.down {
-            bottom: 7px; left: 50%; margin-left: -20px;
-            width: 40px; height: 42px;
-        }
-        .rad-petal.left {
-            left: 7px; top: 50%; margin-top: -19px;
-            width: 43px; height: 38px;
-        }
-        .rad-petal.right {
-            right: 7px; top: 50%; margin-top: -19px;
-            width: 43px; height: 38px;
-        }
+        .rad-petal.up .rad-petal-content { top: 12px; left: 50%; transform: translateX(-50%); }
+        .rad-petal.down .rad-petal-content { bottom: 12px; left: 50%; transform: translateX(-50%); }
+        .rad-petal.left .rad-petal-content { left: 12px; top: 50%; transform: translateY(-50%); }
+        .rad-petal.right .rad-petal-content { right: 12px; top: 50%; transform: translateY(-50%); }
+        /* Rich Mnfz Theme Blue with glossy sheen when hovered, held, or active */
         .rad-petal:hover,
         .rad-petal.preview,
         .rad-petal.active {
-            background: var(--m3-primary);
-            color: var(--m3-on-primary);
-            border-color: var(--m3-primary);
-            transform: scale(1.08);
+            background: linear-gradient(145deg, #3B86FF 0%, #0B57D0 52%, #0842A0 100%) !important;
+            color: #FFFFFF !important;
+        }
+        .rad-petal.dwell-flash {
+            animation: radSheenPulse 0.36s ease;
+        }
+        @keyframes radSheenPulse {
+            0% { filter: brightness(1.32); }
+            100% { filter: brightness(1); }
+        }
+        .rad-center {
+            position: relative;
+            z-index: 5;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            background: linear-gradient(145deg, #2B7AF7 0%, #0B57D0 58%, #0842A0 100%);
+            color: #FFFFFF;
+            box-shadow:
+                0 6px 14px rgba(11, 87, 208, 0.38),
+                inset 0 2px 3px rgba(255, 255, 255, 0.45),
+                inset 0 -3px 6px rgba(0, 0, 0, 0.26);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.14s ease, box-shadow 0.16s ease, filter 0.15s ease;
+        }
+        .rad-center:hover { filter: brightness(1.07); }
+        .rad-center:active {
+            transform: scale(0.92) translateY(1px);
+            box-shadow: 0 2px 6px rgba(11, 87, 208, 0.35), inset 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+        .rad-center.tool-active {
+            box-shadow:
+                0 0 0 3px rgba(11, 87, 208, 0.28),
+                0 6px 16px rgba(11, 87, 208, 0.48),
+                inset 0 2px 3px rgba(255, 255, 255, 0.55);
         }
         .rad-move-handle {
             position: absolute;
@@ -2001,7 +2065,8 @@
             opacity: 0;
             pointer-events: none;
             transition: opacity 0.16s ease;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+            z-index: 6;
         }
         .rad-dial:hover .rad-move-handle,
         .rad-dial.open .rad-move-handle {
@@ -2010,7 +2075,7 @@
         }
         .rad-dial.moving .rad-move-handle { cursor: grabbing; }
         @media (prefers-reduced-motion: reduce) {
-            .rad-ring, .rad-petal, .rad-center { transition: none !important; }
+            .rad-ring, .rad-wedges, .rad-petal, .rad-center { transition: none !important; animation: none !important; }
         }
         .word-box.hl-red-pulse {
             background-color: rgba(217, 48, 37, 0.38) !important;
@@ -13127,14 +13192,69 @@ function _initRadialToolDial() {
         }
     } catch (_) {}
 
+    const ring = dial.querySelector('.rad-ring');
     let flick = null;
+    let dwellTimer = null;
+    let lastDwellDir = null;
+    const clearTilt = () => {
+        if (ring) ring.classList.remove('tilt-up', 'tilt-down', 'tilt-left', 'tilt-right', 'pressed');
+    };
     const clearPreviews = () => {
         dial.querySelectorAll('.rad-petal.preview').forEach(el => el.classList.remove('preview'));
     };
+    const cancelDwell = () => {
+        if (dwellTimer) { clearTimeout(dwellTimer); dwellTimer = null; }
+        lastDwellDir = null;
+    };
+
+    // Hover-to-tilt + gentle hover-dwell selection on each sculpted wedge
+    const dirMap = [
+        ['radPetalUp', 'up'],
+        ['radPetalDown', 'down'],
+        ['radPetalLeft', 'left'],
+        ['radPetalRight', 'right'],
+    ];
+    dirMap.forEach(([id, dir]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('pointerenter', () => {
+            if (flick) return;
+            clearTilt();
+            if (ring) ring.classList.add('tilt-' + dir);
+            cancelDwell();
+            // Gentle 520ms hover-dwell selects the tool hands-free if you rest on a wedge
+            if (dir === 'up' || dir === 'left' || dir === 'right') {
+                lastDwellDir = dir;
+                dwellTimer = setTimeout(() => {
+                    if (lastDwellDir !== dir) return;
+                    const alreadyOn = (dir === 'up' && _inkState.active)
+                        || (dir === 'left' && typeof penModeActive !== 'undefined' && penModeActive)
+                        || (dir === 'right' && _layersState.open);
+                    if (!alreadyOn) {
+                        activateRadialTool(dir);
+                        el.classList.add('dwell-flash');
+                        setTimeout(() => el.classList.remove('dwell-flash'), 380);
+                    }
+                }, 520);
+            }
+        });
+        el.addEventListener('pointerleave', () => {
+            cancelDwell();
+            if (!flick) clearTilt();
+        });
+        el.addEventListener('pointerdown', () => {
+            cancelDwell();
+            if (ring) ring.classList.add('pressed');
+        });
+    });
+
+    // Hold on center orb & hover/slide in any direction -> release to pick immediately
     center.addEventListener('pointerdown', e => {
         if (e.button && e.button !== 0) return;
+        cancelDwell();
         flick = { x0: e.clientX, y0: e.clientY, dir: null };
         dial.classList.add('flicking');
+        if (ring) ring.classList.add('pressed');
     });
     window.addEventListener('pointermove', e => {
         if (!flick) return;
@@ -13142,8 +13262,10 @@ function _initRadialToolDial() {
         const dy = e.clientY - flick.y0;
         const dist = Math.hypot(dx, dy);
         clearPreviews();
-        if (dist < 22) {
+        clearTilt();
+        if (dist < 20) {
             flick.dir = null;
+            if (ring) ring.classList.add('pressed');
             return;
         }
         flick.dir = Math.abs(dy) >= Math.abs(dx)
@@ -13152,8 +13274,10 @@ function _initRadialToolDial() {
         const map = { up: 'radPetalUp', down: 'radPetalDown', left: 'radPetalLeft', right: 'radPetalRight' };
         const el = document.getElementById(map[flick.dir]);
         if (el) el.classList.add('preview');
+        if (ring) ring.classList.add('tilt-' + flick.dir);
     });
     const finishFlick = () => {
+        clearTilt();
         if (!flick) return;
         const chosen = flick.dir;
         flick = null;
@@ -13170,7 +13294,7 @@ function _initRadialToolDial() {
         }
     };
     window.addEventListener('pointerup', finishFlick);
-    window.addEventListener('pointercancel', () => { flick = null; dial.classList.remove('flicking'); clearPreviews(); });
+    window.addEventListener('pointercancel', () => { flick = null; dial.classList.remove('flicking'); clearPreviews(); clearTilt(); });
 
     if (moveHandle) {
         let mv = null;
@@ -13327,27 +13451,37 @@ syncUserStatusUI();
     </div>
 </aside>
 
-<!-- Floating Hovering 4-Direction Radial Tool Dial -->
+<!-- Floating Sculpted 3D Circular Radial Tool Puck -->
 <div class="rad-dial" id="radialToolDial" role="region" aria-label="Quick Tools Dial">
     <div class="rad-ring">
-        <button type="button" class="rad-petal up" id="radPetalUp" onclick="activateRadialTool('up')" title="Pen — Draw on page" aria-label="Pen">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-            <span id="radLblUp">Pen</span>
-        </button>
-        <button type="button" class="rad-petal down" id="radPetalDown" onclick="activateRadialTool('down')" title="Note — Add sticky note" aria-label="Note">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-            <span id="radLblDown">Note</span>
-        </button>
-        <button type="button" class="rad-petal left" id="radPetalLeft" onclick="activateRadialTool('left')" title="Highlight words" aria-label="Highlight">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
-            <span id="radLblLeft">Mark</span>
-        </button>
-        <button type="button" class="rad-petal right" id="radPetalRight" onclick="activateRadialTool('right')" title="Layers" aria-label="Layers">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
-            <span id="radLblRight">Layers</span>
-        </button>
-        <button type="button" class="rad-center" id="radCenterBtn" title="Hover or drag Up (Pen) · Down (Note) · Left (Mark) · Right (Layers)" aria-label="Quick Tools Dial">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        <div class="rad-wedges">
+            <button type="button" class="rad-petal up" id="radPetalUp" onclick="activateRadialTool('up')" title="Pen — Draw on page" aria-label="Pen">
+                <span class="rad-petal-content">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+                    <span id="radLblUp">Pen</span>
+                </span>
+            </button>
+            <button type="button" class="rad-petal down" id="radPetalDown" onclick="activateRadialTool('down')" title="Note — Add sticky note" aria-label="Note">
+                <span class="rad-petal-content">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+                    <span id="radLblDown">Note</span>
+                </span>
+            </button>
+            <button type="button" class="rad-petal left" id="radPetalLeft" onclick="activateRadialTool('left')" title="Highlight words" aria-label="Highlight">
+                <span class="rad-petal-content">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+                    <span id="radLblLeft">Mark</span>
+                </span>
+            </button>
+            <button type="button" class="rad-petal right" id="radPetalRight" onclick="activateRadialTool('right')" title="Layers" aria-label="Layers">
+                <span class="rad-petal-content">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+                    <span id="radLblRight">Layers</span>
+                </span>
+            </button>
+        </div>
+        <button type="button" class="rad-center" id="radCenterBtn" title="Hold &amp; slide or hover: Up (Pen) · Down (Note) · Left (Mark) · Right (Layers)" aria-label="Quick Tools Dial">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
         </button>
         <div class="rad-move-handle" id="radMoveHandle" title="Drag to move dial">⠿</div>
     </div>
