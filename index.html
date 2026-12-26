@@ -5435,7 +5435,7 @@
             <button class="access-toggle" id="accessStatsBtn" onclick="openStatsModal()" aria-pressed="false">
                 <strong id="accStatsTitle">Reading Statistics</strong><span id="accStatsDesc">View listening time, pages read, books, notes, and streak.</span>
             </button>
-            <button class="access-toggle" id="accessTrustBtn" onclick="openTrustModal('privacy')" aria-pressed="false">
+            <button class="access-toggle" id="accessTrustBtn" onclick="openTrustModal('privacy')" aria-pressed="false" style="grid-column: 1 / -1;">
                 <strong id="accTrustTitle">Privacy, Terms &amp; Help</strong><span id="accTrustDesc">See what stays on your device vs. cloud, data retention, and shortcuts.</span>
             </button>
         </div>
@@ -9205,11 +9205,22 @@ function toggleAccessPanel() {
 
 function toggleAccessPref(key, forced) {
     accessPrefs[key] = (typeof forced === 'boolean') ? forced : !accessPrefs[key];
+    // Keep Clean Academic Audio and Read Everything mutually exclusive so UI never shows both active
+    if (key === 'readEverything' && accessPrefs.readEverything) {
+        accessPrefs.skipFooters = false;
+    } else if (key === 'skipFooters' && accessPrefs.skipFooters) {
+        accessPrefs.readEverything = false;
+    }
     saveAccessPrefs();
     applyAccessPrefs();
     const isAr = document.documentElement.lang === 'ar';
     if (key === 'guide' && accessPrefs.guide) setStatus(isAr ? 'تم تفعيل دليل القراءة.' : 'Reading guide enabled.', 'ok');
     if (key === 'focus' && accessPrefs.focus) setStatus(isAr ? 'تم تفعيل وضع تركيز ADHD.' : 'Focus mode enabled.', 'ok');
+    if (key === 'readEverything' && accessPrefs.readEverything) {
+        setStatus(isAr ? 'تم تفعيل القراءة الحرفية لكل كلمة.' : 'Literal replay on — reading every word.', 'ok');
+    } else if (key === 'skipFooters' && accessPrefs.skipFooters) {
+        setStatus(isAr ? 'تم تفعيل الصوت الأكاديمي النظيف.' : 'Clean Academic Audio enabled.', 'ok');
+    }
 }
 
 function changeReadableScale(delta) {
