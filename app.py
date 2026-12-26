@@ -20,6 +20,7 @@ import unicodedata
 import html as _html
 import math
 import secrets
+import urllib.parse
 from datetime import datetime, timezone
 from collections import Counter, OrderedDict
 from contextlib import asynccontextmanager
@@ -1326,7 +1327,16 @@ def _mcp_resolve_owner(path_token: str, request: Request, authorization: str | N
         cand = (request.headers.get("x-mnfz-token") or "").strip()
     owner = auth.resolve_agent_token_owner(cand)
     if not owner:
-        raise HTTPException(status_code=401, detail="Invalid or revoked Mnfz Agent Gateway link.")
+        origin = _mcp_public_origin(request)
+        headers = {
+            **_MCP_SECURITY_HEADERS,
+            "WWW-Authenticate": f'Bearer realm="mnfz", resource_metadata="{origin}/.well-known/oauth-protected-resource"',
+        }
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required. Connect via MCP OAuth 2.1 at https://mnfz.tech/mcp.",
+            headers=headers,
+        )
     return owner
 
 
@@ -1666,14 +1676,299 @@ async def api_create_gateway_link(request: Request, regenerate: bool = False, au
     return resp
 
 
+@app.get("/.well-known/oauth-protected-resource")
+@app.get("/.well-known/oauth-protected-resource/mcp")
+async def oauth_protected_resource_metadata(request: Request):
+    origin = _mcp_public_origin(request)
+    return JSONResponse(
+        {
+            "resource": f"{origin}/mcp",
+            "authorization_servers": [origin],
+            "bearer_methods_supported": ["header"],
+            "scopes_supported": ["mnfz:read", "mnfz:write"],
+        },
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@app.get("/.well-known/oauth-authorization-server")
+@app.get("/.well-known/openid-configuration")
+async def oauth_authorization_server_metadata(request: Request):
+    origin = _mcp_public_origin(request)
+    return JSONResponse(
+        {
+            "issuer": origin,
+            "authorization_endpoint": f"{origin}/oauth/authorize",
+            "token_endpoint": f"{origin}/oauth/token",
+            "registration_endpoint": f"{origin}/oauth/register",
+            "response_types_supported": ["code"],
+            "grant_types_supported": ["authorization_code"],
+            "code_challenge_methods_supported": ["S256"],
+            "token_endpoint_auth_methods_supported": ["none", "client_secret_post"],
+            "scopes_supported": ["mnfz:read", "mnfz:write"],
+        },
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@app.post("/oauth/register")
+async def oauth_dynamic_client_register(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "invalid_client_metadata", "error_description": "Invalid JSON body."}, status_code=400)
+    try:
+        client = auth.register_oauth_client(
+            client_name=str(body.get("client_name") or "AI Assistant"),
+            redirect_uris=body.get("redirect_uris") if isinstance(body.get("redirect_uris"), list) else [],
+            token_endpoint_auth_method=str(body.get("token_endpoint_auth_method") or "none"),
+        )
+        return JSONResponse(client, status_code=201, headers=_MCP_SECURITY_HEADERS)
+    except ValueError as ve:
+        return JSONResponse({"error": "invalid_client_metadata", "error_description": str(ve)}, status_code=400)
+
+
+def _render_oauth_consent_html(
+    client_name: str,
+    client_id: str,
+    redirect_uri: str,
+    code_challenge: str,
+    state: str,
+    scope: str,
+    csrf_token: str,
+    owner_label: str,
+    is_signed_in: bool,
+) -> str:
+    esc = _html.escape
+    account_badge = (
+        f'<div class="acct ok">Signed in as <strong>{esc(owner_label)}</strong></div>'
+        if is_signed_in
+        else '<div class="acct">Connecting your current <strong>Mnfz browser workspace</strong>. <a href="/" target="_blank" rel="noopener">Sign in with Google</a> first if you want your synced account.</div>'
+    )
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Connect {esc(client_name)} to Mnfz</title>
+<style>
+  :root{{--bg:#f6f8fc;--card:#fff;--ink:#1f1f1f;--sub:#5f6368;--pri:#0b57d0;--line:#e0e3eb;}}
+  *{{box-sizing:border-box}}
+  body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px}}
+  .card{{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 26px;box-shadow:0 12px 34px rgba(15,23,42,.08)}}
+  .head{{display:flex;align-items:center;gap:12px;margin-bottom:16px}}
+  h1{{margin:0;font-size:20px;line-height:1.25}}
+  .sub{{font-size:13.5px;color:var(--sub);margin:4px 0 0}}
+  .perms{{margin:16px 0;padding:12px 14px;border-radius:12px;background:#f8fafd;border:1px solid var(--line);font-size:13px;line-height:1.6}}
+  .perms ul{{margin:6px 0 0 18px;padding:0}}
+  .acct{{font-size:12.5px;color:var(--sub);padding:10px 12px;border-radius:10px;background:#f3f6fc;margin-bottom:18px}}
+  .acct.ok{{background:#eef7f0;color:#14532d}}
+  .acct a{{color:var(--pri);font-weight:600}}
+  .actions{{display:flex;gap:10px;justify-content:flex-end}}
+  button{{border:0;border-radius:999px;padding:10px 20px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}}
+  .deny{{background:#eef1f6;color:var(--ink)}}
+  .allow{{background:var(--pri);color:#fff}}
+  .foot{{margin-top:14px;font-size:11.5px;color:var(--sub);text-align:center}}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <svg width="40" height="42" viewBox="0 0 54 52" aria-hidden="true">
+        <g transform="translate(12.0, 1.2) rotate(45 24 14)">
+          <path d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="#1a73e8" stroke-width="2.3" stroke-linecap="round"/>
+          <path d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="#1a73e8" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="#1a73e8" stroke-width="2.5" stroke-linecap="round"/>
+        </g>
+        <line x1="19.5" y1="26" x2="14.5" y2="20" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="#1a73e8"/>
+        <line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="#1a73e8"/>
+        <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="#f3f7ff" stroke="#1b2640" stroke-width="2.4"/>
+        <circle cx="18.2" cy="34.2" r="2.1" fill="#1b2640"/><circle cx="29.8" cy="34.2" r="2.1" fill="#1b2640"/>
+        <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>Connect {esc(client_name)} to Mnfz</h1>
+        <p class="sub">One-click private connection — no secret keys pasted in chat.</p>
+      </div>
+    </div>
+    {account_badge}
+    <div class="perms">
+      <strong>{esc(client_name)}</strong> will be able to:
+      <ul>
+        <li>Read and search your Mnfz PDFs &amp; chapters</li>
+        <li>Pin sticky notes directly onto your PDF pages</li>
+        <li>Read and add structured ideas in <strong>Mnjm</strong></li>
+      </ul>
+    </div>
+    <form method="post" action="/oauth/authorize/decision">
+      <input type="hidden" name="csrf" value="{esc(csrf_token)}" />
+      <input type="hidden" name="client_id" value="{esc(client_id)}" />
+      <input type="hidden" name="redirect_uri" value="{esc(redirect_uri)}" />
+      <input type="hidden" name="code_challenge" value="{esc(code_challenge)}" />
+      <input type="hidden" name="state" value="{esc(state)}" />
+      <input type="hidden" name="scope" value="{esc(scope)}" />
+      <div class="actions">
+        <button type="submit" name="decision" value="deny" class="deny">Cancel</button>
+        <button type="submit" name="decision" value="allow" class="allow">Allow</button>
+      </div>
+    </form>
+    <div class="foot">You can disconnect {esc(client_name)} anytime from Mnfz → Connect Agents.</div>
+  </div>
+</body>
+</html>"""
+
+
+@app.get("/oauth/authorize", response_class=HTMLResponse)
+async def oauth_authorize_get(
+    request: Request,
+    response_type: str = "",
+    client_id: str = "",
+    redirect_uri: str = "",
+    code_challenge: str = "",
+    code_challenge_method: str = "S256",
+    state: str = "",
+    scope: str = "mnfz:read mnfz:write",
+):
+    if response_type != "code":
+        raise HTTPException(status_code=400, detail="Unsupported response_type; expected 'code'.")
+    client = auth.get_oauth_client(client_id)
+    if not client:
+        raise HTTPException(status_code=400, detail="Unknown client_id.")
+    if redirect_uri not in client["redirect_uris"]:
+        raise HTTPException(status_code=400, detail="redirect_uri does not match registered client.")
+    if not code_challenge or (code_challenge_method or "S256").upper() != "S256":
+        raise HTTPException(status_code=400, detail="PKCE S256 code_challenge is required.")
+
+    owner, minted = _workspace_owner(request, None, mint=True)
+    is_signed_in = owner.startswith("user:")
+    owner_label = owner
+    if is_signed_in:
+        u = auth.get_user_by_id(owner.removeprefix("user:"))
+        if u:
+            owner_label = u.get("email") or u.get("name") or owner
+    csrf = secrets.token_urlsafe(24)
+    html_page = _render_oauth_consent_html(
+        client_name=client["client_name"],
+        client_id=client_id,
+        redirect_uri=redirect_uri,
+        code_challenge=code_challenge,
+        state=state,
+        scope=scope or "mnfz:read mnfz:write",
+        csrf_token=csrf,
+        owner_label=owner_label,
+        is_signed_in=is_signed_in,
+    )
+    resp = HTMLResponse(content=html_page, headers=_MCP_SECURITY_HEADERS)
+    secure = request.url.scheme == "https" or (request.headers.get("x-forwarded-proto") or "").lower() == "https"
+    resp.set_cookie("mnfz_oauth_csrf", csrf, httponly=True, samesite="lax", secure=secure, max_age=600)
+    if minted:
+        resp.set_cookie(_SID_COOKIE, minted, httponly=True, samesite="lax", secure=secure, max_age=60 * 60 * 24 * 180)
+    return resp
+
+
+@app.post("/oauth/authorize/decision")
+async def oauth_authorize_decision(
+    request: Request,
+    csrf: str = Form(""),
+    decision: str = Form("deny"),
+    client_id: str = Form(""),
+    redirect_uri: str = Form(""),
+    code_challenge: str = Form(""),
+    state: str = Form(""),
+    scope: str = Form("mnfz:read mnfz:write"),
+):
+    cookie_csrf = request.cookies.get("mnfz_oauth_csrf") or ""
+    if not csrf or not cookie_csrf or not secrets.compare_digest(csrf, cookie_csrf):
+        raise HTTPException(status_code=403, detail="Invalid or expired authorization session. Please try connecting again.")
+    client = auth.get_oauth_client(client_id)
+    if not client or redirect_uri not in client["redirect_uris"]:
+        raise HTTPException(status_code=400, detail="Invalid client or redirect_uri.")
+
+    sep = "&" if "?" in redirect_uri else "?"
+    if decision != "allow":
+        params = {"error": "access_denied"}
+        if state:
+            params["state"] = state
+        return RedirectResponse(url=f"{redirect_uri}{sep}{urllib.parse.urlencode(params)}", status_code=302)
+
+    owner, _ = _workspace_owner(request, None, mint=True)
+    code = auth.create_oauth_code(
+        client_id=client_id,
+        owner_key=owner,
+        redirect_uri=redirect_uri,
+        code_challenge=code_challenge,
+        scope=scope or "mnfz:read mnfz:write",
+    )
+    params = {"code": code}
+    if state:
+        params["state"] = state
+    resp = RedirectResponse(url=f"{redirect_uri}{sep}{urllib.parse.urlencode(params)}", status_code=302)
+    resp.delete_cookie("mnfz_oauth_csrf")
+    return resp
+
+
+@app.post("/oauth/token")
+async def oauth_token_exchange(request: Request):
+    ctype = (request.headers.get("content-type") or "").lower()
+    if "application/json" in ctype:
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+    else:
+        form = await request.form()
+        data = dict(form)
+    grant_type = str(data.get("grant_type") or "")
+    if grant_type != "authorization_code":
+        return JSONResponse(
+            {"error": "unsupported_grant_type", "error_description": "Only authorization_code is supported."},
+            status_code=400,
+            headers=_MCP_SECURITY_HEADERS,
+        )
+    try:
+        tok = auth.consume_oauth_code(
+            code=str(data.get("code") or ""),
+            client_id=str(data.get("client_id") or ""),
+            redirect_uri=str(data.get("redirect_uri") or ""),
+            code_verifier=str(data.get("code_verifier") or ""),
+        )
+        return JSONResponse(tok, headers=_MCP_SECURITY_HEADERS)
+    except ValueError as ve:
+        return JSONResponse({"error": "invalid_grant", "error_description": str(ve)}, status_code=400, headers=_MCP_SECURITY_HEADERS)
+
+
 @app.get("/mcp")
 @app.get("/mcp/{path_token}")
 async def mcp_gateway_get(request: Request, path_token: str = "", authorization: str | None = Header(None)):
-    owner = _mcp_resolve_owner(path_token, request, authorization)
     accept = (request.headers.get("accept") or "").lower()
+    origin = _mcp_public_origin(request)
+    # Public clean discovery on GET /mcp when unauthenticated by a human/web reader (no token in URL!)
+    if not path_token and not authorization and not request.headers.get("x-mnfz-token"):
+        if "text/event-stream" in accept or ("application/json" in accept and "text/html" not in accept):
+            raise HTTPException(
+                status_code=401,
+                detail="Authentication required. Connect via MCP OAuth 2.1.",
+                headers={
+                    **_MCP_SECURITY_HEADERS,
+                    "WWW-Authenticate": f'Bearer realm="mnfz", resource_metadata="{origin}/.well-known/oauth-protected-resource"',
+                },
+            )
+        public_md = "\n".join([
+            "# Mnfz MCP Server (OAuth 2.1)",
+            "",
+            "Connect any MCP-compatible assistant (Claude, ChatGPT, Cursor, Codex, Antigravity, Gemini) to **Mnfz** & **Mnjm** using this clean, secret-free server URL:",
+            "",
+            f"- **MCP Server URL:** `{origin}/mcp`",
+            f"- **OAuth Protected Resource Metadata:** `{origin}/.well-known/oauth-protected-resource`",
+            f"- **OAuth Authorization Server Metadata:** `{origin}/.well-known/oauth-authorization-server`",
+            "",
+            f"Add `{origin}/mcp` in your assistant's **MCP / Connectors settings** (do not paste personal keys into chat). When connecting, Mnfz opens a 1-click **Allow** screen in your browser.",
+        ])
+        return Response(content=public_md, media_type="text/markdown; charset=utf-8", headers={"Cache-Control": "public, max-age=300"})
+
+    owner = _mcp_resolve_owner(path_token, request, authorization)
     if "text/event-stream" in accept and "text/html" not in accept:
         return Response(status_code=405, headers={**_MCP_SECURITY_HEADERS, "Allow": "POST, GET"})
-    origin = _mcp_public_origin(request)
     gateway_url = f"{origin}/mcp/{path_token}" if path_token else f"{origin}/mcp"
     if "application/json" in accept and "text/html" not in accept:
         return JSONResponse(

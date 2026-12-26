@@ -1,6 +1,7 @@
 """
 Google OAuth authentication, JWT tokens, and SQLite user database for Mnfz.
 """
+import base64
 import hashlib
 import os
 import re
@@ -9,6 +10,7 @@ import sqlite3
 import time
 import json
 import threading
+import urllib.parse
 import uuid
 import jwt
 from jwt import PyJWTError
@@ -212,6 +214,24 @@ def init_db():
             status         TEXT NOT NULL DEFAULT 'proposed',
             created_at     REAL NOT NULL DEFAULT (unixepoch()),
             updated_at     REAL NOT NULL DEFAULT (unixepoch())
+        );
+
+        CREATE TABLE IF NOT EXISTS oauth_clients (
+            client_id      TEXT PRIMARY KEY,
+            client_name    TEXT NOT NULL DEFAULT 'AI Assistant',
+            redirect_uris  TEXT NOT NULL DEFAULT '[]',
+            auth_method    TEXT NOT NULL DEFAULT 'none',
+            created_at     REAL NOT NULL DEFAULT (unixepoch())
+        );
+
+        CREATE TABLE IF NOT EXISTS oauth_codes (
+            code           TEXT PRIMARY KEY,
+            client_id      TEXT NOT NULL,
+            owner_key      TEXT NOT NULL,
+            redirect_uri   TEXT NOT NULL,
+            code_challenge TEXT NOT NULL,
+            scope          TEXT NOT NULL DEFAULT 'mnfz:read mnfz:write',
+            expires_at     REAL NOT NULL
         );
 
         CREATE INDEX IF NOT EXISTS idx_spaces_owner ON spaces(owner_key);
@@ -1839,3 +1859,143 @@ def delete_kg_edge(owner_key: str, edge_id: str) -> bool:
         return cur.rowcount > 0
     finally:
         conn.close()
+
+
+# ── MCP OAuth 2.1 (Dynamic Client Registration + PKCE S256) ──────────────────
+
+def _is_safe_oauth_redirect_uri(uri: str) -> bool:
+    raw = (uri or "").strip()
+    if not raw or len(raw) > 512 or any(c.isspace() for c in raw):
+        return False
+    parsed = urllib.parse.urlparse(raw)
+    scheme = (parsed.scheme or "").lower()
+    if scheme in ("javascript", "data", "vbscript", "file", "blob", ""):
+        return False
+    if scheme == "https":
+        return bool(parsed.netloc)
+    if scheme == "http":
+        host = (parsed.hostname or "").lower()
+        return host in ("localhost", "127.0.0.1", "::1")
+    # Allow native desktop/IDE custom URI schemes (e.g. cursor://, vscode://, claude://, antigravity://)
+    return bool(re.match(r"^[a-z][a-z0-9+.-]{1,31}$", scheme))
+
+
+def register_oauth_client(
+    client_name: str,
+    redirect_uris: list[str],
+    token_endpoint_auth_method: str = "none",
+) -> dict:
+    clean_uris = [u.strip() for u in (redirect_uris or []) if isinstance(u, str) and _is_safe_oauth_redirect_uri(u)]
+    if not clean_uris:
+        raise ValueError("At least one valid redirect_uri is required (https://, http://localhost, or custom app scheme).")
+    name = re.sub(r"[\r\n\t]+", " ", (client_name or "AI Assistant").strip())[:80] or "AI Assistant"
+    auth_method = token_endpoint_auth_method if token_endpoint_auth_method in ("none", "client_secret_post") else "none"
+    cid = "mnfz_cli_" + secrets.token_urlsafe(12)
+    now = time.time()
+    conn = get_db()
+    try:
+        conn.execute(
+            """INSERT INTO oauth_clients (client_id, client_name, redirect_uris, auth_method, created_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            (cid, name, json.dumps(clean_uris), auth_method, now),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {
+        "client_id": cid,
+        "client_name": name,
+        "redirect_uris": clean_uris,
+        "grant_types": ["authorization_code"],
+        "response_types": ["code"],
+        "token_endpoint_auth_method": auth_method,
+        "client_id_issued_at": int(now),
+    }
+
+
+def get_oauth_client(client_id: str) -> dict | None:
+    cid = (client_id or "").strip()
+    if not cid:
+        return None
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM oauth_clients WHERE client_id = ?", (cid,)).fetchone()
+        if not row:
+            return None
+        try:
+            uris = json.loads(row["redirect_uris"] or "[]")
+        except Exception:
+            uris = []
+        return {
+            "client_id": row["client_id"],
+            "client_name": row["client_name"],
+            "redirect_uris": uris,
+            "auth_method": row["auth_method"],
+        }
+    finally:
+        conn.close()
+
+
+def create_oauth_code(
+    client_id: str,
+    owner_key: str,
+    redirect_uri: str,
+    code_challenge: str,
+    scope: str = "mnfz:read mnfz:write",
+) -> str:
+    code = "mnfz_code_" + secrets.token_urlsafe(24)
+    exp = time.time() + 300.0
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM oauth_codes WHERE expires_at < ?", (time.time(),))
+        conn.execute(
+            """INSERT INTO oauth_codes (code, client_id, owner_key, redirect_uri, code_challenge, scope, expires_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (code, client_id, owner_key, redirect_uri, code_challenge, scope[:120], exp),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return code
+
+
+def consume_oauth_code(
+    code: str,
+    client_id: str,
+    redirect_uri: str,
+    code_verifier: str,
+) -> dict:
+    raw_code = (code or "").strip()
+    if not raw_code or not code_verifier:
+        raise ValueError("Missing authorization code or PKCE code_verifier.")
+    conn = get_db()
+    try:
+        row = conn.execute("SELECT * FROM oauth_codes WHERE code = ?", (raw_code,)).fetchone()
+        if not row:
+            raise ValueError("Invalid or already-used authorization code.")
+        # Always delete single-use code on attempt
+        conn.execute("DELETE FROM oauth_codes WHERE code = ?", (raw_code,))
+        conn.commit()
+        if float(row["expires_at"]) < time.time():
+            raise ValueError("Authorization code expired.")
+        if row["client_id"] != (client_id or "").strip():
+            raise ValueError("client_id mismatch.")
+        if row["redirect_uri"] != (redirect_uri or "").strip():
+            raise ValueError("redirect_uri mismatch.")
+        digest = hashlib.sha256(code_verifier.encode("ascii")).digest()
+        computed = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+        if not secrets.compare_digest(computed, row["code_challenge"]):
+            raise ValueError("PKCE code_verifier failed S256 verification.")
+        client = conn.execute("SELECT client_name FROM oauth_clients WHERE client_id = ?", (row["client_id"],)).fetchone()
+        client_label = (client["client_name"] if client else "AI Assistant")[:48]
+        owner_key = row["owner_key"]
+        scope = row["scope"] or "mnfz:read mnfz:write"
+    finally:
+        conn.close()
+
+    tok = create_agent_token(owner_key, label=f"OAuth: {client_label}")
+    return {
+        "access_token": tok["token"],
+        "token_type": "Bearer",
+        "scope": scope,
+    }

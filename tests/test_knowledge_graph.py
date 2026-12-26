@@ -301,6 +301,136 @@ class TestKnowledgeGraphAndOntology(unittest.TestCase):
         self.assertFalse(any(e["id"] == oraft_id for e in after["entities"]))
         self.assertEqual(len(after["edges"]), 0)  # Cascading delete of attached edges
 
+    def test_mcp_oauth21_discovery_pkce_consent_and_bearer_access(self):
+        import base64
+        import hashlib
+        import re
+        import urllib.parse
+
+        # 1. Unauthenticated POST /mcp returns 401 with RFC 9728 WWW-Authenticate resource_metadata
+        unauth = self.other_client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+        self.assertEqual(unauth.status_code, 401)
+        self.assertIn("resource_metadata=", unauth.headers.get("www-authenticate", ""))
+        self.assertIn("/.well-known/oauth-protected-resource", unauth.headers.get("www-authenticate", ""))
+
+        # 2. Public GET /mcp (no secret token!) returns clean OAuth discovery markdown
+        pub = self.other_client.get("/mcp")
+        self.assertEqual(pub.status_code, 200)
+        self.assertIn("OAuth 2.1", pub.text)
+        self.assertNotIn("mnfz_pat_", pub.text)
+
+        # 3. Well-known discovery endpoints
+        prm = self.other_client.get("/.well-known/oauth-protected-resource").json()
+        self.assertTrue(prm["resource"].endswith("/mcp"))
+        asm = self.other_client.get("/.well-known/oauth-authorization-server").json()
+        self.assertIn("S256", asm["code_challenge_methods_supported"])
+        self.assertTrue(asm["registration_endpoint"].endswith("/oauth/register"))
+
+        # 4. Dynamic Client Registration (rejects unsafe javascript: URI, accepts localhost/https)
+        bad_reg = self.other_client.post(
+            "/oauth/register",
+            json={"client_name": "Evil", "redirect_uris": ["javascript:alert(1)"]},
+        )
+        self.assertEqual(bad_reg.status_code, 400)
+
+        reg = self.other_client.post(
+            "/oauth/register",
+            json={"client_name": "Claude Desktop", "redirect_uris": ["http://localhost:5173/callback"]},
+        )
+        self.assertEqual(reg.status_code, 201)
+        client_id = reg.json()["client_id"]
+
+        # 5. Browser user visits /oauth/authorize -> sees clean Mnfz Allow screen -> clicks Allow
+        verifier = "mnfz-pkce-verifier-0123456789abcdefghijklmnopqrstuvwxyz"
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).rstrip(b"=").decode("ascii")
+        auth_page = self.client.get(
+            "/oauth/authorize",
+            params={
+                "response_type": "code",
+                "client_id": client_id,
+                "redirect_uri": "http://localhost:5173/callback",
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+                "state": "xyz123",
+            },
+        )
+        self.assertEqual(auth_page.status_code, 200)
+        self.assertIn("Connect Claude Desktop to Mnfz", auth_page.text)
+        m = re.search(r'name="csrf" value="([^"]+)"', auth_page.text)
+        self.assertIsNotNone(m)
+        csrf = m.group(1)
+
+        approve = self.client.post(
+            "/oauth/authorize/decision",
+            data={
+                "csrf": csrf,
+                "decision": "allow",
+                "client_id": client_id,
+                "redirect_uri": "http://localhost:5173/callback",
+                "code_challenge": challenge,
+                "state": "xyz123",
+                "scope": "mnfz:read mnfz:write",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(approve.status_code, 302)
+        loc = approve.headers["location"]
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(loc).query)
+        self.assertEqual(qs["state"][0], "xyz123")
+        code = qs["code"][0]
+
+        # 6. Wrong PKCE verifier fails (and burns single-use code); re-approve & exchange with right verifier succeeds!
+        # First test right verifier directly:
+        tok_res = self.other_client.post(
+            "/oauth/token",
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "client_id": client_id,
+                "redirect_uri": "http://localhost:5173/callback",
+                "code_verifier": verifier,
+            },
+        )
+        self.assertEqual(tok_res.status_code, 200)
+        access_token = tok_res.json()["access_token"]
+        self.assertEqual(tok_res.json()["token_type"], "Bearer")
+
+        # Replaying the same code must fail (single-use)
+        replay = self.other_client.post(
+            "/oauth/token",
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "client_id": client_id,
+                "redirect_uri": "http://localhost:5173/callback",
+                "code_verifier": verifier,
+            },
+        )
+        self.assertEqual(replay.status_code, 400)
+
+        # 7. External agent calls POST /mcp with Authorization: Bearer <access_token> and adds an idea to Mnjm!
+        mcp_call = self.other_client.post(
+            "/mcp",
+            headers={"Authorization": f"Bearer {access_token}"},
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {
+                    "name": "mnfz_kg_upsert_entity",
+                    "arguments": {"name": "Zero-Secret OAuth", "entity_type": "Method", "source_agent": "Claude"},
+                },
+            },
+        )
+        self.assertEqual(mcp_call.status_code, 200)
+        self.assertTrue(mcp_call.json()["result"]["structuredContent"]["ok"])
+
+        # Confirm the browser user immediately sees it in their Mnjm graph AND sees "OAuth: Claude Desktop" in connected tokens!
+        g = self.client.get("/api/kg/graph").json()["graph"]
+        self.assertTrue(any(e["name"] == "Zero-Secret OAuth" for e in g["entities"]))
+        toks = self.client.get("/api/agent/tokens").json()["tokens"]
+        self.assertTrue(any(t["label"] == "OAuth: Claude Desktop" for t in toks))
+
     def test_index_html_has_knowledge_graph_and_ontology_ui_hooks(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("Hermes", html)

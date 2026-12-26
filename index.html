@@ -15635,6 +15635,7 @@ async function renderWhatsappConnectModal() {
 
 /* ── Universal 1-Link Agent Gateway & MCP Modal (Claude, Gemini, Codex, Cursor, Muse, Instinct) ── */
 var _cachedGatewayUrl = '';
+var _cachedManualBearer = '';
 var _gwSkipAutoMint = false;
 
 async function openAgentGatewayModal() {
@@ -15661,21 +15662,23 @@ async function createOrRegenerateGatewayLink(regenerate = false) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         _cachedGatewayUrl = data.url || '';
+        const parts = _cachedGatewayUrl.split('/mcp/');
+        _cachedManualBearer = parts.length > 1 ? parts[1] : '';
         setStatus(
             isAr
-                ? (regenerate ? 'تم تحديث رابط بوابة الوكلاء وإلغاء الرابط السابق.' : 'تم إنشاء رابط بوابة وكيل منفذ!')
-                : (regenerate ? 'Created a new Gateway link and revoked the old one.' : 'Your Mnfz Agent Gateway link is ready!'),
+                ? 'تم إنشاء مفتاح إعداد يدوي جديد — استخدمه في إعدادات MCP فقط وليس في المحادثة.'
+                : 'Generated a manual Bearer key — paste only into MCP settings, never into chat.',
             'ok'
         );
         await renderAgentGatewayModal();
     } catch (_) {
-        setStatus(isAr ? 'تعذّر إنشاء رابط البوابة.' : 'Could not create Gateway link.', 'err');
+        setStatus(isAr ? 'تعذّر إنشاء مفتاح الاتصال.' : 'Could not create connection key.', 'err');
     }
 }
 
 async function revokeGatewayToken(tokenId) {
     const isAr = document.documentElement.lang === 'ar';
-    if (!confirm(isAr ? 'إلغاء هذا الرابط؟ ستتوقف الوكلاء الخارجية المرتبطة به فوراً.' : 'Revoke this link? Any external agent using it will lose access immediately.')) return;
+    if (!confirm(isAr ? 'إلغاء هذا الاتصال؟ سيتوقف التطبيق المرتبط به فوراً.' : 'Disconnect this app or key? It will lose access immediately.')) return;
     try {
         await fetch(`/api/agent/tokens/${encodeURIComponent(tokenId)}`, {
             method: 'DELETE',
@@ -15683,8 +15686,9 @@ async function revokeGatewayToken(tokenId) {
             headers: _workspaceHeaders(),
         });
         _cachedGatewayUrl = '';
+        _cachedManualBearer = '';
         _gwSkipAutoMint = true;
-        setStatus(isAr ? 'تم إلغاء رابط البوابة.' : 'Gateway link revoked.', 'ok');
+        setStatus(isAr ? 'تم إلغاء الاتصال.' : 'Disconnected.', 'ok');
         await renderAgentGatewayModal();
     } catch (_) {}
 }
@@ -15693,10 +15697,10 @@ async function renderAgentGatewayModal() {
     const body = document.getElementById('agentGatewayModalBody');
     if (!body) return;
     const isAr = document.documentElement.lang === 'ar';
-    setTxt('agentGatewayModalHeading', isAr ? 'بوابة وكيل منفذ — رابط واحد لكل الوكلاء' : 'Mnfz Agent Gateway — One Link for All Agents');
+    setTxt('agentGatewayModalHeading', isAr ? 'ربط الوكلاء بمنفذ ومنجم' : 'Connect AI Agents to Mnfz & Mnjm');
     setTxt('agentGatewayModalSub', isAr
-        ? 'انسخ هذا الرابط والصقه في Claude أو Gemini أو ChatGPT أو Codex أو Muse ليشاركوا ملاحظاتك وكتبك مباشرة مع منفذ.'
-        : 'Copy one link and paste it into Claude, Gemini, ChatGPT, Codex, Cursor, Muse, or Instinct so they collaborate directly with your Mnfz knowledge base.');
+        ? 'رابط واحد نظيف وآمن — بلا أي مفتاح سري في الرابط. أضفه في إعدادات MCP أو Connectors وسيفتح لك منفذ شاشة موافقة بنقرة واحدة.'
+        : 'One clean, secret-free link. Add it in your AI app’s MCP or Connectors settings and click Allow when Mnfz opens.');
     setTxt('agentGatewayCloseBtn', isAr ? 'إغلاق' : 'Close');
 
     let tokens = [];
@@ -15704,74 +15708,70 @@ async function renderAgentGatewayModal() {
         const res = await fetch('/api/agent/tokens', { credentials: 'same-origin', headers: _workspaceHeaders() });
         if (res.ok) {
             const d = await res.json();
-            tokens = (Array.isArray(d.tokens) ? d.tokens : []).filter(t => t.label === 'Agent Gateway Link');
+            tokens = Array.isArray(d.tokens) ? d.tokens : [];
         }
     } catch (_) {}
 
-    // Auto-mint first link smoothly if none exists yet (unless user just clicked Revoke)
-    if (!tokens.length && !_cachedGatewayUrl && !_gwSkipAutoMint) {
-        try {
-            const res = await fetch('/api/agent/gateway-link?regenerate=false', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: _workspaceHeaders(),
-            });
-            if (res.ok) {
-                const d = await res.json();
-                _cachedGatewayUrl = d.url || '';
-                tokens = [{ id: d.id, label: 'Agent Gateway Link', token_prefix: d.token_prefix }];
-            }
-        } catch (_) {}
-    }
-
-    const linkReady = !!_cachedGatewayUrl;
-    const displayUrl = _cachedGatewayUrl || `${location.origin}/mcp/••••••••••••`;
+    const publicMcpUrl = `${location.origin}/mcp`;
+    const bearerVal = _cachedManualBearer || 'YOUR_MNFZ_KEY';
     const mcpJson = JSON.stringify({
         mcpServers: {
-            mnfz: { url: _cachedGatewayUrl || `${location.origin}/mcp/YOUR_LINK_TOKEN` },
+            mnfz: {
+                url: publicMcpUrl,
+                headers: {
+                    Authorization: `Bearer ${bearerVal}`,
+                },
+            },
         },
     }, null, 2);
 
     const activeListHtml = tokens.length
-        ? tokens.map(t => `
-            <div class="space-doc-row" style="padding:8px 10px">
-                <span style="font-size:12.5px"><strong>${isAr ? 'رابط نشط' : 'Active Gateway Link'}</strong> · <code>${esc(t.token_prefix)}</code></span>
-                <button type="button" class="m3-btn text sm" onclick="revokeGatewayToken('${esc(t.id)}')">${isAr ? 'إلغاء' : 'Revoke'}</button>
-            </div>
-        `).join('')
+        ? `<div class="space-panel" style="padding:12px 14px;gap:8px">
+            <strong style="font-size:12.5px">${isAr ? 'التطبيقات والمفاتيح النشطة' : 'Connected Apps & Keys'}</strong>
+            ${tokens.map(t => `
+                <div class="space-doc-row" style="padding:7px 10px">
+                    <span style="font-size:12.5px"><strong>${esc(t.label || 'Connected App')}</strong> · <code>${esc(t.token_prefix)}</code></span>
+                    <button type="button" class="m3-btn text sm" onclick="revokeGatewayToken('${esc(t.id)}')">${isAr ? 'إلغاء' : 'Revoke'}</button>
+                </div>
+            `).join('')}
+           </div>`
         : '';
 
     body.innerHTML = `
         <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.55">
             <div class="space-panel" style="padding:14px;gap:10px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                    <strong>${isAr ? 'رابط الاتصال المباشر (MCP + URL)' : 'Your Personal Mnfz Agent Link (MCP)'}</strong>
-                    <button type="button" class="m3-btn text sm" id="gwRegenBtn" onclick="createOrRegenerateGatewayLink(true)">${isAr ? 'توليد رابط جديد' : 'Generate new link'}</button>
+                    <strong>${isAr ? 'رابط خادم MCP العام (آمن — بلا مفتاح سري)' : 'Mnfz MCP Server Link (Safe — No Secret Key)'}</strong>
+                    <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e6f4ea;color:#137333">${isAr ? 'تسجيل دخول بنقرة واحدة' : '1-Click OAuth'}</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--m3-surface);border:1.5px solid var(--m3-primary)">
-                    <code id="gwLinkUrlTxt" dir="ltr" style="flex:1;font-size:12px;word-break:break-all;color:var(--m3-text)">${esc(displayUrl)}</code>
-                    ${linkReady
-                        ? `<button type="button" class="m3-btn filled sm" id="gwCopyLinkBtn" onclick="copyTextFeedback(${JSON.stringify(_cachedGatewayUrl)},'Copied Mnfz Gateway link! Paste it into any AI agent.','تم نسخ رابط بوابة منفذ! الصقه في أي وكيل ذكاء اصطناعي.')">${isAr ? 'نسخ الرابط' : 'Copy Link'}</button>`
-                        : `<button type="button" class="m3-btn filled sm" id="gwRevealLinkBtn" onclick="createOrRegenerateGatewayLink(true)">${isAr ? 'إنشاء رابط جديد' : 'Create Link'}</button>`}
+                    <code id="gwLinkUrlTxt" dir="ltr" style="flex:1;font-size:13px;font-weight:600;word-break:break-all;color:var(--m3-text)">${esc(publicMcpUrl)}</code>
+                    <button type="button" class="m3-btn filled sm" id="gwCopyLinkBtn" onclick="copyTextFeedback(${JSON.stringify(publicMcpUrl)},'Copied https://mnfz.tech/mcp — add it in your agent’s MCP / Connectors settings!','تم نسخ الرابط النظيف! أضفه في إعدادات MCP أو Connectors في تطبيقك.')">${isAr ? 'نسخ الرابط' : 'Copy Link'}</button>
                 </div>
-                <div style="font-size:12px;color:var(--m3-sub)">
-                    ${isAr
-                        ? 'أعطِ هذا الرابط لأي وكيل (Claude، Gemini، ChatGPT، Codex، Cursor، Muse) — يستطيع قراءة كتبك والبحث فيها وحفظ أي ملاحظات مباشرة على صفحات الـ PDF داخل منفذ.'
-                        : 'Paste this single link into Claude, Gemini, ChatGPT, Codex, Cursor, Muse, or Instinct. They can read & search your books and pin notes directly onto your PDF pages in Mnfz.'}
+                <div style="font-size:12px;color:var(--m3-sub);display:flex;flex-direction:column;gap:4px">
+                    <div>${isAr ? '<strong>1.</strong> افتح إعدادات <strong>MCP / Connectors</strong> في Claude أو ChatGPT أو Cursor أو Codex (وليس مربع المحادثة).' : '<strong>1.</strong> Open <strong>MCP / Connectors settings</strong> in Claude, ChatGPT, Cursor, or Codex (not a regular chat box).'}</div>
+                    <div>${isAr ? '<strong>2.</strong> الصق <code>' + esc(publicMcpUrl) + '</code> واضغط <strong>Allow</strong> عندما تفتح نافذة منفذ.' : '<strong>2.</strong> Paste <code>' + esc(publicMcpUrl) + '</code> and click <strong>Allow</strong> when Mnfz opens.'}</div>
                 </div>
             </div>
 
-            <details class="space-panel" style="padding:11px 14px">
-                <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--m3-text)">${isAr ? 'إعداد MCP السريع (لـ Claude / Cursor / Codex / Antigravity)' : 'Optional MCP JSON config (for Claude, Cursor, Codex, Antigravity)'}</summary>
-                <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+            ${activeListHtml}
+
+            <details class="space-panel" style="padding:11px 14px" ${_cachedManualBearer ? 'open' : ''}>
+                <summary style="cursor:pointer;font-weight:700;font-size:12.5px;color:var(--m3-text)">${isAr ? 'إعداد يدوي (للتطبيقات التي لا تدعم OAuth بعد)' : 'Manual MCP config (for apps that don’t support 1-click OAuth yet)'}</summary>
+                <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
+                    <div style="font-size:11.5px;padding:7px 10px;border-radius:8px;background:rgba(197,34,31,.08);color:#a50e0e">
+                        ${isAr ? 'تنبيه أمني: الصق الإعداد اليدوي فقط في ملف إعدادات MCP الخاص بتطبيقك — لا ترسل المفتاح أبداً داخل رسالة محادثة.' : 'Security note: paste this config only in your app’s MCP settings file — never paste a key into a chat message.'}
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span style="font-size:12px;color:var(--m3-sub)">${_cachedManualBearer ? (isAr ? 'المفتاح جاهز في الإعداد أدناه.' : 'Key inserted into the header config below.') : (isAr ? 'أنشئ مفتاحاً يدوياً لوضعه في ترويسة Authorization.' : 'Generate a manual key to fill the Authorization header.')}</span>
+                        <button type="button" class="m3-btn tonal sm" id="gwRegenBtn" onclick="createOrRegenerateGatewayLink(true)">${_cachedManualBearer ? (isAr ? 'توليد مفتاح جديد' : 'Rotate key') : (isAr ? 'إنشاء مفتاح يدوي' : 'Generate manual key')}</button>
+                    </div>
                     <pre style="margin:0;padding:9px 11px;border-radius:10px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant);font-size:11.5px;overflow-x:auto" dir="ltr">${esc(mcpJson)}</pre>
                     <div style="display:flex;justify-content:flex-end">
-                        <button type="button" class="m3-btn tonal sm" onclick="copyTextFeedback(${JSON.stringify(mcpJson)},'Copied MCP config JSON.','تم نسخ إعداد MCP.')">${isAr ? 'نسخ الإعداد' : 'Copy MCP JSON'}</button>
+                        <button type="button" class="m3-btn tonal sm" onclick="copyTextFeedback(${JSON.stringify(mcpJson)},'Copied MCP config JSON (for MCP settings file only).','تم نسخ إعداد MCP لملف الإعدادات.')">${isAr ? 'نسخ إعداد MCP' : 'Copy MCP JSON'}</button>
                     </div>
                 </div>
             </details>
-
-            ${activeListHtml ? `<div style="display:flex;flex-direction:column;gap:6px">${activeListHtml}</div>` : ''}
         </div>
     `;
 }
@@ -16389,8 +16389,8 @@ function renderKgModal() {
                     <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/>
                 </svg>
                 <div>
-                    <h2 id="agentGatewayModalHeading">Mnfz Agent Gateway — One Link for All Agents</h2>
-                    <div class="vc-sub" id="agentGatewayModalSub">Copy one link and paste it into Claude, Gemini, ChatGPT, Codex, Cursor, Muse, or Instinct so they collaborate directly with your Mnfz knowledge base.</div>
+                    <h2 id="agentGatewayModalHeading">Connect AI Agents to Mnfz &amp; Mnjm</h2>
+                    <div class="vc-sub" id="agentGatewayModalSub">One clean, secret-free link. Add it in your AI app’s MCP or Connectors settings and click Allow when Mnfz opens.</div>
                 </div>
             </div>
             <button type="button" class="m3-btn sm" onclick="closeAgentGatewayModal()" aria-label="Close">✕</button>
