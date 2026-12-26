@@ -15,7 +15,7 @@ import os
 import modal
 
 # Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
-BUILD_ID = "2026-12-26-option-c-webmcp-mnjm-brief-import"
+BUILD_ID = "2026-12-26-cloud-pdf-sync-across-logins"
 RELEASE = "https://github.com/al-rayis/mnfz/releases/download/desktop-v1.0.0-preview.1"
 APP_DIR = "/app"
 DATA_DIR = "/data"
@@ -240,7 +240,7 @@ def web():
     if APP_DIR not in sys.path:
         sys.path.insert(0, APP_DIR)
 
-    for folder in ("audio_cache", "voice_clones"):
+    for folder in ("audio_cache", "voice_clones", "user_pdfs"):
         vol_path = os.path.join(DATA_DIR, folder)
         app_path = os.path.join(APP_DIR, folder)
         os.makedirs(vol_path, exist_ok=True)
@@ -248,6 +248,7 @@ def web():
             os.symlink(vol_path, app_path)
 
     os.environ["MNFZ_BUILD_ID"] = BUILD_ID
+    os.environ.setdefault("MNFZ_DATA_DIR", DATA_DIR)
     # Public download links for the unsigned desktop previews.
     os.environ.setdefault("MNFZ_MAC_DOWNLOAD_URL", f"{RELEASE}/Mnfz-Apple-Silicon.zip")
     os.environ.setdefault("MNFZ_WINDOWS_DOWNLOAD_URL", f"{RELEASE}/Mnfz-Windows-x64.exe")

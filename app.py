@@ -565,6 +565,30 @@ async def save_user_doc(req: SaveDocRequest, authorization: str | None = Header(
                        req.page_count, req.file_size)
     return {"ok": True}
 
+@app.get("/user/docs/{doc_id}/file")
+async def get_user_doc_file(doc_id: str, request: Request, authorization: str | None = Header(None)):
+    """Download a signed-in user's persisted PDF binary so it reopens cleanly on any browser/device."""
+    owner, _ = _workspace_owner(request, authorization, mint=False)
+    if not owner or not owner.startswith("u:"):
+        raise HTTPException(status_code=401, detail="Sign in required")
+    user_id = int(owner.removeprefix("u:"))
+    pdf_bytes = auth.read_user_pdf_file(user_id, doc_id)
+    if not pdf_bytes:
+        raise HTTPException(status_code=404, detail="Saved PDF file not found in cloud library.")
+    # Also bind this browser session cookie to the PDF render cache immediately
+    existing_sid = _client_sid(request)
+    sid = existing_sid or uuid.uuid4().hex
+    remember_pdf_for_render(doc_id, pdf_bytes, sid)
+    resp = Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Cache-Control": "private, no-store"},
+    )
+    if not existing_sid:
+        _set_sid_cookie(resp, request, sid)
+    return resp
+
+
 @app.delete("/user/docs/{doc_id}")
 async def delete_user_doc_route(doc_id: str, authorization: str | None = Header(None)):
     user = _require_user(authorization)
@@ -3420,6 +3444,12 @@ async def extract_pdf(request: Request, background_tasks: BackgroundTasks,
             auth.save_doc_chapters(effective_owner, doc_id, chapters)
         if pages:
             auth.save_doc_pages_text(effective_owner, doc_id, pages)
+        # Persist PDF binary + library metadata for signed-in accounts (survives logout/login & cross-device!)
+        if effective_owner.startswith("u:"):
+            uid = int(effective_owner.removeprefix("u:"))
+            safe_name = os.path.basename((file.filename or "document.pdf").strip()) or "document.pdf"
+            auth.save_user_pdf_file(uid, doc_id, pdf_bytes)
+            auth.save_user_doc(uid, doc_id, safe_name, len(pages), len(pdf_bytes))
     except Exception:
         pass
 

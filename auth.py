@@ -325,13 +325,87 @@ def verify_app_token(token: str) -> dict | None:
 
 # ── User Docs & Progress ─────────────────────────────────────────────────────
 
+MAX_USER_CLOUD_PDFS = int(os.environ.get("MNFZ_MAX_USER_CLOUD_PDFS", "25"))
+
+
+def _user_pdfs_dir(user_id: int) -> str:
+    base = os.environ.get("MNFZ_DATA_DIR") or _DATA_DIR
+    return os.path.join(base, "user_pdfs", str(int(user_id)))
+
+
+def user_pdf_path(user_id: int, doc_id: str) -> str | None:
+    if not re.fullmatch(r"[0-9a-f]{64}", (doc_id or "").strip()):
+        return None
+    return os.path.join(_user_pdfs_dir(user_id), f"{doc_id.strip()}.pdf")
+
+
+def save_user_pdf_file(user_id: int, doc_id: str, pdf_bytes: bytes) -> bool:
+    """Persist a signed-in user's PDF binary on disk so it survives logout, login, and cross-device sync."""
+    path = user_pdf_path(user_id, doc_id)
+    if not path or not pdf_bytes:
+        return False
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        with open(tmp, "wb") as f:
+            f.write(pdf_bytes)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+    # Keep per-user cloud PDF count within MAX_USER_CLOUD_PDFS (evict oldest files beyond cap)
+    try:
+        d = os.path.dirname(path)
+        files = sorted(
+            (os.path.join(d, fn) for fn in os.listdir(d) if fn.endswith(".pdf")),
+            key=lambda p: os.path.getmtime(p),
+            reverse=True,
+        )
+        for stale in files[MAX_USER_CLOUD_PDFS:]:
+            try:
+                os.remove(stale)
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return True
+
+
+def read_user_pdf_file(user_id: int, doc_id: str) -> bytes | None:
+    path = user_pdf_path(user_id, doc_id)
+    if not path or not os.path.isfile(path):
+        return None
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def delete_user_pdf_file(user_id: int, doc_id: str) -> None:
+    path = user_pdf_path(user_id, doc_id)
+    if path and os.path.isfile(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def save_user_doc(user_id: int, doc_id: str, filename: str,
                   page_count: int = 0, file_size: int = 0):
     conn = get_db()
     try:
         conn.execute(
-            """INSERT OR REPLACE INTO user_docs (user_id, doc_id, filename, page_count, file_size)
-               VALUES (?, ?, ?, ?, ?)""",
+            """INSERT INTO user_docs (user_id, doc_id, filename, page_count, file_size, created_at)
+               VALUES (?, ?, ?, ?, ?, unixepoch())
+               ON CONFLICT(user_id, doc_id) DO UPDATE SET
+                 filename = CASE WHEN excluded.filename != '' THEN excluded.filename ELSE user_docs.filename END,
+                 page_count = CASE WHEN excluded.page_count > 0 THEN excluded.page_count ELSE user_docs.page_count END,
+                 file_size = CASE WHEN excluded.file_size > 0 THEN excluded.file_size ELSE user_docs.file_size END,
+                 created_at = unixepoch()""",
             (user_id, doc_id, filename, page_count, file_size),
         )
         conn.commit()
@@ -342,19 +416,27 @@ def get_user_docs(user_id: int) -> list[dict]:
     conn = get_db()
     try:
         rows = conn.execute(
-            """SELECT d.*, p.current_page, p.scroll_offset
+            """SELECT d.*, p.current_page, p.scroll_offset,
+                      (SELECT COUNT(*) FROM anchored_notes n
+                       WHERE n.owner_key = ? AND n.doc_id = d.doc_id) AS note_count
                FROM user_docs d
                LEFT JOIN reading_progress p ON d.user_id = p.user_id AND d.doc_id = p.doc_id
                WHERE d.user_id = ?
                ORDER BY d.created_at DESC""",
-            (user_id,),
+            (f"u:{int(user_id)}", user_id),
         ).fetchall()
-        return [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            item = dict(r)
+            p = user_pdf_path(user_id, item.get("doc_id") or "")
+            item["has_file"] = bool(p and os.path.isfile(p))
+            out.append(item)
+        return out
     finally:
         conn.close()
 
 def delete_user_doc(user_id: int, doc_id: str):
-    """Remove a document and its reading progress for a user."""
+    """Remove a document, its saved PDF binary, and its reading progress for a user."""
     conn = get_db()
     try:
         conn.execute(
@@ -368,6 +450,7 @@ def delete_user_doc(user_id: int, doc_id: str):
         conn.commit()
     finally:
         conn.close()
+    delete_user_pdf_file(user_id, doc_id)
 
 def save_reading_progress(user_id: int, doc_id: str,
                           current_page: int, scroll_offset: float = 0):

@@ -6652,12 +6652,65 @@ async function trimLibrary() {
 }
 
 async function refreshLibrary() {
+    let localItems = [];
     try {
-        libraryItems = await listLibraryMeta();
+        localItems = await listLibraryMeta();
     } catch (err) {
         console.warn('Library unavailable:', err);
-        libraryItems = [];
+        localItems = [];
     }
+    if (!isDesktop && isSignedIn()) {
+        try {
+            const res = await authFetch('/user/docs');
+            if (res.ok) {
+                const data = await res.json();
+                const cloudDocs = Array.isArray(data.docs) ? data.docs : [];
+                const byKey = new Map();
+                for (const it of localItems) {
+                    if (it.serverDocId) byKey.set(it.serverDocId, it);
+                    if (it.id) byKey.set(it.id, it);
+                }
+                for (const cd of cloudDocs) {
+                    const cid = cd.doc_id || '';
+                    if (!cid) continue;
+                    const existing = byKey.get(cid);
+                    if (existing) {
+                        existing.cloudSynced = true;
+                        existing.serverDocId = existing.serverDocId || cid;
+                        existing.hasFile = !!cd.has_file;
+                        existing.noteCount = Number(cd.note_count || 0);
+                        if (cd.current_page && (!existing.progressPage || cd.current_page > existing.progressPage)) {
+                            existing.progressPage = cd.current_page;
+                        }
+                    } else if (cd.has_file) {
+                        const fn = cd.filename || 'Saved PDF.pdf';
+                        localItems.push({
+                            id: cid,
+                            serverDocId: cid,
+                            fileName: fn,
+                            fileSize: Number(cd.file_size || 0),
+                            totalPages: Number(cd.page_count || 0),
+                            progressPage: Number(cd.current_page || 1),
+                            progressWordIdx: 0,
+                            excerpt: '',
+                            thumb: '',
+                            rtl: looksRTL(fn),
+                            lastOpened: (Number(cd.created_at || 0) * 1000) || Date.now(),
+                            openedCount: 1,
+                            cloudOnly: true,
+                            cloudSynced: true,
+                            hasFile: true,
+                            noteCount: Number(cd.note_count || 0),
+                        });
+                    }
+                }
+                localItems.sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
+            }
+        } catch (err) {
+            console.warn('Cloud library sync unavailable:', err);
+        }
+    }
+    libraryItems = localItems;
     renderLibraryHome();
 }
 
@@ -6672,7 +6725,8 @@ async function deleteLibraryItem(id, ev) {
 
     // Best-effort server delete (won't block the local removal if it fails).
     if (isSignedIn()) {
-        authFetch('/user/docs/' + encodeURIComponent(id), { method: 'DELETE' }).catch(() => {});
+        const cloudId = (item && item.serverDocId) || id;
+        authFetch('/user/docs/' + encodeURIComponent(cloudId), { method: 'DELETE' }).catch(() => {});
     }
     try {
         await deleteLibraryEntry(id);
@@ -7126,11 +7180,31 @@ async function openLibraryItem(id, resumeAfterLoad = false) {
         return;
     }
     try {
-        const meta = await getLibraryMeta(id);
-        const blob = await getLibraryBlob(id);
+        const isAr = document.documentElement.lang === 'ar';
+        let meta = await getLibraryMeta(id);
+        let blob = await getLibraryBlob(id);
+        if ((!meta || !blob || !blob.size) && isSignedIn()) {
+            const listItem = libraryItems.find(it => it.id === id || it.serverDocId === id);
+            const cloudId = (listItem && (listItem.serverDocId || listItem.id)) || id;
+            if (/^[0-9a-f]{64}$/i.test(cloudId)) {
+                setStatus(isAr ? 'جارٍ تحميل كتابك المحفوظ من سحابة منفذ…' : 'Downloading your saved PDF from Mnfz cloud…', 'busy');
+                const resp = await authFetch('/user/docs/' + encodeURIComponent(cloudId) + '/file');
+                if (resp.ok) {
+                    blob = await resp.blob();
+                    meta = listItem || {
+                        id: cloudId,
+                        serverDocId: cloudId,
+                        fileName: 'document.pdf',
+                        fileSize: blob.size,
+                        progressPage: 1,
+                        progressWordIdx: 0,
+                    };
+                }
+            }
+        }
         if (!meta || !blob || !blob.size) {
             try { await deleteLibraryEntry(id); } catch (_) {}
-            setStatus('الملف المحفوظ تالف — الرجاء فتحه من جهازك مرة أخرى.', 'err');
+            setStatus(isAr ? 'الملف المحفوظ غير متاح محلياً — الرجاء فتحه مرة أخرى.' : 'Saved PDF unavailable — please upload it again.', 'err');
             await refreshLibrary();
             showLibraryHome();
             return;
@@ -7140,7 +7214,7 @@ async function openLibraryItem(id, resumeAfterLoad = false) {
             lastModified: meta.lastModified || Date.now(),
         });
         await loadPDF(file, {
-            docId: id,
+            docId: meta.serverDocId || id,
             meta,
             initialPage: meta.progressPage || 1,
             resumeAfterLoad,
@@ -8420,6 +8494,7 @@ async function loadPDF(explicitFile, options = {}) {
         uploadBarSet(1);
 
         serverPdfDocId = data.doc_id || '';
+        if (serverPdfDocId) currentDocId = serverPdfDocId;
         window.currentDocChapters = Array.isArray(data.chapters) ? data.chapters : [];
         if (currentDocId && window.currentDocChapters.length && typeof syncDocChaptersToServer === 'function') {
             syncDocChaptersToServer(currentDocId, window.currentDocChapters);
@@ -8454,6 +8529,9 @@ async function loadPDF(explicitFile, options = {}) {
         pinVisiblePage(initialPage, 1800);
         showReaderView();
         triggerReaderStartAnimation(initialPage);
+        if (typeof pullAndMergeServerNotes === 'function' && (serverPdfDocId || currentDocId)) {
+            pullAndMergeServerNotes(serverPdfDocId || currentDocId);
+        }
         if (typeof recordStatDocOpened === 'function') recordStatDocOpened(currentDocId, initialPage);
         updateReaderScrollProgress();
         requestAnimationFrame(() => scrollToPage(initialPage));
@@ -10152,17 +10230,18 @@ function authFetch(url, options = {}) {
 
 function syncUserDocs() {
     if (!isSignedIn()) return;
-    // Save current doc if loaded
-    const items = JSON.parse(localStorage.getItem('fileLibrary') || '[]');
+    const items = Array.isArray(libraryItems) ? libraryItems : [];
     items.forEach(item => {
+        const did = item.serverDocId || item.id || '';
+        if (!did) return;
         authFetch('/user/docs', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                doc_id: item.docId || item.id || '',
-                filename: item.name || item.title || 'Untitled',
-                page_count: item.pages || 0,
-                file_size: item.size || 0
+                doc_id: did,
+                filename: item.fileName || item.name || item.title || 'Untitled',
+                page_count: item.totalPages || item.pages || 0,
+                file_size: item.fileSize || item.size || 0
             })
         }).catch(() => {});
     });
@@ -14489,18 +14568,19 @@ async function syncDocChaptersToServer(docId, chapters) {
 }
 
 async function syncStickyNotesToServer(docId) {
-    if (!docId || !Array.isArray(stickyNotes)) return;
+    const canonId = serverPdfDocId || docId;
+    if (!canonId || !Array.isArray(stickyNotes)) return;
     try {
         const res = await fetch('/api/notes/sync', {
             method: 'POST',
             credentials: 'same-origin',
             headers: _workspaceHeaders(),
             body: JSON.stringify({
-                doc_id: docId,
+                doc_id: canonId,
                 space_id: _activeSpaceId || '',
                 notes: stickyNotes.map(n => ({
                     id: n.id,
-                    doc_id: docId,
+                    doc_id: canonId,
                     space_id: n.space_id || _activeSpaceId || '',
                     page: Number(n.page || 1),
                     chapter_hint: n.chapter_hint || '',
@@ -14517,7 +14597,7 @@ async function syncStickyNotesToServer(docId) {
         });
         if (!res.ok) return;
         const data = await res.json();
-        if (Array.isArray(data.notes) && docId === currentDocId) {
+        if (Array.isArray(data.notes) && canonId === (serverPdfDocId || currentDocId)) {
             _mergeServerNotesIntoLocal(data.notes);
         }
     } catch (_) {}

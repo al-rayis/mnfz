@@ -498,6 +498,76 @@ class TestKnowledgeGraphAndOntology(unittest.TestCase):
         toks = self.client.get("/api/agent/tokens").json()["tokens"]
         self.assertTrue(any(t["label"] == "Paired: Instinct Agent" for t in toks))
 
+    def test_signed_in_pdf_and_notes_persist_across_logout_and_fresh_browser_login(self):
+        old_data_dir = os.environ.get("MNFZ_DATA_DIR")
+        os.environ["MNFZ_DATA_DIR"] = self._tmp.name
+        try:
+            # Create two separate Google accounts
+            u1 = auth.get_or_create_user({"sub": "google_sub_1", "email": "reader1@example.com", "name": "Reader One"})
+            u2 = auth.get_or_create_user({"sub": "google_sub_2", "email": "reader2@example.com", "name": "Reader Two"})
+            jwt1 = auth.create_app_token(u1)
+            jwt2 = auth.create_app_token(u2)
+            h1 = {"Authorization": f"Bearer {jwt1}"}
+            h2 = {"Authorization": f"Bearer {jwt2}"}
+
+            # 1. Agent signs into Account 1 in Browser A, uploads thesis.pdf + adds a note on page 2
+            browser_a = TestClient(mnfz_app.app)
+            pdf_bytes = _make_sample_thesis_pdf()
+            ext = browser_a.post(
+                "/extract",
+                headers=h1,
+                files={"file": ("thesis.pdf", pdf_bytes, "application/pdf")},
+            )
+            self.assertEqual(ext.status_code, 200)
+            doc_id = ext.json()["doc_id"]
+
+            sync_res = browser_a.post(
+                "/api/notes/sync",
+                headers=h1,
+                json={
+                    "doc_id": doc_id,
+                    "notes": [{"id": "n_agent_1", "doc_id": doc_id, "page": 2, "text": "Key ORAFT insight from agent", "source": "agent"}],
+                },
+            )
+            self.assertEqual(sync_res.status_code, 200)
+
+            # 2. Agent logs out; User logs into Account 1 in a completely fresh Browser B (zero cookies!)
+            browser_b = TestClient(mnfz_app.app)
+            docs_res = browser_b.get("/user/docs", headers=h1)
+            self.assertEqual(docs_res.status_code, 200)
+            docs = docs_res.json()["docs"]
+            self.assertEqual(len(docs), 1)
+            self.assertEqual(docs[0]["doc_id"], doc_id)
+            self.assertEqual(docs[0]["filename"], "thesis.pdf")
+            self.assertTrue(docs[0]["has_file"])
+            self.assertEqual(docs[0]["note_count"], 1)
+
+            # 3. Browser B downloads the saved PDF file cleanly & verifies exact bytes
+            file_res = browser_b.get(f"/user/docs/{doc_id}/file", headers=h1)
+            self.assertEqual(file_res.status_code, 200)
+            self.assertEqual(file_res.headers["content-type"], "application/pdf")
+            self.assertEqual(file_res.content, pdf_bytes)
+
+            # 4. Browser B sees the agent's note on page 2!
+            notes_res = browser_b.get(f"/api/notes?doc_id={doc_id}", headers=h1)
+            self.assertEqual(notes_res.status_code, 200)
+            self.assertTrue(any(n["page"] == 2 and "ORAFT insight" in n["text"] for n in notes_res.json()["notes"]))
+
+            # 5. Strict privacy isolation: Account 2 cannot download Account 1's PDF
+            other_res = browser_b.get(f"/user/docs/{doc_id}/file", headers=h2)
+            self.assertEqual(other_res.status_code, 404)
+
+            # 6. Deleting the doc removes both DB row and stored PDF binary
+            del_res = browser_b.delete(f"/user/docs/{doc_id}", headers=h1)
+            self.assertEqual(del_res.status_code, 200)
+            self.assertEqual(browser_b.get(f"/user/docs/{doc_id}/file", headers=h1).status_code, 404)
+            self.assertEqual(len(browser_b.get("/user/docs", headers=h1).json()["docs"]), 0)
+        finally:
+            if old_data_dir is None:
+                os.environ.pop("MNFZ_DATA_DIR", None)
+            else:
+                os.environ["MNFZ_DATA_DIR"] = old_data_dir
+
     def test_mnjm_brief_export_universal_import_and_standalone_page(self):
         # 1. Upload a PDF so page-anchored notes from pasted chat replies can land on exact pages
         ext = self.client.post("/extract", files={"file": ("thesis.pdf", _make_sample_thesis_pdf(), "application/pdf")})
