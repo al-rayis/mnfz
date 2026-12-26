@@ -434,13 +434,16 @@ class TestKnowledgeGraphAndOntology(unittest.TestCase):
     def test_universal_connect_prompt_and_device_pairing_flow(self):
         import re
 
-        # 1. Agent visits /connect (zero secrets!) and reads self-onboarding prompt
+        # 1. Agent visits /connect (zero secrets, neutral docs, no hardcoded vendor app lists!)
         conn_res = self.other_client.get("/connect")
         self.assertEqual(conn_res.status_code, 200)
         self.assertIn("/api/agent/pair/start", conn_res.text)
         self.assertIn("/api/agent/pair/poll", conn_res.text)
         self.assertIn("Mnjm", conn_res.text)
         self.assertNotIn("mnfz_pat_", conn_res.text)
+        self.assertNotIn("Hello AI Agent", conn_res.text)
+        for brand in ("Claude", "ChatGPT", "Cursor", "Codex", "Antigravity"):
+            self.assertNotIn(brand, conn_res.text)
 
         # 2. Agent calls POST /api/agent/pair/start -> receives private device_code + safe verification_url
         start = self.other_client.post("/api/agent/pair/start", json={"agent_name": "Instinct Agent"})

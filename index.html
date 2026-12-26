@@ -15633,7 +15633,7 @@ async function renderWhatsappConnectModal() {
     `;
 }
 
-/* ── Universal 1-Link Agent Gateway & MCP Modal (Claude, Gemini, Codex, Cursor, Muse, Instinct) ── */
+/* ── Universal Agent Gateway & MCP Modal (any AI assistant or MCP client) ── */
 var _cachedGatewayUrl = '';
 var _cachedManualBearer = '';
 var _gwSkipAutoMint = false;
@@ -15714,6 +15714,9 @@ async function renderAgentGatewayModal() {
 
     const connectUrl = `${location.origin}/connect`;
     const publicMcpUrl = `${location.origin}/mcp`;
+    const readyPrompt = isAr
+        ? `اتصل بمساحة عملي في منفذ ومنجم باستخدام التوثيق في ${connectUrl} (رابط MCP: ${publicMcpUrl}). ابدأ الاقتران أو OAuth وأعطني رابط الموافقة.`
+        : `Connect yourself to my Mnfz & Mnjm workspace using the docs at ${connectUrl} (MCP server: ${publicMcpUrl}). Start device pairing or MCP OAuth and give me the approval link.`;
     const bearerVal = _cachedManualBearer || 'YOUR_MNFZ_KEY';
     const mcpJson = JSON.stringify({
         mcpServers: {
@@ -15747,11 +15750,15 @@ async function renderAgentGatewayModal() {
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--m3-surface);border:1.5px solid var(--m3-primary)">
                     <code id="gwLinkUrlTxt" dir="ltr" style="flex:1;font-size:13px;font-weight:600;word-break:break-all;color:var(--m3-text)">${esc(connectUrl)}</code>
-                    <button type="button" class="m3-btn filled sm" id="gwCopyLinkBtn" onclick="copyTextFeedback(${JSON.stringify(connectUrl)},'Copied https://mnfz.tech/connect — paste it to any AI agent!','تم نسخ الرابط! أرسله لأي وكيل ذكاء اصطناعي.')">${isAr ? 'نسخ الرابط' : 'Copy Link'}</button>
+                    <button type="button" class="m3-btn filled sm" id="gwCopyLinkBtn" onclick="copyTextFeedback(${JSON.stringify(connectUrl)},'Copied https://mnfz.tech/connect!','تم نسخ الرابط!')">${isAr ? 'نسخ الرابط' : 'Copy Link'}</button>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 11px;border-radius:10px;background:var(--m3-surface-container-low)">
+                    <span style="font-size:12px;color:var(--m3-sub);flex:1">${isAr ? 'ملاحظة: الوكلاء الآمنون لا ينفّذون أوامر من صفحة ويب — اطلب منهم الربط بنفسك (أو انسخ الرسالة الجاهزة).' : 'Tip: safe agents only connect when you ask them directly (not from a webpage). Copy the ready message below:'}</span>
+                    <button type="button" class="m3-btn tonal sm" id="gwCopyPromptBtn" onclick="copyTextFeedback(${JSON.stringify(readyPrompt)},'Copied ready message — paste it into any agent!','تم نسخ الرسالة الجاهزة — الصقها في أي وكيل!')">${isAr ? 'نسخ رسالة جاهزة' : 'Copy Ready Message'}</button>
                 </div>
                 <div style="font-size:12px;color:var(--m3-sub);display:flex;flex-direction:column;gap:4px">
-                    <div>${isAr ? '<strong>1.</strong> الصق هذا الرابط في محادثة أي وكيل — سيقرأ التعليمات تلقائياً ويفهم كيف يتصل بمنفذ ومنجم.' : '<strong>1.</strong> Paste this link into any AI agent — it reads Mnfz’s instructions automatically.'}</div>
-                    <div>${isAr ? '<strong>2.</strong> سيعطيك الوكيل رابط موافقة قصير (<code>mnfz.tech/pair/…</code>) — اضغط <strong>Allow</strong> فيتصل مباشرة دون نسخ أي مفتاح سري.' : '<strong>2.</strong> Your agent replies with a short approval link (<code>mnfz.tech/pair/…</code>) — click <strong>Allow</strong> and it connects privately.'}</div>
+                    <div>${isAr ? '<strong>1.</strong> أرسل الرسالة أو الرابط لأي وكيل ذكاء اصطناعي.' : '<strong>1.</strong> Send the ready message (or link) to any AI agent.'}</div>
+                    <div>${isAr ? '<strong>2.</strong> افتح رابط الموافقة الذي يعطيك إياه الوكيل واضغط <strong>Allow</strong> — بلا أي مفتاح سري في المحادثة.' : '<strong>2.</strong> Open the approval link your agent gives you and click <strong>Allow</strong> — zero secrets in chat.'}</div>
                 </div>
             </div>
 
