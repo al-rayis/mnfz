@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Mnfz — Read Aloud</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="hdr">
+    <div class="brand">
+      <span class="dot" aria-hidden="true"></span>
+      <strong>Mnfz</strong>
+      <span class="tag">Web Reader</span>
+    </div>
+    <a class="open-link" href="https://mnfz.tech" target="_blank" rel="noopener">mnfz.tech ↗</a>
+  </header>
+
+  <section class="actions">
+    <button type="button" class="btn primary" id="readPageBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      <span>Read this page</span>
+    </button>
+    <div class="row">
+      <button type="button" class="btn tonal" id="readSelBtn">Read selection</button>
+      <button type="button" class="btn outline" id="stopBtn">Stop</button>
+    </div>
+    <div class="status" id="statusMsg" role="status">Ready · English &amp; Arabic auto-detected</div>
+  </section>
+
+  <section class="card">
+    <div class="field">
+      <label for="speedRange">Reading speed <strong id="speedVal">1×</strong></label>
+      <input type="range" id="speedRange" min="0.75" max="2.0" step="0.05" value="1.0">
+    </div>
+
+    <div class="field">
+      <label for="enVoiceSel">English voice</label>
+      <select id="enVoiceSel">
+        <option value="piper|en_US-lessac-medium">Lessac (English · Fast)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="arVoiceSel">Arabic voice (العربية)</label>
+      <select id="arVoiceSel">
+        <option value="piper|ar_JO-kareem-medium">Kareem (Arabic · Fast)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="serverSel">Mnfz Server</label>
+      <select id="serverSel">
+        <option value="https://mnfz.tech">Mnfz Cloud (mnfz.tech)</option>
+        <option value="http://127.0.0.1:8001">Local Mnfz Desktop (Offline)</option>
+      </select>
+    </div>
+
+    <label class="toggle">
+      <input type="checkbox" id="selPillChk" checked>
+      <span>Show “Read with Mnfz” button on text selection</span>
+    </label>
+  </section>
+
+  <script src="popup.js"></script>
+</body>
+</html>
