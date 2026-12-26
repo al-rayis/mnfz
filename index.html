@@ -9068,6 +9068,7 @@ function loadSavedProgress() {
 }
 
 function showToast(saved) {
+    if (!saved || Number(saved.page) <= 1) return;   // nothing to resume, and nothing to cover
     savedProgress = saved;
     const isAr = document.documentElement.lang === 'ar';
     document.getElementById('toastMsg').textContent = isAr
@@ -10225,10 +10226,13 @@ function loadUserPreferences() {
     authFetch('/user/preferences')
         .then(r => r.json())
         .then(d => {
-            if (d.preferences) {
+            // A row with no user_id is only the server's defaults: keep this device's choices.
+            if (d.preferences && d.preferences.user_id) {
                 const p = d.preferences;
                 if (p.theme && p.theme !== (document.documentElement.getAttribute('data-theme') || 'light')) {
                     document.documentElement.setAttribute('data-theme', p.theme);
+                    if (p.theme === 'dark') document.documentElement.setAttribute('data-paper', '');
+                    localStorage.setItem('mnfz-m3-theme', p.theme);
                 }
                 if (p.voice) localStorage.setItem('mnfz_voice', p.voice);
                 if (p.engine) localStorage.setItem('mnfz_engine', p.engine);

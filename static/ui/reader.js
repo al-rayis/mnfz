@@ -438,6 +438,7 @@ function paper(name) {
     document.documentElement.setAttribute('data-theme', name === 'dark' ? 'dark' : 'light');
     document.documentElement.setAttribute('data-paper', name === 'warm' ? 'warm' : '');
     try { localStorage.setItem('mnfz-m3-theme', name === 'dark' ? 'dark' : 'light'); localStorage.setItem('mnfz-paper', name === 'warm' ? 'warm' : ''); } catch (_) {}
+    saveUserPreferences();
 }
 function setZoom(value) {
     zoom = Math.max(0.8, Math.min(2.5, Math.round(value * 100) / 100));

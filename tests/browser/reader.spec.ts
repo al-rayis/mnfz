@@ -96,6 +96,7 @@ for (const [width, height, lang, theme] of [[320, 568, 'en', 'light'], [390, 844
     await page.setViewportSize({ width, height });
     const { errors, doc } = await book(page, 'bilingual-220.pdf', `tabs-${width}-${browserName}`, (n) => (n < 3 ? [3, 5] : []), lang, theme);
     await expect(page.locator('.note-tab').first()).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     expect(await overlaps(page, '.note-tab')).toMatchObject({ eachOther: 0, onPages: 0 });
     await noOverflow(page);
     await page.locator('.note-tab').first().click();
