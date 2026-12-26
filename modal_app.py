@@ -15,7 +15,7 @@ import os
 import modal
 
 # Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
-BUILD_ID = "2026-12-26-small-screen-mini-pill-max-content"
+BUILD_ID = "2026-12-26-chrome-extension-mv3"
 RELEASE = "https://github.com/al-rayis/mnfz/releases/download/desktop-v1.0.0-preview.1"
 APP_DIR = "/app"
 DATA_DIR = "/data"
@@ -50,6 +50,7 @@ web_image = (
     )
     .add_local_dir("third_party", remote_path=f"{APP_DIR}/third_party")
     .add_local_dir("static", remote_path=f"{APP_DIR}/static")
+    .add_local_dir("chrome-extension", remote_path=f"{APP_DIR}/chrome-extension")
     .add_local_file("app.py", remote_path=f"{APP_DIR}/app.py")
     .add_local_file("auth.py", remote_path=f"{APP_DIR}/auth.py")
     .add_local_file("azure_voice.py", remote_path=f"{APP_DIR}/azure_voice.py")

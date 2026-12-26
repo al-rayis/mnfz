@@ -511,6 +511,32 @@ def download_desktop():
     return desktop_asset("mac") or RedirectResponse("/desktop", status_code=302)
 
 
+@app.get("/chrome-extension.zip")
+def download_chrome_extension_zip():
+    """Package and serve the Manifest V3 Mnfz Chrome extension as a ready-to-load ZIP."""
+    import io
+    import zipfile
+    from pathlib import Path
+
+    ext_dir = Path(__file__).resolve().parent / "chrome-extension"
+    if not ext_dir.is_dir():
+        raise HTTPException(status_code=404, detail="Chrome extension not found")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for p in sorted(ext_dir.rglob("*")):
+            if p.is_file() and not p.name.startswith("."):
+                zf.write(p, arcname=f"mnfz-chrome-extension/{p.relative_to(ext_dir).as_posix()}")
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="mnfz-chrome-extension.zip"',
+            "Cache-Control": "no-store, max-age=0",
+        },
+    )
+
+
 @app.get("/install.sh")
 def mac_install_script():
     url = os.environ.get("MNFZ_MAC_DOWNLOAD_URL", "").strip()
