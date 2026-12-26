@@ -201,6 +201,12 @@ python -m unittest discover -s tests
 
 ---
 
+## Connecting an assistant
+
+One entry, "Connect an Assistant" (ربط مساعد). Assistants use OAuth over MCP (`https://mnfz.tech/mcp`), private device
+pairing over HTTP, a browser session, or a text brief you copy and import. The reader picks the books and permissions,
+assistant marks are suggestions until verified, and access can be removed at any time. Addresses never contain a secret.
+
 ## Keyboard Shortcuts
 
 | Key | Action |

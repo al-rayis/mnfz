@@ -1094,3 +1094,30 @@ the request became: move Mnfz to Cloudflare. Then: upgrade to
 `DEVLOG.md`; added `wrangler.jsonc`, `worker/index.ts`,
 `worker/migrations/0001_waitlist.sql`, `package.json`, `package-lock.json`,
 `tsconfig.json`. Not committed.
+
+---
+
+## Session 24: Calm reader redesign (2026-12-26)
+
+Plan: `plans/MNFZ_UX_AND_HARNESS_PLAN.md` (option A for all five decisions). Release notes: `docs/RELEASE_CALM_READER.md`.
+
+**Built**
+- Home: one composer, one menu, Connect an Assistant.
+- Reader: server passage anchors, margin notes with grouping and leader lines, note sheet, Go to panel, touch selection
+  and pinch zoom, warm paper, bounded page memory.
+- Assistants: 15 tools behind MCP and HTTP, scoped expiring grants, proposals only, reader review.
+- Sync: outbox with retry, conflict copies, drawings, save states, volume commit before acknowledgement.
+- Arabic for older screens (`static/ui/i18n.js`), audited by `tests/browser/audit.spec.ts`.
+
+**Bugs fixed that existed before**
+- A 26th saved book silently deleted the oldest one.
+- Voice memos were shared between accounts on one browser.
+- The Arabic voice script was never selected.
+- The desktop app could not save notes (it had no database).
+
+**Pitfalls learned**
+- Automatic background saves must not show "Saved" while a user change is still waiting.
+- The reader header auto-hides for mouse users; tests must hover the top edge.
+
+**Not verified at release:** physical phones and tablets, Modal cost under load, signed desktop installers, an
+independent review (waived by the owner).

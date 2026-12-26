@@ -96,6 +96,23 @@ cd /Users/rayis/SimpleTTS
 .venv311/bin/python -m unittest discover -s tests
 ```
 
+### Before a release that changes the database
+```bash
+B=~/mnfz-backups/predeploy-$(date +%Y%m%d-%H%M%S); umask 077; mkdir -p $B
+/opt/homebrew/bin/modal volume get mnfz-data mnfz_users.db $B/mnfz_users.db     # also -wal / -shm if listed
+/opt/homebrew/bin/modal app history mnfz | head -5                              # note the running version
+```
+Rehearse on a copy: `python -m migrations migrate <copy.db>`. Migrations are additive and leave `<db>.pre-vN.bak`.
+
+### Rollback
+- Code: `/opt/homebrew/bin/modal app rollback mnfz <version>`. Version 72 (commit `a419b91`) is the last one before the
+  redesign. Older code restores secret links and deletes the oldest PDF past 25 books, so prefer a fix forward.
+- Switches, without new code (add to the `mnfz-secrets` secret and redeploy): `MNFZ_FEATURE_SUGGEST=0` pauses
+  assistant writes, `MNFZ_FEATURE_MARGINS=0` gives the plain notes list, `MNFZ_FEATURE_FOLLOW=1` enables Follow.
+
+### Durability
+On Modal, `durability.py` commits the volume before a write is acknowledged. Keep it installed in `modal_app.py`.
+
 ### Deploy to Modal (Production)
 > **Critical Modal Gotcha:** When you only edit mounted files (`index.html`, `voice_studio.html`, `static/*`), Modal can report `Deployment skipped: no changes detected!` and keep serving old containers. **Always bump `BUILD_ID` at the top of `modal_app.py`** before deploying!
 
