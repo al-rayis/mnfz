@@ -2142,3 +2142,321 @@ def poll_agent_pairing(device_code: str) -> dict:
         "token_type": "Bearer",
         "agent_name": agent_name,
     }
+
+
+# ── Compact Mnjm Brief Export & Universal Chat-Reply Importer ────────────────
+
+def export_mnjm_brief(
+    owner_key: str,
+    query: str = "",
+    space_id: str = "",
+    doc_id: str = "",
+    limit: int = 25,
+) -> dict:
+    """Build a compact, token-saving Markdown brief of the user's Mnjm graph & active docs for any chat AI."""
+    ont = get_kg_ontology(owner_key, space_id=space_id)
+    sub = query_kg_subgraph(owner_key, query=query, space_id=space_id, doc_id=doc_id, hops=2, limit=limit)
+    docs = list_owner_docs_summary(owner_key)[:10]
+    notes = list_anchored_notes(owner_key, doc_id=doc_id, space_id=space_id)[:8]
+
+    ents = sub.get("entities") or []
+    edges = sub.get("edges") or []
+    name_by_id = {e["id"]: e["name"] for e in ents}
+
+    lines = [
+        "# Mnjm Context Brief (from Mnfz)",
+        "",
+        f"- **Categories:** {', '.join(ont['entity_types'])}",
+        f"- **Relations:** {', '.join(ont['relation_types'])}",
+        f"- **Rule:** {ont['governance_note']}",
+    ]
+    if docs:
+        lines.append("")
+        lines.append("## Active Documents")
+        for d in docs:
+            title = d.get("filename") or d["doc_id"]
+            lines.append(f"- {title} (`doc_id: {d['doc_id']}`, {d.get('total_pages', 0)} pages)")
+
+    lines.append("")
+    lines.append(f"## Mnjm Ideas ({len(ents)} shown of {sub.get('total_entities', len(ents))})")
+    if ents:
+        for e in ents:
+            al = f" [aka: {', '.join(e['aliases'])}]" if e.get("aliases") else ""
+            pg = f" (p. {e['page']})" if e.get("page") else ""
+            sm = f": {e['summary']}" if e.get("summary") else ""
+            lines.append(f"- [{e['type']}] {e['name']}{al}{sm}{pg}")
+    else:
+        lines.append("- (No ideas recorded in Mnjm yet)")
+
+    if edges:
+        lines.append("")
+        lines.append(f"## Connections ({len(edges)})")
+        for ed in edges:
+            fn = name_by_id.get(ed["from_id"], ed["from_id"])
+            tn = name_by_id.get(ed["to_id"], ed["to_id"])
+            ev = f" — {ed['evidence']}" if ed.get("evidence") else ""
+            lines.append(f"- {fn} -> {ed['relation']} -> {tn}{ev}")
+
+    if notes:
+        lines.append("")
+        lines.append(f"## Recent Page Notes ({len(notes)})")
+        for n in notes:
+            ch = f" / {n['chapter_hint']}" if n.get("chapter_hint") else ""
+            lines.append(f"- Note (p. {n['page']}{ch}): {n['text'][:200]}")
+
+    lines.extend([
+        "",
+        "---",
+        "When replying with new ideas to save back into Mnjm, you can include lines like:",
+        "- [Concept] Idea Name: Short summary (p. 6)",
+        "- Idea A -> SUPPORTS -> Idea B (short reason)",
+        "- Note (p. 6): Important takeaway to pin on page 6",
+    ])
+    md = "\n".join(lines)
+    approx_tokens = max(1, (len(md) + 3) // 4)
+    return {
+        "brief_markdown": md,
+        "approx_tokens": approx_tokens,
+        "entity_count": len(ents),
+        "edge_count": len(edges),
+        "note_count": len(notes),
+    }
+
+
+_IMP_ENTITY_RE = re.compile(
+    r"^\s*(?:[-*•]\s*)?\[([A-Za-z0-9_\u0600-\u06FF -]{2,40})\]\s*((?:[^:\n—–|\[]|\[aka:[^\]]*\])+?)(?:\s*[:—–-]\s*(.+?))?\s*$",
+    re.IGNORECASE,
+)
+_IMP_EDGE_RE = re.compile(
+    r"^\s*(?:[-*•]\s*)?(.+?)\s*(?:->|-->|—|--\[)\s*([A-Za-z0-9_]+)\s*(?:->|-->|→|\]-->|\]->)\s*(.+?)\s*$"
+)
+_IMP_NOTE_RE = re.compile(
+    r"^\s*(?:[-*•]\s*)?(?:Note|ملاحظة)\s*(?:\(\s*(?:p\.?|page|ص|صفحة)\s*([0-9٠-٩]+)\s*\)|\[\s*(?:p\.?|page|ص|صفحة)\s*([0-9٠-٩]+)\s*\])\s*[:—–-]\s*(.+?)\s*$",
+    re.IGNORECASE,
+)
+_IMP_PAGE_TRAIL_RE = re.compile(r"\(\s*(?:p\.?|page|ص|صفحة)\s*([0-9٠-٩]+)\s*\)\s*$", re.IGNORECASE)
+
+
+def _extract_trailing_page(txt: str) -> tuple[str, int | None]:
+    m = _IMP_PAGE_TRAIL_RE.search(txt or "")
+    if not m:
+        return (txt or "").strip(), None
+    pg_str = m.group(1).translate(_AR_DIGITS)
+    cleaned = txt[: m.start()].strip()
+    try:
+        pg = int(pg_str)
+        return cleaned, (pg if pg >= 1 else None)
+    except Exception:
+        return cleaned, None
+
+
+def import_mnjm_text(
+    owner_key: str,
+    text: str,
+    source_agent: str = "External Assistant",
+    space_id: str = "",
+    doc_id: str = "",
+) -> dict:
+    """Parse pasted JSON or structured Markdown bullets from any AI chat into Mnjm with strict ontology validation."""
+    raw = (text or "").strip()
+    if not raw:
+        raise ValueError("Paste text or JSON to import into Mnjm.")
+
+    ont = get_kg_ontology(owner_key, space_id=space_id)
+    added_ents = 0
+    merged_ents = 0
+    added_edges = 0
+    added_notes = 0
+    skipped: list[str] = []
+
+    # 1. Try JSON payload (either raw JSON or fenced ```json ... ```)
+    json_blob = None
+    fenced = re.search(r"```(?:json)?\s*(\{[\s\S]*?\})\s*```", raw, re.IGNORECASE)
+    if fenced:
+        try:
+            json_blob = json.loads(fenced.group(1))
+        except Exception:
+            json_blob = None
+    elif raw.startswith("{") and raw.endswith("}"):
+        try:
+            json_blob = json.loads(raw)
+        except Exception:
+            json_blob = None
+
+    if isinstance(json_blob, dict):
+        for item in (json_blob.get("entities") or [])[:50]:
+            if not isinstance(item, dict) or not item.get("name"):
+                continue
+            etype = _resolve_valid_entity_type(ont, str(item.get("type") or item.get("entity_type") or "Concept"))
+            if not etype:
+                skipped.append(f"Unknown category '{item.get('type') or item.get('entity_type')}' for {item.get('name')}")
+                continue
+            try:
+                _, merged = upsert_kg_entity(
+                    owner_key=owner_key,
+                    name=str(item["name"]),
+                    entity_type=etype,
+                    summary=str(item.get("summary") or ""),
+                    aliases=item.get("aliases") if isinstance(item.get("aliases"), list) else [],
+                    space_id=space_id,
+                    doc_id=str(item.get("doc_id") or doc_id or ""),
+                    page=item.get("page"),
+                    source_agent=source_agent,
+                )
+                if merged:
+                    merged_ents += 1
+                else:
+                    added_ents += 1
+            except ValueError as ve:
+                skipped.append(str(ve))
+
+        for item in (json_blob.get("relations") or json_blob.get("edges") or [])[:50]:
+            if not isinstance(item, dict):
+                continue
+            f_e = str(item.get("from") or item.get("from_entity") or "").strip()
+            t_e = str(item.get("to") or item.get("to_entity") or "").strip()
+            rel = str(item.get("relation") or item.get("relation_type") or "").strip()
+            if not (f_e and t_e and rel):
+                continue
+            try:
+                add_kg_edge(
+                    owner_key=owner_key,
+                    from_entity=f_e,
+                    relation_type=rel,
+                    to_entity=t_e,
+                    evidence_text=str(item.get("evidence") or item.get("evidence_text") or ""),
+                    space_id=space_id,
+                    doc_id=str(item.get("doc_id") or doc_id or ""),
+                    page=item.get("page"),
+                    source_agent=source_agent,
+                )
+                added_edges += 1
+            except ValueError as ve:
+                skipped.append(str(ve))
+
+        target_doc = doc_id or (get_latest_owner_doc(owner_key) or {}).get("doc_id", "")
+        for item in (json_blob.get("notes") or [])[:30]:
+            if not isinstance(item, dict) or not item.get("text"):
+                continue
+            ndoc = str(item.get("doc_id") or target_doc or "").strip()
+            if not ndoc:
+                skipped.append("Skipped note (no active PDF document yet).")
+                continue
+            upsert_anchored_note(
+                owner_key=owner_key,
+                doc_id=ndoc,
+                page=max(1, int(item.get("page") or 1)),
+                text=f"[{source_agent}] {str(item['text']).strip()}",
+                space_id=space_id,
+                source="agent",
+            )
+            added_notes += 1
+
+        return {
+            "ok": True,
+            "entities_added": added_ents,
+            "entities_merged": merged_ents,
+            "relations_added": added_edges,
+            "notes_added": added_notes,
+            "skipped": skipped[:10],
+        }
+
+    # 2. Structured Markdown / bullet parser (works on natural chat assistant replies!)
+    target_doc = doc_id or (get_latest_owner_doc(owner_key) or {}).get("doc_id", "")
+    for line in raw.splitlines()[:200]:
+        s = line.strip()
+        if not s or s.startswith("#") or s.startswith("---"):
+            continue
+        # 2a. Page note: "- Note (p. 6): ..."
+        mn = _IMP_NOTE_RE.match(s)
+        if mn:
+            pg = int((mn.group(1) or mn.group(2)).translate(_AR_DIGITS))
+            ntxt = mn.group(3).strip()
+            if target_doc and ntxt:
+                upsert_anchored_note(
+                    owner_key=owner_key,
+                    doc_id=target_doc,
+                    page=max(1, pg),
+                    text=f"[{source_agent}] {ntxt}",
+                    space_id=space_id,
+                    source="agent",
+                )
+                added_notes += 1
+            else:
+                skipped.append(f"Skipped page {pg} note (open or upload a PDF first).")
+            continue
+
+        # 2b. Relation: "- Idea A -> SUPPORTS -> Idea B (evidence)"
+        mr = _IMP_EDGE_RE.match(s)
+        if mr:
+            f_e = mr.group(1).strip().strip("*`")
+            rel = mr.group(2).strip()
+            rest = mr.group(3).strip()
+            ev = ""
+            m_ev = re.match(r"^(.+?)\s*(?:\(([^)]{3,220})\)|—\s*(.+))$", rest)
+            if m_ev:
+                t_e = m_ev.group(1).strip().strip("*`")
+                ev = (m_ev.group(2) or m_ev.group(3) or "").strip()
+            else:
+                t_e = rest.strip("*`")
+            try:
+                add_kg_edge(
+                    owner_key=owner_key,
+                    from_entity=f_e,
+                    relation_type=rel,
+                    to_entity=t_e,
+                    evidence_text=ev,
+                    space_id=space_id,
+                    doc_id=doc_id,
+                    source_agent=source_agent,
+                )
+                added_edges += 1
+            except ValueError as ve:
+                skipped.append(str(ve))
+            continue
+
+        # 2c. Entity: "- [Concept] Name: summary (p. 6)"
+        me = _IMP_ENTITY_RE.match(s)
+        if me:
+            raw_type = me.group(1).strip()
+            valid_type = _resolve_valid_entity_type(ont, raw_type)
+            if not valid_type:
+                skipped.append(f"Unknown category '[{raw_type}]'")
+                continue
+            ename_raw = me.group(2).strip().strip("*`")
+            esum_raw = (me.group(3) or "").strip()
+            aliases = []
+            m_aka = re.search(r"\[aka:\s*([^\]]+)\]", ename_raw, re.IGNORECASE)
+            if m_aka:
+                aliases = [a.strip() for a in m_aka.group(1).split(",") if a.strip()]
+                ename_raw = (ename_raw[: m_aka.start()] + ename_raw[m_aka.end() :]).strip()
+            esum, pg = _extract_trailing_page(esum_raw)
+            if pg is None:
+                ename_raw, pg = _extract_trailing_page(ename_raw)
+            try:
+                _, merged = upsert_kg_entity(
+                    owner_key=owner_key,
+                    name=ename_raw,
+                    entity_type=valid_type,
+                    summary=esum,
+                    aliases=aliases,
+                    space_id=space_id,
+                    doc_id=doc_id,
+                    page=pg,
+                    source_agent=source_agent,
+                )
+                if merged:
+                    merged_ents += 1
+                else:
+                    added_ents += 1
+            except ValueError as ve:
+                skipped.append(str(ve))
+
+    return {
+        "ok": True,
+        "entities_added": added_ents,
+        "entities_merged": merged_ents,
+        "relations_added": added_edges,
+        "notes_added": added_notes,
+        "skipped": skipped[:10],
+    }

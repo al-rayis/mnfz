@@ -498,15 +498,69 @@ class TestKnowledgeGraphAndOntology(unittest.TestCase):
         toks = self.client.get("/api/agent/tokens").json()["tokens"]
         self.assertTrue(any(t["label"] == "Paired: Instinct Agent" for t in toks))
 
+    def test_mnjm_brief_export_universal_import_and_standalone_page(self):
+        # 1. Upload a PDF so page-anchored notes from pasted chat replies can land on exact pages
+        ext = self.client.post("/extract", files={"file": ("thesis.pdf", _make_sample_thesis_pdf(), "application/pdf")})
+        self.assertEqual(ext.status_code, 200)
+        doc_id = ext.json()["doc_id"]
+
+        # 2. Import natural bullet lines pasted from any chat-only assistant
+        pasted_bullets = """
+        - [Method] ORAFT [aka: ORAFT loop]: Ontology Reinforcement and Augmented Fine-Tuning (p. 2)
+        - [Concept] Bridging Ontology: Aligns concepts across multiple agents (p. 1)
+        - Bridging Ontology -> SUPPORTS -> ORAFT (Prevents duplicate nodes)
+        - Note (p. 3): Compare token savings across 1-hop vs 2-hop queries
+        """
+        imp1 = self.client.post(
+            "/api/kg/import",
+            json={"text": pasted_bullets, "source_agent": "Chat Assistant", "doc_id": doc_id},
+        )
+        self.assertEqual(imp1.status_code, 200)
+        d1 = imp1.json()
+        self.assertEqual(d1["entities_added"], 2)
+        self.assertEqual(d1["relations_added"], 1)
+        self.assertEqual(d1["notes_added"], 1)
+
+        # 3. Import a JSON reply referencing the alias "ORAFT loop" -> must MERGE, not duplicate!
+        pasted_json = '''```json
+        {
+          "entities": [
+            {"name": "ORAFT loop", "type": "Method", "summary": "Also enforces governance rules."}
+          ]
+        }
+        ```'''
+        imp2 = self.client.post("/api/kg/import", json={"text": pasted_json, "source_agent": "Second Assistant"})
+        self.assertEqual(imp2.status_code, 200)
+        self.assertEqual(imp2.json()["entities_merged"], 1)
+        self.assertEqual(imp2.json()["entities_added"], 0)
+
+        # 4. Export compact Mnjm Brief -> verify token count + both ideas + relation + note are present
+        br = self.client.get("/api/kg/brief")
+        self.assertEqual(br.status_code, 200)
+        bd = br.json()
+        self.assertGreater(bd["approx_tokens"], 20)
+        self.assertIn("ORAFT", bd["brief_markdown"])
+        self.assertIn("Bridging Ontology -> SUPPORTS -> ORAFT", bd["brief_markdown"])
+        self.assertIn("Compare token savings", bd["brief_markdown"])
+
+        # 5. Standalone browser-agent-friendly /mnjm page serves cleanly with WebMCP hooks
+        pg = self.client.get("/mnjm")
+        self.assertEqual(pg.status_code, 200)
+        self.assertIn("Mnjm Knowledge Space", pg.text)
+        self.assertIn("navigator.modelContext", pg.text)
+        self.assertIn('id="importForm"', pg.text)
+
     def test_index_html_has_knowledge_graph_and_ontology_ui_hooks(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("Hermes", html)
         self.assertIn(">Mnjm<", html)
         self.assertIn("منجم", html)
+        self.assertIn("navigator.modelContext", html)
         for marker in (
             'id="agentOpenKgBtn"',
             'id="kgModalOverlay"',
             'id="kgTabGraph"',
+            'id="kgTabShare"',
             'id="kgTabOntology"',
             'function openKgModal(',
             'function closeKgModal(',
@@ -514,6 +568,8 @@ class TestKnowledgeGraphAndOntology(unittest.TestCase):
             'function submitKgAddEntity(',
             'function submitKgAddEdge(',
             'function submitKgOntologySave(',
+            'function copyMnjmBrief(',
+            'function submitKgImport(',
             'function verifyKgEntity(',
         ):
             self.assertIn(marker, html, f"Missing Knowledge Graph UI marker in index.html: {marker}")

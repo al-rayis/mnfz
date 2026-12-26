@@ -16024,9 +16024,51 @@ function renderKgModal() {
     const tabsHtml = `
         <div class="kg-tabs" role="tablist">
             <button type="button" class="kg-tab ${_kgActiveTab === 'graph' ? 'active' : ''}" id="kgTabGraph" onclick="switchKgTab('graph')">${isAr ? 'خريطة منجم' : 'Mnjm Map'} (${_kgData.total_entities || 0})</button>
+            <button type="button" class="kg-tab ${_kgActiveTab === 'share' ? 'active' : ''}" id="kgTabShare" onclick="switchKgTab('share')">${isAr ? 'مشاركة واستيراد' : 'Share & Import'}</button>
             <button type="button" class="kg-tab ${_kgActiveTab === 'ontology' ? 'active' : ''}" id="kgTabOntology" onclick="switchKgTab('ontology')">${isAr ? 'القواعد' : 'Rules'}</button>
         </div>
     `;
+
+    if (_kgActiveTab === 'share') {
+        const briefMd = (_kgBrief && _kgBrief.brief_markdown) || '';
+        const tokCount = (_kgBrief && _kgBrief.approx_tokens) || 0;
+        body.innerHTML = `
+            ${tabsHtml}
+            <div style="display:flex;flex-direction:column;gap:12px;font-size:13px">
+                <div class="space-panel" style="padding:13px 14px;gap:8px">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                        <strong>${isAr ? '1. انسخ ملخّص منجم المختصر (لأي محادثة ذكاء اصطناعي)' : '1. Copy Compact Mnjm Brief (for Any Chat Assistant)'}</strong>
+                        <span style="font-size:11.5px;color:var(--m3-sub)">${tokCount ? (isAr ? `~${tokCount} رمز` : `~${tokCount} tokens`) : ''}</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--m3-sub)">
+                        ${isAr
+                            ? 'وفّر الرموز: انسخ هذا الملخّص المدمج بدلاً من رفع ملف PDF كامل، والصقه في أي مساعد.'
+                            : 'Save tokens: paste this compact brief instead of a 200-page PDF into any chat assistant.'}
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap">
+                        <button type="button" class="m3-btn filled sm" id="kgCopyBriefBtn" onclick="copyMnjmBrief()">${isAr ? 'نسخ الملخّص المختصر' : 'Copy Compact Brief'}</button>
+                        <a class="m3-btn tonal sm" href="/mnjm" target="_blank" rel="noopener" style="text-decoration:none">${isAr ? 'فتح صفحة منجم الكاملة ↗' : 'Open Full /mnjm Page ↗'}</a>
+                    </div>
+                    ${briefMd ? `<details><summary style="cursor:pointer;font-size:12px;color:var(--m3-sub)">${isAr ? 'معاينة الملخّص' : 'Preview brief'}</summary><pre style="margin:6px 0 0;padding:9px;border-radius:10px;background:var(--m3-surface);border:1px solid var(--m3-outline-variant);font-size:11.5px;white-space:pre-wrap;max-height:170px;overflow:auto" dir="auto">${esc(briefMd)}</pre></details>` : ''}
+                </div>
+                <form class="space-panel" style="padding:13px 14px;gap:8px" onsubmit="submitKgImport(event)">
+                    <strong>${isAr ? '2. استيراد رد المساعد إلى منجم' : '2. Import Assistant Reply into Mnjm'}</strong>
+                    <div style="font-size:12px;color:var(--m3-sub)">
+                        ${isAr
+                            ? 'الصق رد أي مساعد (JSON أو نقاط مثل <code>- [Concept] الاسم: ملخص</code> أو <code>أ -> SUPPORTS -> ب</code> أو <code>Note (p. 6): ...</code>) وسيدمجها منجم تلقائياً دون تكرار.'
+                            : 'Paste any assistant reply (JSON or lines like <code>- [Concept] Name: summary (p. 6)</code>, <code>A -> SUPPORTS -> B</code>, <code>Note (p. 6): ...</code>) — Mnjm validates and deduplicates automatically.'}
+                    </div>
+                    <textarea id="kgImportText" rows="4" dir="auto" placeholder="${isAr ? '- [Method] ORAFT: ملخص الفكرة (p. 6)\n- الفكرة أ -> SUPPORTS -> ORAFT' : '- [Method] ORAFT: Grounded learning loop (p. 6)\n- Bridging Ontology -> SUPPORTS -> ORAFT'}" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12px"></textarea>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                        <input id="kgImportAgent" type="text" value="External Assistant" aria-label="Assistant name" style="flex:1;min-width:140px;max-width:220px;padding:7px 9px;border-radius:9px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-text);font:inherit;font-size:12px" />
+                        <button type="submit" class="m3-btn filled sm" id="kgImportBtn">${isAr ? 'استيراد إلى منجم' : 'Import to Mnjm'}</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        if (!_kgBrief) loadMnjmBrief();
+        return;
+    }
 
     if (_kgActiveTab === 'ontology') {
         const ont = _kgOntology;
@@ -16130,6 +16172,95 @@ function renderKgModal() {
         </div>
     `;
 }
+
+var _kgBrief = null;
+
+async function loadMnjmBrief() {
+    try {
+        const params = new URLSearchParams({ limit: '25' });
+        if (_activeSpaceId) params.set('space_id', _activeSpaceId);
+        if (_kgQuery) params.set('q', _kgQuery);
+        const res = await fetch(`/api/kg/brief?${params.toString()}`, { credentials: 'same-origin', headers: _workspaceHeaders() });
+        if (res.ok) {
+            _kgBrief = await res.json();
+            if (_kgActiveTab === 'share') renderKgModal();
+        }
+    } catch (_) {}
+}
+
+async function copyMnjmBrief() {
+    const isAr = document.documentElement.lang === 'ar';
+    if (!_kgBrief) await loadMnjmBrief();
+    const md = (_kgBrief && _kgBrief.brief_markdown) || '';
+    if (!md) return;
+    await copyTextFeedback(
+        md,
+        `Copied compact Mnjm brief (~${_kgBrief.approx_tokens || 0} tokens) — paste into any assistant!`,
+        `تم نسخ ملخّص منجم المختصر (~${_kgBrief.approx_tokens || 0} رمز) — الصقه في أي مساعد!`
+    );
+}
+
+async function submitKgImport(e) {
+    if (e) e.preventDefault();
+    const isAr = document.documentElement.lang === 'ar';
+    const text = (document.getElementById('kgImportText')?.value || '').trim();
+    const agent = (document.getElementById('kgImportAgent')?.value || 'External Assistant').trim();
+    if (!text) return;
+    try {
+        const res = await fetch('/api/kg/import', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: _workspaceHeaders(),
+            body: JSON.stringify({
+                text,
+                source_agent: agent,
+                space_id: _activeSpaceId || '',
+                doc_id: currentDocId || '',
+            }),
+        });
+        const d = await res.json();
+        if (!res.ok) { setStatus(d.error || 'Import failed', 'err'); return; }
+        _kgBrief = null;
+        setStatus(
+            isAr
+                ? `تم الاستيراد إلى منجم: ${d.entities_added} جديد، ${d.entities_merged} مدمج، ${d.relations_added} رابط، ${d.notes_added} ملاحظة.`
+                : `Imported to Mnjm: ${d.entities_added} added, ${d.entities_merged} merged, ${d.relations_added} linked, ${d.notes_added} notes.`,
+            'ok'
+        );
+        _kgActiveTab = 'graph';
+        await refreshKgData();
+    } catch (_) {}
+}
+
+// Browser-native WebMCP tool registration (zero UI clutter; safe no-op if browser doesn't expose navigator.modelContext)
+(function registerMnfzWebMcp() {
+    const mc = (typeof navigator !== 'undefined') ? navigator.modelContext : null;
+    if (!mc || typeof mc.registerTool !== 'function') return;
+    const reg = (name, description, inputSchema, execute) => {
+        try { mc.registerTool({ name, description, inputSchema, execute }); } catch (_) {}
+    };
+    reg('mnjm_get_rules', 'Fetch active Mnjm categories, relations, and rules.', { type: 'object', properties: {} },
+        async () => (await fetch('/api/kg/ontology', { credentials: 'same-origin', headers: _workspaceHeaders() })).json());
+    reg('mnjm_search_graph', 'Query a compact subgraph in Mnjm.', { type: 'object', properties: { query: { type: 'string' }, hops: { type: 'integer' } } },
+        async (args = {}) => (await fetch('/api/kg/graph?q=' + encodeURIComponent(args.query || '') + '&hops=' + (args.hops || 2), { credentials: 'same-origin', headers: _workspaceHeaders() })).json());
+    reg('mnjm_get_brief', 'Export a compact token-saving Mnjm brief.', { type: 'object', properties: { query: { type: 'string' } } },
+        async (args = {}) => (await fetch('/api/kg/brief?q=' + encodeURIComponent(args.query || ''), { credentials: 'same-origin', headers: _workspaceHeaders() })).json());
+    reg('mnjm_add_idea', 'Add or merge a canonical idea in Mnjm.', { type: 'object', required: ['name'], properties: { name: { type: 'string' }, entity_type: { type: 'string' }, summary: { type: 'string' }, page: { type: 'integer' } } },
+        async (args = {}) => {
+            const r = await (await fetch('/api/kg/entities', { method: 'POST', credentials: 'same-origin', headers: _workspaceHeaders(), body: JSON.stringify({ ...args, doc_id: args.doc_id || currentDocId || '', source_agent: 'Browser Agent' }) })).json();
+            _kgBrief = null; return r;
+        });
+    reg('mnjm_link_ideas', 'Connect two ideas in Mnjm.', { type: 'object', required: ['from_entity', 'relation_type', 'to_entity'], properties: { from_entity: { type: 'string' }, relation_type: { type: 'string' }, to_entity: { type: 'string' }, evidence_text: { type: 'string' } } },
+        async (args = {}) => {
+            const r = await (await fetch('/api/kg/edges', { method: 'POST', credentials: 'same-origin', headers: _workspaceHeaders(), body: JSON.stringify({ ...args, source_agent: 'Browser Agent' }) })).json();
+            _kgBrief = null; return r;
+        });
+    reg('mnjm_import_text', 'Import structured notes, ideas, and relations into Mnjm.', { type: 'object', required: ['text'], properties: { text: { type: 'string' }, source_agent: { type: 'string' } } },
+        async (args = {}) => {
+            const r = await (await fetch('/api/kg/import', { method: 'POST', credentials: 'same-origin', headers: _workspaceHeaders(), body: JSON.stringify({ ...args, doc_id: args.doc_id || currentDocId || '' }) })).json();
+            _kgBrief = null; return r;
+        });
+})();
 </script>
 
 <!-- Floating / Hovering Reading Progress & Bigger Eaten-Apple Widget -->

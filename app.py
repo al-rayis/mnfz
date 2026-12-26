@@ -2004,9 +2004,12 @@ def _agent_onboarding_prompt_md(origin: str) -> str:
         "",
         "---",
         "",
-        "## 4. Direct Web Workspace (for Browser-Only Assistants)",
+        "## 4. Direct Web Workspace & WebMCP (for Browser-Only Assistants)",
         "",
-        f"Assistants that cannot add custom MCP servers or send raw HTTP POST requests can work directly with the user inside the web workspace at `{origin}/` (opening PDFs, searching pages, pinning margin notes, and viewing/editing **Mnjm**).",
+        f"Assistants that cannot add custom MCP servers or send raw HTTP POST requests can work directly with the user inside the web workspace:",
+        f"- **Main Mnfz Reader & Agent:** `{origin}/`",
+        f"- **Standalone Mnjm Knowledge Space (zero-modal, semantic forms):** `{origin}/mnjm`",
+        "Both pages also expose browser-native **WebMCP** tools (`navigator.modelContext`) when supported by the user's browser.",
     ])
 
 
@@ -2424,6 +2427,354 @@ async def api_delete_kg_edge(edge_id: str, request: Request, authorization: str 
     owner, minted = _workspace_owner(request, authorization, mint=True)
     ok = auth.delete_kg_edge(owner, edge_id)
     return _attach_sid_if_minted({"ok": ok}, request, minted)
+
+
+class KgImportRequest(BaseModel):
+    text: str
+    source_agent: str = "External Assistant"
+    space_id: str = ""
+    doc_id: str = ""
+
+
+@app.get("/api/kg/brief")
+async def api_get_mnjm_brief(
+    request: Request,
+    q: str = "",
+    space_id: str = "",
+    doc_id: str = "",
+    limit: int = 25,
+    authorization: str | None = Header(None),
+):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    brief = auth.export_mnjm_brief(owner, query=q, space_id=space_id, doc_id=doc_id, limit=limit)
+    return _attach_sid_if_minted({"ok": True, **brief}, request, minted)
+
+
+@app.post("/api/kg/import")
+async def api_import_mnjm_text(req: KgImportRequest, request: Request, authorization: str | None = Header(None)):
+    owner, minted = _workspace_owner(request, authorization, mint=True)
+    try:
+        summary = auth.import_mnjm_text(
+            owner_key=owner,
+            text=req.text,
+            source_agent=req.source_agent,
+            space_id=req.space_id,
+            doc_id=req.doc_id,
+        )
+        return _attach_sid_if_minted(summary, request, minted)
+    except ValueError as ve:
+        return _attach_sid_if_minted({"error": str(ve)}, request, minted, status_code=400)
+
+
+@app.get("/mnjm", response_class=HTMLResponse)
+async def mnjm_standalone_page(request: Request):
+    """Browser-agent-native & full-screen standalone Mnjm page (zero modals, semantic forms, WebMCP-enabled)."""
+    html_doc = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mnjm — Mnfz Shared Knowledge Space</title>
+<meta name="description" content="Mnjm is the shared knowledge space inside Mnfz — browse, search, add, link, and import structured reading ideas grounded to exact PDF pages." />
+<link rel="icon" type="image/png" href="/assets/mnfz-logo.png" />
+<style>
+  :root{--bg:#f6f8fc;--card:#fff;--ink:#1f1f1f;--sub:#5f6368;--pri:#0b57d0;--pri-soft:#d3e3fd;--line:#dde3ea;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;line-height:1.5}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:18px}
+  main{max-width:1120px;margin:24px auto;padding:0 20px 48px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+  @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+  h1,h2,h3{margin:0}
+  h2{font-size:16px}
+  .sub{font-size:13px;color:var(--sub)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  input,select,textarea{width:100%;min-width:0;padding:9px 11px;border-radius:10px;border:1px solid var(--line);font:inherit;font-size:13px;background:#fff;color:var(--ink)}
+  button,.btn{border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+  .btn-pri{background:var(--pri);color:#fff}
+  .btn-tonal{background:var(--pri-soft);color:var(--pri)}
+  .btn-ghost{background:#eef2f7;color:var(--ink)}
+  .item{padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:#fafcff;display:flex;flex-direction:column;gap:5px}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--pri-soft);color:var(--pri)}
+  .edge-row{font-size:12.5px;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:#fff}
+  #statusBar{font-size:13px;padding:9px 13px;border-radius:10px;background:#eef7f0;color:#14532d;display:none}
+  #statusBar.err{background:#fce8e6;color:#a50e0e}
+  pre{margin:0;padding:11px;border-radius:10px;background:#f8fafd;border:1px solid var(--line);font-size:12px;white-space:pre-wrap;max-height:220px;overflow:auto}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">
+    <svg width="32" height="34" viewBox="0 0 54 52" aria-hidden="true">
+      <g transform="translate(12.0, 1.2) rotate(45 24 14)">
+        <path d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="#1a73e8" stroke-width="2.3" stroke-linecap="round"/>
+        <path d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="#1a73e8" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="#1a73e8" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+      <line x1="19.5" y1="26" x2="14.5" y2="20" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="#1a73e8"/>
+      <line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="#1a73e8"/>
+      <rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="#f3f7ff" stroke="#1b2640" stroke-width="2.4"/>
+      <circle cx="18.2" cy="34.2" r="2.1" fill="#1b2640"/><circle cx="29.8" cy="34.2" r="2.1" fill="#1b2640"/>
+      <path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="#1b2640" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+    <span>Mnjm <span style="font-weight:400;color:var(--sub);font-size:14px">by Mnfz</span></span>
+  </a>
+  <div class="row">
+    <button type="button" class="btn btn-tonal" id="copyBriefTopBtn">Copy Compact Brief</button>
+    <a class="btn btn-ghost" href="/">← Back to Mnfz Reader</a>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-label="Mnjm Ideas and Connections">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h1 style="font-size:20px">Mnjm Knowledge Space</h1>
+        <div class="sub">Every idea and connection stays linked to its exact PDF page across Mnfz and your assistants.</div>
+      </div>
+      <span class="pill" id="mnjmCountPill">0 ideas</span>
+    </div>
+    <div id="statusBar" role="status" aria-live="polite"></div>
+    <form id="filterForm" class="row" style="flex-wrap:nowrap">
+      <label for="filterInput" style="position:absolute;left:-9999px">Search Mnjm</label>
+      <input id="filterInput" type="search" placeholder="Search Mnjm by concept, claim, or keyword..." />
+      <button type="submit" class="btn btn-tonal" style="flex-shrink:0">Filter</button>
+    </form>
+    <div id="ideasList" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div id="edgesWrap" style="display:flex;flex-direction:column;gap:6px"></div>
+    <details>
+      <summary style="cursor:pointer;font-weight:600;font-size:13px">Compact Brief Preview (<span id="briefTokCount">0</span> tokens)</summary>
+      <pre id="briefPreview" style="margin-top:8px">Loading...</pre>
+    </details>
+  </section>
+
+  <aside style="display:flex;flex-direction:column;gap:16px">
+    <form class="card" id="addIdeaForm" aria-label="Add idea to Mnjm">
+      <h2>+ Add Idea to Mnjm</h2>
+      <div class="grid2">
+        <div>
+          <label for="ideaName" class="sub">Name</label>
+          <input id="ideaName" required placeholder="e.g. ORAFT" />
+        </div>
+        <div>
+          <label for="ideaType" class="sub">Category</label>
+          <select id="ideaType"></select>
+        </div>
+      </div>
+      <div>
+        <label for="ideaSummary" class="sub">Summary</label>
+        <input id="ideaSummary" placeholder="Short explanation (optional)" />
+      </div>
+      <div class="grid2">
+        <div>
+          <label for="ideaAliases" class="sub">Aliases (comma-separated)</label>
+          <input id="ideaAliases" placeholder="e.g. ORAFT loop" />
+        </div>
+        <div>
+          <label for="ideaPage" class="sub">PDF Page (optional)</label>
+          <input id="ideaPage" type="number" min="1" placeholder="e.g. 6" />
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-end">
+        <button type="submit" class="btn btn-pri">Add Idea</button>
+      </div>
+    </form>
+
+    <form class="card" id="linkIdeasForm" aria-label="Link two ideas">
+      <h2>+ Link Two Ideas</h2>
+      <div class="grid2">
+        <div>
+          <label for="edgeFrom" class="sub">From</label>
+          <input id="edgeFrom" required placeholder="Source idea" />
+        </div>
+        <div>
+          <label for="edgeTo" class="sub">To</label>
+          <input id="edgeTo" required placeholder="Target idea" />
+        </div>
+      </div>
+      <div class="row">
+        <select id="edgeRel" aria-label="Relation type" style="flex:1"></select>
+        <button type="submit" class="btn btn-tonal">Connect</button>
+      </div>
+    </form>
+
+    <form class="card" id="importForm" aria-label="Import assistant reply into Mnjm">
+      <h2>Import from Any Assistant</h2>
+      <div class="sub">Paste JSON or bullet lines (<code>- [Concept] Name: summary (p. 6)</code>, <code>A -> SUPPORTS -> B</code>, <code>Note (p. 6): ...</code>).</div>
+      <textarea id="importText" rows="4" required placeholder="- [Method] ORAFT: Grounded learning loop (p. 6)&#10;- Bridging Ontology -> SUPPORTS -> ORAFT"></textarea>
+      <div class="row" style="justify-content:space-between">
+        <input id="importAgent" value="External Assistant" aria-label="Assistant name" style="flex:1;max-width:200px" />
+        <button type="submit" class="btn btn-pri">Import to Mnjm</button>
+      </div>
+    </form>
+  </aside>
+</main>
+
+<script>
+const tok = localStorage.getItem('mnfz_token') || '';
+function hdrs(json = true) {
+  const h = {};
+  if (json) h['Content-Type'] = 'application/json';
+  if (tok) h['Authorization'] = 'Bearer ' + tok;
+  return h;
+}
+function showMsg(msg, isErr = false) {
+  const el = document.getElementById('statusBar');
+  el.textContent = msg;
+  el.className = isErr ? 'err' : '';
+  el.style.display = 'block';
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+let _latestBrief = '';
+
+async function loadAll(q = '') {
+  const [gRes, bRes] = await Promise.all([
+    fetch('/api/kg/graph?limit=50' + (q ? '&q=' + encodeURIComponent(q) : ''), { credentials: 'same-origin', headers: hdrs(false) }),
+    fetch('/api/kg/brief?limit=25' + (q ? '&q=' + encodeURIComponent(q) : ''), { credentials: 'same-origin', headers: hdrs(false) }),
+  ]);
+  const gData = await gRes.json();
+  const bData = await bRes.json();
+  const graph = gData.graph || { entities: [], edges: [], total_entities: 0 };
+  const ont = gData.ontology || { entity_types: [], relation_types: [] };
+
+  document.getElementById('mnjmCountPill').textContent = (graph.total_entities || 0) + ' ideas';
+  const typeSel = document.getElementById('ideaType');
+  if (!typeSel.options.length) typeSel.innerHTML = ont.entity_types.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  const relSel = document.getElementById('edgeRel');
+  if (!relSel.options.length) relSel.innerHTML = ont.relation_types.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+
+  const ents = graph.entities || [];
+  const edges = graph.edges || [];
+  const byId = Object.fromEntries(ents.map(e => [e.id, e.name]));
+
+  document.getElementById('ideasList').innerHTML = ents.length
+    ? ents.map(e => `
+        <article class="item" data-entity-id="${esc(e.id)}">
+          <div class="row" style="justify-content:space-between">
+            <div class="row"><span class="pill">${esc(e.type)}</span><strong dir="auto">${esc(e.name)}</strong></div>
+            <span class="sub">${esc(e.source_agent)}${e.page ? ' · p. ' + e.page : ''}</span>
+          </div>
+          ${e.summary ? `<div dir="auto" style="font-size:13px">${esc(e.summary)}</div>` : ''}
+          <div class="row">
+            ${e.deep_link ? `<a class="btn btn-tonal" style="padding:4px 10px;font-size:12px" href="${esc(e.deep_link)}">Open Page ${e.page || 1} →</a>` : ''}
+            <button type="button" class="btn btn-ghost" style="padding:4px 10px;font-size:12px" onclick="delEnt('${esc(e.id)}')">Delete</button>
+          </div>
+        </article>`).join('')
+    : '<div class="sub" style="padding:14px;text-align:center">Mnjm is empty — add your first idea on the right, or import notes from any assistant.</div>';
+
+  document.getElementById('edgesWrap').innerHTML = edges.length
+    ? '<h3>Connections</h3>' + edges.map(ed => `<div class="edge-row"><strong>${esc(byId[ed.from_id] || ed.from_id)}</strong> <span style="color:var(--pri);font-weight:700">—${esc(ed.relation)}→</span> <strong>${esc(byId[ed.to_id] || ed.to_id)}</strong>${ed.evidence ? ' · ' + esc(ed.evidence) : ''}</div>`).join('')
+    : '';
+
+  _latestBrief = bData.brief_markdown || '';
+  document.getElementById('briefTokCount').textContent = '~' + (bData.approx_tokens || 0);
+  document.getElementById('briefPreview').textContent = _latestBrief;
+}
+
+window.delEnt = async function(id) {
+  await fetch('/api/kg/entities/' + encodeURIComponent(id), { method: 'DELETE', credentials: 'same-origin', headers: hdrs(false) });
+  showMsg('Removed from Mnjm.');
+  loadAll(document.getElementById('filterInput').value.trim());
+};
+
+document.getElementById('filterForm').addEventListener('submit', e => {
+  e.preventDefault();
+  loadAll(document.getElementById('filterInput').value.trim());
+});
+
+document.getElementById('copyBriefTopBtn').addEventListener('click', async () => {
+  if (!_latestBrief) return;
+  try { await navigator.clipboard.writeText(_latestBrief); showMsg('Copied compact Mnjm brief! Paste it into any assistant.'); }
+  catch (_) { showMsg('Select and copy from the Brief Preview below.'); }
+});
+
+document.getElementById('addIdeaForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = document.getElementById('ideaName').value.trim();
+  const entity_type = document.getElementById('ideaType').value;
+  const summary = document.getElementById('ideaSummary').value.trim();
+  const aliases = document.getElementById('ideaAliases').value.split(',').map(x => x.trim()).filter(Boolean);
+  const pageRaw = document.getElementById('ideaPage').value.trim();
+  const res = await fetch('/api/kg/entities', {
+    method: 'POST', credentials: 'same-origin', headers: hdrs(true),
+    body: JSON.stringify({ name, entity_type, summary, aliases, page: pageRaw ? Number(pageRaw) : null, source_agent: 'user' }),
+  });
+  const d = await res.json();
+  if (!res.ok) { showMsg(d.error || 'Could not add idea.', true); return; }
+  document.getElementById('ideaName').value = '';
+  document.getElementById('ideaSummary').value = '';
+  document.getElementById('ideaAliases').value = '';
+  showMsg(d.merged ? `Merged into existing "${d.entity.name}" in Mnjm.` : `Added "${d.entity.name}" to Mnjm.`);
+  loadAll(document.getElementById('filterInput').value.trim());
+});
+
+document.getElementById('linkIdeasForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const from_entity = document.getElementById('edgeFrom').value.trim();
+  const to_entity = document.getElementById('edgeTo').value.trim();
+  const relation_type = document.getElementById('edgeRel').value;
+  const res = await fetch('/api/kg/edges', {
+    method: 'POST', credentials: 'same-origin', headers: hdrs(true),
+    body: JSON.stringify({ from_entity, to_entity, relation_type, source_agent: 'user' }),
+  });
+  const d = await res.json();
+  if (!res.ok) { showMsg(d.error || 'Could not link ideas.', true); return; }
+  document.getElementById('edgeFrom').value = '';
+  document.getElementById('edgeTo').value = '';
+  showMsg(`Linked via ${relation_type}.`);
+  loadAll(document.getElementById('filterInput').value.trim());
+});
+
+document.getElementById('importForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = document.getElementById('importText').value.trim();
+  const source_agent = document.getElementById('importAgent').value.trim() || 'External Assistant';
+  const res = await fetch('/api/kg/import', {
+    method: 'POST', credentials: 'same-origin', headers: hdrs(true),
+    body: JSON.stringify({ text, source_agent }),
+  });
+  const d = await res.json();
+  if (!res.ok) { showMsg(d.error || 'Import failed.', true); return; }
+  document.getElementById('importText').value = '';
+  showMsg(`Imported: ${d.entities_added} added, ${d.entities_merged} merged, ${d.relations_added} linked, ${d.notes_added} notes.`);
+  loadAll(document.getElementById('filterInput').value.trim());
+});
+
+// Register WebMCP tools for browser-native AI assistants (safe no-op when unsupported)
+(function registerMnjmWebMcp() {
+  const mc = navigator.modelContext;
+  if (!mc || typeof mc.registerTool !== 'function') return;
+  const reg = (name, description, inputSchema, execute) => {
+    try { mc.registerTool({ name, description, inputSchema, execute }); } catch (_) {}
+  };
+  reg('mnjm_get_brief', 'Return compact Mnjm knowledge brief for this user.', { type: 'object', properties: { query: { type: 'string' } } },
+    async (args = {}) => (await fetch('/api/kg/brief?q=' + encodeURIComponent(args.query || ''), { credentials: 'same-origin', headers: hdrs(false) })).json());
+  reg('mnjm_add_idea', 'Add or merge an idea in Mnjm.', { type: 'object', required: ['name'], properties: { name: { type: 'string' }, entity_type: { type: 'string' }, summary: { type: 'string' }, page: { type: 'integer' } } },
+    async (args = {}) => {
+      const r = await (await fetch('/api/kg/entities', { method: 'POST', credentials: 'same-origin', headers: hdrs(true), body: JSON.stringify({ ...args, source_agent: 'Browser Agent' }) })).json();
+      loadAll(); return r;
+    });
+  reg('mnjm_link_ideas', 'Connect two ideas in Mnjm using an ontology relation.', { type: 'object', required: ['from_entity', 'relation_type', 'to_entity'], properties: { from_entity: { type: 'string' }, relation_type: { type: 'string' }, to_entity: { type: 'string' }, evidence_text: { type: 'string' } } },
+    async (args = {}) => {
+      const r = await (await fetch('/api/kg/edges', { method: 'POST', credentials: 'same-origin', headers: hdrs(true), body: JSON.stringify({ ...args, source_agent: 'Browser Agent' }) })).json();
+      loadAll(); return r;
+    });
+  reg('mnjm_import_text', 'Import structured notes/ideas/relations into Mnjm.', { type: 'object', required: ['text'], properties: { text: { type: 'string' }, source_agent: { type: 'string' } } },
+    async (args = {}) => {
+      const r = await (await fetch('/api/kg/import', { method: 'POST', credentials: 'same-origin', headers: hdrs(true), body: JSON.stringify(args) })).json();
+      loadAll(); return r;
+    });
+})();
+
+loadAll();
+</script>
+</body>
+</html>"""
+    return HTMLResponse(content=html_doc, headers={"Cache-Control": "no-cache"})
 
 
 # ── Mnfz Desktop waitlist ─────────────────────────────────────────────────────
