@@ -3103,9 +3103,16 @@
             color: var(--m3-text);
         }
         #studyBuddyBtn {
-            min-width: 44px;
-            height: 42px;
-            padding: 0 4px;
+            min-width: 36px;
+            height: 36px;
+            padding: 0;
+            overflow: visible;
+        }
+        #studyBuddyBtn .mnfz-bot-svg {
+            margin-top: -6px;
+        }
+        .sb-hdr-title .mnfz-bot-svg {
+            margin-top: -4px;
         }
         :root { --bot-body: #EAF1FF; --bot-ink: #192038; --bot-wave: #1A73E8; }
         [data-theme="dark"] { --bot-body: #1E2A3D; --bot-ink: #E8F0FE; --bot-wave: #669DF6; }
@@ -5639,7 +5646,7 @@
             <span class="ly-btn-badge" id="layersVisBadge"></span>
         </button>
         <button class="sp-t-btn" id="studyBuddyBtn" type="button" onclick="toggleStudyBuddy()" title="Study Buddy — Critical Thinking Coach (B)" aria-label="Study Buddy" aria-pressed="false">
-            <svg class="mnfz-bot-svg" width="32" height="34" viewBox="0 0 48 52" aria-hidden="true">
+            <svg class="mnfz-bot-svg" width="26" height="28" viewBox="0 0 48 52" aria-hidden="true">
                 <!-- 3 radiating signal waves -->
                 <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                 <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
@@ -14844,7 +14851,7 @@ setTimeout(handleStartupDeepLink, 350);
 <aside class="sb-pane" id="studyBuddyPane" aria-label="Study Buddy">
     <div class="sb-hdr">
         <div class="sb-hdr-title">
-            <svg class="mnfz-bot-svg" width="38" height="41" viewBox="0 0 48 52" aria-hidden="true">
+            <svg class="mnfz-bot-svg" width="32" height="35" viewBox="0 0 48 52" aria-hidden="true">
                 <path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/>
                 <path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/>
                 <path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/>
