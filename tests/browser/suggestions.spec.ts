@@ -86,6 +86,12 @@ test('a drawn area can be marked once by the chosen assistant', async ({ page, r
     region: { doc_id: up.doc_id, label: 'Figure one', ...region } });
   const first = await call!('mnfz_draw_callout', args());
   expect(first.ok, JSON.stringify(first)).toBeTruthy();
+  await page.evaluate(() => (window as any).MnfzSync.flush());
+  const drawn = page.locator('.page-wrap[data-page="1"] .assist-svg rect');
+  await expect(drawn).toHaveCount(1, { timeout: 10000 });
+  const at = (await drawn.boundingBox())!, sheet = (await page.locator('.page-wrap[data-page="1"]').boundingBox())!;
+  expect(Math.abs((at.x - sheet.x) / sheet.width - 0.2)).toBeLessThan(0.02);
+  if (browserName === 'chromium') await page.screenshot({ path: `${SHOTS}/1440x900_en_light_assistant_box.png` });
   const second = await call!('mnfz_draw_callout', args());
   expect(second.error.code).toBe('INVALID_GEOMETRY');
 });
