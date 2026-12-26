@@ -18,7 +18,7 @@ test('copying gives exactly the public address, or a selectable field when the c
   await openConnect(page);
   await page.getByRole('button', { name: 'Copy Mnfz address' }).click();
   expect(await page.evaluate(() => (window as any).copied)).toBe(`${baseURL}/mcp`);
-  await expect(page.getByRole('status')).toContainText('Copied. Paste in connection settings.');
+  await expect(page.locator('.cn-status')).toContainText('Copied. Paste in connection settings.');
   await noOverflow(page);
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('blocked')) } }));
   await page.getByRole('button', { name: 'Copy Mnfz address' }).click();
@@ -40,7 +40,7 @@ test('a text-only chat: nothing is saved until the reader ticks rows and saves',
   expect(before.graph.total_entities).toBe(0);
   await page.locator('.cn-list input[type=checkbox]').nth(1).uncheck();
   await page.getByRole('button', { name: 'Save selected' }).click();
-  await expect(page.getByRole('status')).toContainText('Saved 1');
+  await expect(page.locator('.cn-status')).toContainText('Saved 1');
   const after = await (await page.request.get('/api/kg/graph')).json();
   expect(after.graph.entities.map((e: any) => e.name)).toEqual(['Calm pages']);
 });
