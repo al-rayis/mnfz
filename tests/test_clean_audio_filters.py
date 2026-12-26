@@ -309,6 +309,29 @@ class TestCleanAudioFilters(unittest.TestCase):
                 if os.path.exists(out_path):
                     os.unlink(out_path)
 
+    def test_disk_backed_pdf_render_cache_survives_ram_eviction_with_owner_isolation(self):
+        import hashlib, tempfile
+        pdf_bytes = _build_two_column_paper_pdf()
+        doc_id = hashlib.sha256(pdf_bytes).hexdigest()
+        old_dir = mnfz_app._PDF_DISK_CACHE_DIR
+        with tempfile.TemporaryDirectory() as tmpdir:
+            mnfz_app._PDF_DISK_CACHE_DIR = tmpdir
+            try:
+                mnfz_app.remember_pdf_for_render(doc_id, pdf_bytes, owner="sess_owner_a")
+                # Simulate container restart / RAM eviction
+                with mnfz_app._PDF_RENDER_CACHE_LOCK:
+                    mnfz_app._PDF_RENDER_CACHE.pop(doc_id, None)
+                # Another user must still be blocked
+                self.assertIsNone(mnfz_app.cached_pdf_for_render(doc_id, "sess_other_user"))
+                # Original owner reloads seamlessly from disk
+                entry = mnfz_app.cached_pdf_for_render(doc_id, "sess_owner_a")
+                self.assertIsNotNone(entry)
+                self.assertEqual(entry["bytes"], pdf_bytes)
+            finally:
+                mnfz_app._PDF_DISK_CACHE_DIR = old_dir
+                with mnfz_app._PDF_RENDER_CACHE_LOCK:
+                    mnfz_app._PDF_RENDER_CACHE.pop(doc_id, None)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -94,7 +94,13 @@ _NO_SPACE_AFTER = set("([{«")
 # they learn the (content-hash) doc_id.
 _PDF_RENDER_CACHE: OrderedDict[str, dict] = OrderedDict()  # doc_id -> {"bytes":bytes,"owners":set[str],"password":str}
 _PDF_RENDER_CACHE_LOCK = threading.Lock()
-_MAX_RENDER_CACHE_DOCS = 8
+_MAX_RENDER_CACHE_DOCS = 24
+_PDF_DISK_CACHE_DIR = os.path.abspath(
+    os.environ.get("PDF_RENDER_CACHE_DIR", os.path.join(os.path.dirname(CACHE_DIR), "pdf_render_cache"))
+)
+_PDF_DISK_CACHE_MAX_BYTES = 256 * 1024 * 1024
+_PDF_DISK_CACHE_TTL_S = 24 * 3600
+os.makedirs(_PDF_DISK_CACHE_DIR, exist_ok=True)
 MAX_PDF_BYTES = _env_int("MAX_PDF_BYTES", 50 * 1024 * 1024)
 _MIN_RENDER_SCALE = 0.5
 _MAX_RENDER_SCALE = 4.5
@@ -156,8 +162,100 @@ def cleanup_file(path: str) -> None:
     except Exception:
         pass
 
+def _disk_pdf_paths(doc_id: str) -> tuple[str, str]:
+    return (
+        os.path.join(_PDF_DISK_CACHE_DIR, f"{doc_id}.pdf"),
+        os.path.join(_PDF_DISK_CACHE_DIR, f"{doc_id}.meta.json"),
+    )
+
+
+def _prune_pdf_disk_cache() -> None:
+    try:
+        now = time.time()
+        items = []
+        total = 0
+        for name in os.listdir(_PDF_DISK_CACHE_DIR):
+            if not name.endswith(".pdf"):
+                continue
+            p = os.path.join(_PDF_DISK_CACHE_DIR, name)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            if now - st.st_mtime > _PDF_DISK_CACHE_TTL_S:
+                meta = p[:-4] + ".meta.json"
+                cleanup_file(p)
+                cleanup_file(meta)
+                continue
+            total += st.st_size
+            items.append((st.st_mtime, st.st_size, p))
+        if total > _PDF_DISK_CACHE_MAX_BYTES:
+            items.sort()
+            for _, sz, p in items:
+                if total <= _PDF_DISK_CACHE_MAX_BYTES:
+                    break
+                cleanup_file(p)
+                cleanup_file(p[:-4] + ".meta.json")
+                total -= sz
+    except Exception:
+        pass
+
+
+def _save_pdf_disk_cache(doc_id: str, pdf_bytes: bytes, owners: set[str], password: str = "") -> None:
+    # Keep password-protected PDFs RAM-only so passwords are never written to disk.
+    if password or not re.fullmatch(r"[0-9a-f]{64}", doc_id or ""):
+        return
+    pdf_path, meta_path = _disk_pdf_paths(doc_id)
+    try:
+        if not os.path.exists(pdf_path):
+            tmp_pdf = pdf_path + f".{uuid.uuid4().hex}.tmp"
+            with open(tmp_pdf, "wb") as f:
+                f.write(pdf_bytes)
+            os.replace(tmp_pdf, pdf_path)
+        else:
+            os.utime(pdf_path, None)
+        merged_owners = set(owners)
+        if os.path.exists(meta_path):
+            try:
+                with open(meta_path, "r", encoding="utf-8") as mf:
+                    old_meta = json.load(mf)
+                merged_owners.update(old_meta.get("owners", []))
+            except Exception:
+                pass
+        tmp_meta = meta_path + f".{uuid.uuid4().hex}.tmp"
+        with open(tmp_meta, "w", encoding="utf-8") as mf:
+            json.dump({"owners": sorted(merged_owners), "ts": time.time()}, mf)
+        os.replace(tmp_meta, meta_path)
+        _prune_pdf_disk_cache()
+    except Exception:
+        pass
+
+
+def _load_pdf_disk_cache(doc_id: str, owner: str) -> dict | None:
+    if not owner or not re.fullmatch(r"[0-9a-f]{64}", doc_id or ""):
+        return None
+    pdf_path, meta_path = _disk_pdf_paths(doc_id)
+    if not (os.path.isfile(pdf_path) and os.path.isfile(meta_path)):
+        return None
+    try:
+        with open(meta_path, "r", encoding="utf-8") as mf:
+            meta = json.load(mf)
+        owners = set(meta.get("owners") or [])
+        if owner not in owners:
+            return None
+        if time.time() - float(meta.get("ts") or 0) > _PDF_DISK_CACHE_TTL_S:
+            return None
+        with open(pdf_path, "rb") as pf:
+            pdf_bytes = pf.read()
+        os.utime(pdf_path, None)
+        return {"bytes": pdf_bytes, "owners": owners, "password": "", "doc": None}
+    except Exception:
+        return None
+
+
 def remember_pdf_for_render(doc_id: str, pdf_bytes: bytes, owner: str, password: str = "") -> None:
     evicted = []
+    owners_copy: set[str] = set()
     with _PDF_RENDER_CACHE_LOCK:
         entry = _PDF_RENDER_CACHE.get(doc_id)
         if entry is None:
@@ -167,6 +265,42 @@ def remember_pdf_for_render(doc_id: str, pdf_bytes: bytes, owner: str, password:
             entry["password"] = password
         if owner:
             entry["owners"].add(owner)
+        owners_copy = set(entry["owners"])
+        _PDF_RENDER_CACHE.move_to_end(doc_id)
+        while len(_PDF_RENDER_CACHE) > _MAX_RENDER_CACHE_DOCS:
+            _, old = _PDF_RENDER_CACHE.popitem(last=False)
+            if old.get("doc") is not None:
+                evicted.append(old["doc"])
+                old["doc"] = None
+    _save_pdf_disk_cache(doc_id, pdf_bytes, owners_copy, password=password)
+    if evicted:
+        with _fitz_lock:
+            for d in evicted:
+                try:
+                    d.close()
+                except Exception:
+                    pass
+
+def cached_pdf_for_render(doc_id: str, owner: str) -> dict | None:
+    with _PDF_RENDER_CACHE_LOCK:
+        entry = _PDF_RENDER_CACHE.get(doc_id)
+        if entry is not None:
+            if not owner or owner not in entry["owners"]:
+                return None
+            _PDF_RENDER_CACHE.move_to_end(doc_id)
+            return entry
+    # Reload seamlessly from disk cache after container restart / RAM eviction (owner-checked).
+    reloaded = _load_pdf_disk_cache(doc_id, owner)
+    if reloaded is None:
+        return None
+    evicted = []
+    with _PDF_RENDER_CACHE_LOCK:
+        existing = _PDF_RENDER_CACHE.get(doc_id)
+        if existing is not None:
+            existing["owners"].update(reloaded["owners"])
+            _PDF_RENDER_CACHE.move_to_end(doc_id)
+            return existing
+        _PDF_RENDER_CACHE[doc_id] = reloaded
         _PDF_RENDER_CACHE.move_to_end(doc_id)
         while len(_PDF_RENDER_CACHE) > _MAX_RENDER_CACHE_DOCS:
             _, old = _PDF_RENDER_CACHE.popitem(last=False)
@@ -180,17 +314,7 @@ def remember_pdf_for_render(doc_id: str, pdf_bytes: bytes, owner: str, password:
                     d.close()
                 except Exception:
                     pass
-
-def cached_pdf_for_render(doc_id: str, owner: str) -> dict | None:
-    with _PDF_RENDER_CACHE_LOCK:
-        entry = _PDF_RENDER_CACHE.get(doc_id)
-        if entry is None:
-            return None
-        # Ownership check: only a session that uploaded this PDF may render it.
-        if not owner or owner not in entry["owners"]:
-            return None
-        _PDF_RENDER_CACHE.move_to_end(doc_id)
-        return entry
+    return reloaded
 
 def _client_sid(request: Request) -> str:
     """Return the caller's existing mnfz_sid cookie, or '' if not set."""

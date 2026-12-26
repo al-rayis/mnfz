@@ -886,6 +886,10 @@
         /* Render-mode safety nets: never show both surfaces at once. */
         html[data-render-mode="image"] .pdf-canvas{display:none!important}
         html[data-render-mode="canvas"] .pdf-page-image{display:none!important}
+        .page-wrap.canvas-fallback .pdf-canvas{display:block!important}
+        .page-wrap.canvas-fallback .pdf-page-image{display:none!important}
+        .page-loader-retry{margin-top:8px;padding:6px 14px;border-radius:999px;border:1px solid var(--m3-outline-variant);background:var(--m3-surface);color:var(--m3-primary);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;pointer-events:auto}
+        .page-loader-retry:hover{background:var(--m3-primary-container)}
 
         /* ── Word overlay ── */
         .word-layer{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:auto;z-index:3}
@@ -4432,7 +4436,7 @@
             overflow: visible !important;
             transition: opacity 0.24s ease, background-color 0.24s ease, border-radius 0.24s ease, box-shadow 0.24s ease, height 0.22s ease, bottom 0.22s ease, padding 0.22s ease;
         }
-        /* Calm translucent floating mini-player while reading (desktop & mobile!) */
+        /* Truly transparent floating mini-player while reading (desktop & mobile!) */
         body.reader-active:not(.player-reveal) .sp-player.sidebar {
             left: 50% !important;
             right: auto !important;
@@ -4440,22 +4444,29 @@
             transform: translateX(-50%) !important;
             width: max-content !important;
             max-width: calc(100vw - 20px) !important;
-            height: 50px !important;
-            padding: 0 14px !important;
+            height: 48px !important;
+            padding: 0 12px !important;
             border-radius: 999px !important;
-            border: 1px solid var(--m3-outline-variant) !important;
-            background: color-mix(in srgb, var(--m3-surface) 80%, transparent) !important;
-            backdrop-filter: blur(12px) !important;
-            -webkit-backdrop-filter: blur(12px) !important;
-            box-shadow: var(--m3-shadow-pop) !important;
+            border: 1px solid transparent !important;
+            background: transparent !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            box-shadow: none !important;
             display: flex !important;
             flex-direction: row !important;
             flex-wrap: nowrap !important;
             align-items: center !important;
             justify-content: center !important;
             gap: 10px !important;
-            opacity: 0.68 !important;
+            opacity: 0.72 !important;
             white-space: nowrap !important;
+        }
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-page-mini input {
+            background: transparent !important;
+            border-color: color-mix(in srgb, var(--m3-outline-variant) 55%, transparent) !important;
+        }
+        body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-t-btn {
+            background: transparent !important;
         }
         body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-np-left,
         body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-scrubber-row,
@@ -4477,7 +4488,7 @@
             align-items: center !important;
             gap: 6px !important;
             padding-inline-start: 10px !important;
-            border-inline-start: 1px solid var(--m3-outline-variant) !important;
+            border-inline-start: 1px solid color-mix(in srgb, var(--m3-outline-variant) 45%, transparent) !important;
         }
         body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-page-mini {
             display: inline-flex !important;
@@ -4485,6 +4496,7 @@
         body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-play-circle {
             width: 36px !important;
             height: 36px !important;
+            box-shadow: 0 3px 10px rgba(31, 42, 50, 0.18) !important;
         }
         body.reader-active:not(.player-reveal) .sp-player.sidebar .sp-t-btn {
             min-width: 32px !important;
@@ -4493,6 +4505,9 @@
             height: 32px !important;
         }
         body.reader-active.player-reveal .sp-player.sidebar {
+            background: color-mix(in srgb, var(--m3-surface) 88%, transparent) !important;
+            backdrop-filter: blur(14px) !important;
+            -webkit-backdrop-filter: blur(14px) !important;
             box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.12) !important;
         }
         #playerExpandBtn {
@@ -7629,6 +7644,7 @@ let pageObserver = null;
 const _visiblePages = new Set();
 const _pageFetchControllers = new Map();
 let _scrollRenderTimer = null;
+let useLocalPdfFallback = false;
 
 function effectivePageScale(pdData) {
     const availW = Math.max(240, (viewer ? viewer.clientWidth : window.innerWidth) - 24);
@@ -7636,10 +7652,26 @@ function effectivePageScale(pdData) {
     return Math.min(SCALE, availW / pdData.width);
 }
 
+function getPriorityPageWindow() {
+    const out = new Set(_visiblePages);
+    const total = pdfPages.length || 0;
+    if (!total) return out;
+    const anchors = [visiblePage, isPlaying ? currentPage : 0];
+    for (const a of anchors) {
+        if (!a || a < 1) continue;
+        for (let d = -1; d <= 2; d++) {
+            const p = a + d;
+            if (p >= 1 && p <= total) out.add(p);
+        }
+    }
+    return out;
+}
+
 function abortOffscreenPageFetches() {
-    // Only abort fetches for pages that have actually scrolled out of the visible window.
+    // Only abort fetches for pages well outside both the observer window and the active reading window.
+    const keep = getPriorityPageWindow();
     for (const [pNum, ctrl] of _pageFetchControllers.entries()) {
-        if (!_visiblePages.has(pNum)) {
+        if (!keep.has(pNum)) {
             try { ctrl.abort(); } catch (_) {}
             _pageFetchControllers.delete(pNum);
         }
@@ -7647,12 +7679,20 @@ function abortOffscreenPageFetches() {
 }
 
 function flushVisiblePageQueue() {
-    if (!pdfPages.length || !_visiblePages.size) return;
+    if (!pdfPages.length) return;
+    const prioritySet = getPriorityPageWindow();
+    if (!prioritySet.size) return;
     abortOffscreenPageFetches();
     const vr = viewer.getBoundingClientRect();
     const midY = vr.top + vr.height / 2;
-    const candidates = Array.from(_visiblePages)
-        .filter(n => pageDOM[n] && !pageDOM[n].rendered)
+    const now = Date.now();
+    const candidates = Array.from(prioritySet)
+        .filter(n => {
+            const pd = pageDOM[n];
+            if (!pd || pd.rendered || pd.inFlight) return false;
+            if (pd.retryAfter && now < pd.retryAfter) return false;
+            return true;
+        })
         .sort((a, b) => {
             const ra = pageDOM[a].wrap.getBoundingClientRect();
             const rb = pageDOM[b].wrap.getBoundingClientRect();
@@ -7734,7 +7774,7 @@ function buildPageContainers() {
         wrap.appendChild(inkSvg);
         viewer.appendChild(wrap);
 
-        pageDOM[i] = { wrap, loader, canvas, pageImage, wordLayer, inkSvg, rendered: false, blobUrl: null };
+        pageDOM[i] = { wrap, loader, canvas, pageImage, wordLayer, inkSvg, rendered: false, inFlight: false, failCount: 0, retryAfter: 0, blobUrl: null };
         pageObserver.observe(wrap);
     }
 }
@@ -7742,13 +7782,22 @@ function buildPageContainers() {
 async function loadPageImage(img, url, pageNum, pd) {
     const ctrl = new AbortController();
     _pageFetchControllers.set(pageNum, ctrl);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        try { ctrl.abort(); } catch (_) {}
+    }, 12000);
     try {
         const res = await fetch(url, {
             signal: ctrl.signal,
             credentials: 'same-origin',
             headers: { Accept: 'image/jpeg,image/png,*/*' },
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+            const err = new Error('HTTP ' + res.status);
+            err.status = res.status;
+            throw err;
+        }
         const blob = await res.blob();
         const blobUrl = URL.createObjectURL(blob);
         await new Promise((resolve, reject) => {
@@ -7760,17 +7809,65 @@ async function loadPageImage(img, url, pageNum, pd) {
             if (pd.blobUrl) { try { URL.revokeObjectURL(pd.blobUrl); } catch (_) {} }
             pd.blobUrl = blobUrl;
         }
+    } catch (err) {
+        if (timedOut) {
+            const te = new Error('Page image request timed out');
+            te.code = 'TIMEOUT';
+            throw te;
+        }
+        throw err;
     } finally {
+        clearTimeout(timer);
         if (_pageFetchControllers.get(pageNum) === ctrl) {
             _pageFetchControllers.delete(pageNum);
         }
     }
 }
 
+async function renderPageViaPdfJs(pageNum, pd, pdData, effScale) {
+    if (!pdfDoc) throw new Error('Local PDF document unavailable');
+    if (!pd.canvas) {
+        const c = document.createElement('canvas');
+        c.className = 'pdf-canvas';
+        pd.wrap.insertBefore(c, pd.wordLayer);
+        pd.canvas = c;
+    }
+    pd.wrap.classList.add('canvas-fallback');
+    const page = await pdfDoc.getPage(pageNum);
+    const vp   = page.getViewport({ scale: effScale });
+    const dpr  = Math.min(window.devicePixelRatio || 1, 2);
+
+    pd.canvas.width  = Math.floor(vp.width  * dpr);
+    pd.canvas.height = Math.floor(vp.height * dpr);
+    pd.canvas.style.width  = Math.floor(vp.width)  + 'px';
+    pd.canvas.style.height = Math.floor(vp.height) + 'px';
+    pd.wrap.style.width    = Math.floor(vp.width)  + 'px';
+    pd.wrap.style.height   = Math.floor(vp.height) + 'px';
+
+    const tf = dpr !== 1 ? [dpr,0,0,dpr,0,0] : null;
+    await page.render({ canvasContext: pd.canvas.getContext('2d'), transform: tf, viewport: vp }).promise;
+    return { xS: vp.width / pdData.width, yS: vp.height / pdData.height };
+}
+
+function showPageRetryState(pageNum, pd) {
+    if (!pd || !pd.loader) return;
+    const isAr = document.documentElement.lang === 'ar';
+    pd.loader.innerHTML = `<span>${isAr ? `تعذّر تحميل صفحة ${pageNum}` : `Could not load page ${pageNum}`}</span><button type="button" class="page-loader-retry">${isAr ? 'إعادة المحاولة' : 'Retry'}</button>`;
+    const btn = pd.loader.querySelector('.page-loader-retry');
+    if (btn) {
+        btn.onclick = () => {
+            pd.failCount = 0;
+            pd.retryAfter = 0;
+            pd.loader.innerHTML = `<span class="page-loader-spin" aria-hidden="true"></span><span>${isAr ? `جارٍ تحميل صفحة ${pageNum}…` : `Loading page ${pageNum}…`}</span>`;
+            renderPageInto(pageNum).catch(() => {});
+        };
+    }
+}
+
 async function renderPageInto(pageNum) {
     const pd = pageDOM[pageNum];
-    if (!pd || pd.rendered) return;
-    pd.rendered = true;   // claim now so concurrent observer hits don't double-render
+    if (!pd || pd.rendered || pd.inFlight) return;
+    pd.inFlight = true;
     pd.wrap.classList.add('loading');
 
     const pdData = pdfPages[pageNum - 1];
@@ -7778,45 +7875,59 @@ async function renderPageInto(pageNum) {
 
     try {
         const effScale = effectivePageScale(pdData);
-        if (USE_SERVER_PAGE_IMAGES && serverPdfDocId && pd.pageImage) {
+        const tryServerImage = USE_SERVER_PAGE_IMAGES && !useLocalPdfFallback && serverPdfDocId && pd.pageImage;
+        if (tryServerImage) {
             const w = Math.floor(pdData.width  * effScale);
             const h = Math.floor(pdData.height * effScale);
             pd.pageImage.style.width  = w + 'px';
             pd.pageImage.style.height = h + 'px';
             pd.wrap.style.width       = w + 'px';
             pd.wrap.style.height      = h + 'px';
-            // Render at device-pixel resolution (capped for fast cloud rendering).
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             const renderScale = Math.min(Math.max(effScale, 1.0) * dpr, 2.8);
             const url = `/page-image/${encodeURIComponent(serverPdfDocId)}/${pageNum}?scale=${encodeURIComponent(renderScale)}`;
-            await loadPageImage(pd.pageImage, url, pageNum, pd);
-            xS = w / pdData.width;
-            yS = h / pdData.height;
+            try {
+                await loadPageImage(pd.pageImage, url, pageNum, pd);
+                xS = w / pdData.width;
+                yS = h / pdData.height;
+            } catch (imgErr) {
+                if (imgErr && imgErr.name === 'AbortError') throw imgErr;
+                // Seamless zero-wait fallback to local PDF.js whenever server render cache expires (404) or stalls
+                if (pdfDoc) {
+                    if (imgErr && (imgErr.status === 404 || imgErr.code === 'TIMEOUT')) {
+                        useLocalPdfFallback = true;
+                    }
+                    ({ xS, yS } = await renderPageViaPdfJs(pageNum, pd, pdData, effScale));
+                } else {
+                    throw imgErr;
+                }
+            }
         } else {
-            const page = await pdfDoc.getPage(pageNum);
-            const vp   = page.getViewport({ scale: effScale });
-            const dpr  = window.devicePixelRatio || 1;
-
-            pd.canvas.width  = Math.floor(vp.width  * dpr);
-            pd.canvas.height = Math.floor(vp.height * dpr);
-            pd.canvas.style.width  = Math.floor(vp.width)  + 'px';
-            pd.canvas.style.height = Math.floor(vp.height) + 'px';
-            pd.wrap.style.width    = Math.floor(vp.width)  + 'px';
-            pd.wrap.style.height   = Math.floor(vp.height) + 'px';
-
-            const tf = dpr !== 1 ? [dpr,0,0,dpr,0,0] : null;
-            await page.render({ canvasContext: pd.canvas.getContext('2d'), transform: tf, viewport: vp }).promise;
-            xS = vp.width  / pdData.width;
-            yS = vp.height / pdData.height;
+            ({ xS, yS } = await renderPageViaPdfJs(pageNum, pd, pdData, effScale));
         }
+        pd.rendered = true;
+        pd.failCount = 0;
+        pd.retryAfter = 0;
         pd.wrap.classList.remove('loading');
     } catch (err) {
         pd.rendered = false;
         if (err && err.name === 'AbortError') return;
-        throw err;
+        pd.failCount = (pd.failCount || 0) + 1;
+        if (pd.failCount <= 2) {
+            const backoff = pd.failCount === 1 ? 900 : 2500;
+            pd.retryAfter = Date.now() + backoff;
+            setTimeout(() => {
+                if (pageDOM[pageNum] === pd && !pd.rendered && !pd.inFlight) flushVisiblePageQueue();
+            }, backoff + 50);
+        } else {
+            pd.retryAfter = Number.MAX_SAFE_INTEGER;
+            showPageRetryState(pageNum, pd);
+        }
+        return;
     } finally {
-        // Pump any remaining visible pages as soon as a fetch slot frees up.
-        if (_visiblePages.size) setTimeout(flushVisiblePageQueue, 10);
+        pd.inFlight = false;
+        // Pump any remaining queued visible pages as soon as a fetch slot frees up.
+        if (pdfPages.length) setTimeout(flushVisiblePageQueue, 25);
     }
 
     const frag = document.createDocumentFragment();
@@ -7932,6 +8043,8 @@ viewer.addEventListener('scroll', () => {
         if (!isPlaying) pageInput.value = topPage;
         renderReadablePane();
     }
+    clearTimeout(_scrollRenderTimer);
+    _scrollRenderTimer = setTimeout(flushVisiblePageQueue, 110);
 });
 
 function scrollToPage(n) {
@@ -7991,6 +8104,7 @@ async function loadPDF(explicitFile, options = {}) {
     currentDocId = options.docId || makeDocId(file);
     currentDocMeta = options.meta ? { ...options.meta } : null;
     serverPdfDocId = '';
+    useLocalPdfFallback = false;
     dropLabel.textContent = isAr ? 'فتح PDF' : 'Open PDF';
 
     try {
