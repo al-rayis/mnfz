@@ -222,8 +222,25 @@ def _voice_owner(request: Request, authorization: str | None = None, *, mint: bo
         return f"s_{new_sid}", new_sid
     return _ANON_EMPTY_OWNER, None
 
+def normalize_arabic_text(text: str) -> str:
+    """Convert Arabic Presentation Forms (U+FB50-FDFF, U+FE70-FEFF) into standard
+    Arabic letters (U+0600-06FF) while leaving Latin/math symbols untouched."""
+    if not text:
+        return ""
+    if not any((0xFB50 <= ord(ch) <= 0xFDFF) or (0xFE70 <= ord(ch) <= 0xFEFF) for ch in text):
+        return unicodedata.normalize("NFC", text)
+    out = []
+    for ch in text:
+        cp = ord(ch)
+        if (0xFB50 <= cp <= 0xFDFF) or (0xFE70 <= cp <= 0xFEFF):
+            out.append(unicodedata.normalize("NFKC", ch))
+        else:
+            out.append(ch)
+    return unicodedata.normalize("NFC", "".join(out))
+
+
 def clean_extracted_text(text: str) -> str:
-    return _BIDI_CONTROL_RE.sub("", unicodedata.normalize("NFC", text or "")).strip()
+    return _BIDI_CONTROL_RE.sub("", normalize_arabic_text(text or "")).strip()
 
 def join_extracted_tokens(tokens: list[str]) -> str:
     cleaned = [clean_extracted_text(token) for token in tokens]
@@ -693,6 +710,13 @@ _SAMPLE_PDF_CACHE: dict[str, bytes] = {}
 def _build_sample_pdf(lang: str) -> bytes:
     if lang in _SAMPLE_PDF_CACHE:
         return _SAMPLE_PDF_CACHE[lang]
+    if lang == "ar":
+        static_ar = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "Mnfz-Sample-Arabic.pdf")
+        if os.path.isfile(static_ar):
+            with open(static_ar, "rb") as f:
+                data = f.read()
+            _SAMPLE_PDF_CACHE[lang] = data
+            return data
     doc = fitz.open()
     page = doc.new_page(width=595, height=842)
     if lang == "ar":
@@ -1115,7 +1139,7 @@ def _check_request(raw_text: str, voice: str, raw_engine: str, owner: str | None
     engine = (raw_engine or "piper").lower()
     if engine not in ENGINES:
         raise _Rejected(422, f"Unknown engine: {engine}")
-    text = raw_text.strip()
+    text = _BIDI_CONTROL_RE.sub("", normalize_arabic_text(raw_text or "")).strip()
     if not text:
         raise _Rejected(400, "No text")
     if len(text) > SYNTH_MAX_CHARS:

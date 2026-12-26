@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import threading
+import unicodedata
 import wave
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -124,6 +125,13 @@ class _Model:
         return audio[0]
 
     def speak(self, text: str, voice: int = 0, should_cancel=None):
+        if any((0xFB50 <= ord(ch) <= 0xFDFF) or (0xFE70 <= ord(ch) <= 0xFEFF) for ch in text):
+            text = "".join(
+                unicodedata.normalize("NFKC", ch)
+                if ((0xFB50 <= ord(ch) <= 0xFDFF) or (0xFE70 <= ord(ch) <= 0xFEFF))
+                else ch
+                for ch in text
+            )
         text = text.strip()
         if text and text[-1] not in ".!?؟…":
             text += "."

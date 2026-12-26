@@ -279,6 +279,36 @@ class TestCleanAudioFilters(unittest.TestCase):
         ):
             self.assertIn(marker, html, f"Missing Step 1 UI marker in index.html: {marker}")
 
+    def test_arabic_presentation_forms_normalize_and_sample_pdf_is_clean(self):
+        # Arabic Presentation Forms-B (commonly emitted by Arabic PDFs) must normalize to standard Arabic
+        raw_pres = "ﻣﺮﺣﺒﺎ ﺑﻚ ﻓﻲ ﻣﻨﻔﺬ ﻻ"
+        cleaned = mnfz_app.clean_extracted_text(raw_pres)
+        self.assertEqual(cleaned, "مرحبا بك في منفذ لا")
+        # Built-in Arabic sample PDF must extract cleanly without Presentation Forms or U+01C4 corruption
+        mnfz_app._SAMPLE_PDF_CACHE.pop("ar", None)
+        ar_pdf = mnfz_app._build_sample_pdf("ar")
+        total, pages = mnfz_app._parse_pdf(ar_pdf)
+        self.assertEqual(total, 1)
+        ar_text = pages[0]["text"]
+        self.assertIn("منفذ", ar_text)
+        bad = [ch for ch in ar_text if (0x0100 <= ord(ch) <= 0x02FF) or (0xFB50 <= ord(ch) <= 0xFEFF)]
+        self.assertEqual(bad, [], f"Arabic sample PDF contained corrupted/presentation chars: {bad[:10]}")
+        # If TinyVoca is installed locally, confirm Presentation Forms synthesize at 24 kHz in <10s (not Piper fallback!)
+        import tinyvoca_voice, tempfile, wave
+        if tinyvoca_voice.is_available():
+            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+                out_path = tmp.name
+            try:
+                tinyvoca_voice.synthesize(raw_pres, "tiny-voca-a000", out_path)
+                with wave.open(out_path, "rb") as wf:
+                    self.assertEqual(wf.getframerate(), 24000)
+                    dur = wf.getnframes() / wf.getframerate()
+                    self.assertGreater(dur, 0.5)
+                    self.assertLess(dur, 8.0)
+            finally:
+                if os.path.exists(out_path):
+                    os.unlink(out_path)
+
 
 if __name__ == "__main__":
     unittest.main()

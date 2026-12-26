@@ -49,7 +49,7 @@ function populateVoices(voices, savedEn, savedAr) {
     const name = v.name || "";
     const eng = v.engine || "piper";
     const lbl = v.label || name;
-    const isAr = /^ar[_-]/i.test(name) || /arabic|tinyvoca|kareem|العربية/i.test(lbl + " " + name);
+    const isAr = eng === "tinyvoca" || /^ar[_-]/i.test(name) || /arabic|tinyvoca|kareem|العربية|[\u0600-\u06FF]/i.test(lbl + " " + name);
     const val = `${eng}|${name}`;
     if (isAr) arList.push({ val, lbl });
     else enList.push({ val, lbl });
