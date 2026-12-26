@@ -92,3 +92,8 @@ body.reader-active .sp-topbar:focus-within { transform: none; opacity: 1; pointe
 
 /* The floating tool button steps aside while a panel is open. */
 body:has(#accessPanel.open) .rad-dial, body:has(#notesPanel.open) .rad-dial { display: none !important; }
+
+/* Plan values: page gaps 24 desktop, 20 tablet, 12 phone; Arabic notes 16/27. */
+@media (max-width: 1100px) { body.reader-active .viewer { gap: 20px !important; } }
+@media (max-width: 599px) { body.reader-active .viewer { gap: 12px !important; } }
+html[lang="ar"] .note-card, html[lang="ar"] .note-card textarea, html[lang="ar"] #noteSheet textarea { font-size: 16px; line-height: 27px; }
