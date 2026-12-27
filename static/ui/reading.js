@@ -515,6 +515,7 @@ function label() {
     switcher.setAttribute('aria-label', t('view'));
     comfort.setAttribute('aria-label', t('comfort'));
     comfort.title = t('comfort');
+    comfort.textContent = document.documentElement.lang === 'ar' ? 'أأ' : 'Aa';
     switcher.querySelectorAll('button').forEach((b) => { b.textContent = t(b.dataset.view); b.setAttribute('aria-pressed', String((b.dataset.view === 'text') === text.on)); });
 }
 let sheet;

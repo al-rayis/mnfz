@@ -82,7 +82,8 @@ for (const lang of ['en', 'ar']) {
       for (const [name, script] of SCREENS) {
         const reading = !['home', 'menu', 'library', 'auth', 'connect', 'whatsapp'].includes(name);
         await open(page, reading ? `/?doc=${up.doc_id}&page=1` : '/');
-        if (reading) await expect(page.locator('.word-box').first()).toBeAttached({ timeout: 30000 });
+        if (reading) await expect(page.locator('body:not(.text-view) .word-box, .tv-col .w').first())      // the reader keeps the chosen view
+          .toBeAttached({ timeout: 30000 });
         await page.waitForTimeout(350);
         if (script) await page.evaluate((code) => { try { (window as any).eval(code); } catch (e) { return String(e); } return ''; }, script);
         await page.waitForTimeout(500);
