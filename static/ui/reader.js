@@ -102,6 +102,9 @@ function release(n) {
 }
 /* The pages that belong in memory: those around the reader and the one being read aloud.
    Loading and releasing both use this list. If they disagree, a page is fetched, dropped and fetched again forever. */
+let asked = 0;                 // a page something is about to use (resume, jump, read aloud), wherever the reader is
+const asking = new Set();      // the same, while the page is still loading
+let pumping = false;           // true while the queue asks for pages near the reader
 function wantedPages() {
     const keep = new Set(_visiblePages), total = pdfPages.length;
     if (!total) return keep;
@@ -114,6 +117,8 @@ function wantedPages() {
         for (let n = here - near; n <= here + near; n++) add(n);
     }
     if (isPlaying) add(currentPage);
+    if (asked) add(asked);
+    asking.forEach((n) => add(n));
     return keep;
 }
 function prune() {
@@ -698,19 +703,31 @@ if (localStorage.getItem('mnfz-paper') === 'warm' && document.documentElement.ge
 
 const baseBuild = window.buildPageContainers;
 window.buildPageContainers = function () {
-    history_ = []; zoom = 1; openGroup = ''; closeSheet(); layer.replaceChildren(); leaders.replaceChildren(); cache.clear();
+    asked = 0; asking.clear(); history_ = []; zoom = 1; openGroup = ''; closeSheet(); layer.replaceChildren(); leaders.replaceChildren(); cache.clear();
     baseBuild();
     queueLayout();
 };
 const baseRender = window.renderPageInto;
-window.renderPageInto = async function (n) {
+const baseFlush = window.flushVisiblePageQueue;
+window.flushVisiblePageQueue = function () { pumping = true; try { baseFlush(); } finally { pumping = false; } };
+async function render(n) {
     const fresh = pageDOM[n] && !pageDOM[n].rendered;
     if (fresh) prune();                  // free what was scrolled past before decoding the next page
     await baseRender(n);
     if (fresh && pageDOM[n] && pageDOM[n].rendered) { paintStickyHighlightsOnPage(n); prune(); queueLayout(false); }
+}
+window.renderPageInto = async function (n) {
+    const pd = pageDOM[n];
+    if (pumping || !pd) return render(n);
+    asked = n;                           // the caller needs the words of this page when this returns
+    asking.add(n);
+    try {
+        for (let i = 0; pd.inFlight && pageDOM[n] === pd && i < 250; i++) await new Promise((done) => setTimeout(done, 40));
+        await render(n);
+    } finally { asking.delete(n); }
 };
 let timer;
-viewer.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(() => { prune(); queueLayout(); }, 150); }, { passive: true });
+viewer.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(() => { asked = 0; prune(); queueLayout(); }, 150); }, { passive: true });
 new MutationObserver(() => { if (!document.body.classList.contains('reader-active')) { closeSheet(); layer.remove(); leaders.remove(); hint?.remove(); reconnect = ''; } else queueLayout(); })
     .observe(document.body, { attributes: true, attributeFilter: ['class'] });
 window.addEventListener('mnfz:account', () => { closeSheet(); layer.replaceChildren(); leaders.replaceChildren(); cache.clear(); });

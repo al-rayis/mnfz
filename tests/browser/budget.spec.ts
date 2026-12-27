@@ -82,3 +82,28 @@ for (const [name, device] of IDLE) {
     });
   });
 }
+
+for (const [name, device] of IDLE) {
+  const { defaultBrowserType, ...options } = device;
+  test.describe(`${name} far pages`, () => {
+    test.use(options);
+    test('resume and jumps read the page that was asked for, not the one after it', async ({ page }) => {
+      test.setTimeout(90000);
+      await prepare(page);
+      await open(page, '/');
+      await page.locator('input[type=file][accept*=pdf]').first().setInputFiles('.test-pdfs/annotated-320.pdf');
+      await expect(page.locator('.page-wrap[data-page="1"] .word-box').first()).toBeAttached({ timeout: 60000 });
+      const seen = await page.evaluate(() => (window as any).eval(`(async () => {
+        const seen = [], pause = (ms) => new Promise((r) => setTimeout(r, ms));
+        window.generateAndPlay = (page, idx) => seen.push([page, idx, currentPage, speakable.length > 0 && speakMap.length > 0]);
+        savedProgress = { page: 100, wordIdx: 5 };
+        await resumePlayback();
+        await pause(1500);
+        await goToPage(200);
+        await playFromWord(260, 3);
+        isPlaying = false;
+        return seen; })()`));
+      expect(seen).toEqual([[100, 5, 100, true], [200, 0, 200, true], [260, 3, 260, true]]);
+    });
+  });
+}
