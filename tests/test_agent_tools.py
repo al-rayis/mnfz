@@ -81,7 +81,7 @@ class Tools(unittest.TestCase):
         self.assertEqual(len(self.marks()), 1)
 
     def test_density_limits_hold_under_concurrency_and_dismissal_frees_a_slot(self):
-        principal = identity.authenticate(self.a["Authorization"][7:], ("https://mnfz.tech/mcp",))
+        principal = identity.authenticate(self.a["Authorization"][7:], ("https://mnfz.app/mcp",))
         codes = []
 
         def write(n):

@@ -11,7 +11,7 @@ import identity
 
 READ = ["books:read"]
 SUGGEST = ["books:read", "notes:read", "annotations:suggest", "mnjm:read", "mnjm:suggest"]
-PUBLIC = "https://mnfz.tech"
+PUBLIC = "https://mnfz.app"
 
 
 def sign_in(client: TestClient, name: str = "reader") -> dict:

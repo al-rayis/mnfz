@@ -19,15 +19,36 @@ import sync
 from errors import ApiError
 
 router = APIRouter()
-_cfg = {"public": "https://mnfz.tech", "desktop": False, "client_ip": lambda r: ""}
+_cfg = {"public": "https://mnfz.app", "former": (), "desktop": False, "client_ip": lambda r: ""}
 _NO_STORE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow"}
 _MCP_BATCH = 10
 
 
-def public_origin(request: Request) -> str:
+def home_origin(request: Request) -> str:
+    """The one address for pages a reader opens: sign-in, approval, pairing."""
     if (request.url.hostname or "").lower() in ("localhost", "127.0.0.1"):
         return str(request.base_url).rstrip("/")
     return _cfg["public"]
+
+
+def public_origin(request: Request) -> str:
+    """The address this request came in on, if it is one of ours. Assistants connected at a
+    former address keep using it, so its metadata must keep naming it."""
+    came_in = "https://" + (request.headers.get("x-forwarded-host") or "").strip().lower()
+    return came_in if came_in in _cfg["former"] else home_origin(request)
+
+
+def _audiences(request: Request, path: str) -> tuple[str, ...]:
+    """One service under every address it has had: a connection made at one works at the others."""
+    return tuple(f"{origin}{path}" for origin in (home_origin(request), *_cfg["former"]))
+
+
+def _same_service(request: Request, resource: str) -> tuple[str, ...]:
+    for path in ("/mcp", "/api/agent"):
+        known = _audiences(request, path)
+        if resource in known:
+            return known
+    return (resource,) if resource else ()
 
 
 def _secure(request: Request) -> bool:
@@ -318,18 +339,18 @@ def oauth_authorize(request: Request, response_type: str = "", client_id: str = 
     if request.headers.get("authorization"):
         return _html(pages.message(lang, "error_h"), 400)
     client = auth.get_oauth_client(client_id)
-    expected = f"{public_origin(request)}/mcp"
+    resource = resource.rstrip("/")
     problem = ("Unsupported response_type." if response_type != "code" else
                "Unknown client_id." if not client else
                "redirect_uri does not match registered client." if redirect_uri not in client["redirect_uris"] else
                "PKCE S256 code_challenge is required." if not code_challenge or code_challenge_method != "S256" else
-               "resource must be the Mnfz connection address." if resource.rstrip("/") != expected else "")
+               "resource must be the Mnfz connection address." if resource not in _audiences(request, "/mcp") else "")
     if problem:
         return _html(pages.message(lang, "error_h", problem), 400)
     parsed = urllib.parse.urlsplit(redirect_uri)
     return _start(request, "oauth", {
         "label": client["client_name"], "client_id": client_id, "redirect_uri": redirect_uri,
-        "code_challenge": code_challenge, "state": state, "resource": expected,
+        "code_challenge": code_challenge, "state": state, "resource": resource,
         "destination": parsed.netloc or f"{parsed.scheme}://"}, lang)
 
 
@@ -350,7 +371,7 @@ async def approve_post(request: Request):
     handle = str(form.get("request") or "")
     browser = request.cookies.get(identity.CONSENT_COOKIE, "")
     user = session_user(request)
-    if request.headers.get("authorization") or not identity.same_origin(request, _cfg["public"]):
+    if request.headers.get("authorization") or not identity.same_origin(request, public_origin(request)):
         return _html(pages.message(lang, "error_h"), 403)
     if not user:
         return _html(pages.sign_in(lang, handle), 401)
@@ -404,7 +425,7 @@ async def oauth_token(request: Request):
             body = identity.exchange_code(field("code"), field("client_id"), field("redirect_uri"),
                                           field("code_verifier"), field("resource"))
         elif field("grant_type") == "refresh_token":
-            body = identity.refresh(field("refresh_token"), field("resource").rstrip("/"))
+            body = identity.refresh(field("refresh_token"), _same_service(request, field("resource").rstrip("/")))
         else:
             return JSONResponse({"error": "unsupported_grant_type"}, status_code=400, headers=_NO_STORE)
     except (ValueError, ApiError) as err:
@@ -442,7 +463,7 @@ def resource_metadata(request: Request):
 @router.get("/.well-known/openid-configuration")
 def server_metadata(request: Request):
     origin = public_origin(request)
-    return {"issuer": origin, "authorization_endpoint": f"{origin}/oauth/authorize",
+    return {"issuer": origin, "authorization_endpoint": f"{home_origin(request)}/oauth/authorize",
             "token_endpoint": f"{origin}/oauth/token", "registration_endpoint": f"{origin}/oauth/register",
             "response_types_supported": ["code"], "grant_types_supported": ["authorization_code", "refresh_token"],
             "code_challenge_methods_supported": ["S256"], "token_endpoint_auth_methods_supported": ["none"],
@@ -462,7 +483,7 @@ class PairPoll(BaseModel):
 def pair_start(req: PairStart, request: Request):
     info = identity.pair_start(req.agent_name, req.scopes, _cfg["client_ip"](request))
     origin = public_origin(request)
-    return JSONResponse({"ok": True, **info, "verification_url": f"{origin}/pair/{info['user_code']}",
+    return JSONResponse({"ok": True, **info, "verification_url": f"{home_origin(request)}/pair/{info['user_code']}",
                          "poll_url": f"{origin}/api/agent/pair/poll"}, headers=_NO_STORE)
 
 
@@ -502,7 +523,7 @@ def require_grant(request: Request, audience: str):
     token = _bearer(request)
     if not token:
         raise ApiError("SIGN_IN_REQUIRED")
-    return identity.authenticate(token, (f"{public_origin(request)}{audience}",))
+    return identity.authenticate(token, _audiences(request, audience))
 
 
 @router.post("/api/agent/tools/{name}")
@@ -634,7 +655,7 @@ If you cannot keep sign-in details private, do not pair: ask the reader for a sh
 
 @router.get("/connect")
 def connect_reference(request: Request):
-    return Response(reference_md(public_origin(request)), media_type="text/markdown; charset=utf-8",
+    return Response(reference_md(home_origin(request)), media_type="text/markdown; charset=utf-8",
                     headers={"Cache-Control": "no-cache"})
 
 
@@ -679,7 +700,7 @@ async def _guard(request: Request, call_next):
     credential = token if token.startswith("mnfz_") else header_token
     try:
         if credential and not _AGENT_PATHS.fullmatch(path):
-            principal = identity.authenticate(credential, (f"{public_origin(request)}/api/agent",))
+            principal = identity.authenticate(credential, _audiences(request, "/api/agent"))
             if request.method == "GET":
                 for pattern, tool, build in _READ_ADAPTERS:
                     match = re.fullmatch(pattern, path)
@@ -702,15 +723,15 @@ async def _guard(request: Request, call_next):
                 expected = request.headers.get("x-mnfz-account")
                 if expected and expected != str(found["user"]["id"]):
                     raise ApiError("ACCOUNT_CHANGED")
-                if request.method not in ("GET", "HEAD", "OPTIONS") and not identity.same_origin(request, _cfg["public"]):
+                if request.method not in ("GET", "HEAD", "OPTIONS") and not identity.same_origin(request, public_origin(request)):
                     raise ApiError("CROSS_SITE")
     except ApiError as err:
         return error_response(err)
     return await call_next(request)
 
 
-def install(app, *, public_base: str, desktop: bool, client_ip, fitz_lock) -> None:
-    _cfg.update(public=public_base, desktop=desktop, client_ip=client_ip)
+def install(app, *, public_base: str, former: tuple[str, ...] = (), desktop: bool, client_ip, fitz_lock) -> None:
+    _cfg.update(public=public_base, former=former, desktop=desktop, client_ip=client_ip)
     agent_tools.configure(public_base, fitz_lock)
 
     @app.exception_handler(ApiError)

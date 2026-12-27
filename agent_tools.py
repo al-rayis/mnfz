@@ -22,7 +22,7 @@ import sync
 from errors import ApiError
 from identity import Principal
 
-PUBLIC_BASE = "https://mnfz.tech"
+PUBLIC_BASE = "https://mnfz.app"
 page_cache = anchors.PageWordCache()
 _lock = None            # app.py hands us its PyMuPDF lock
 

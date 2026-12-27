@@ -894,7 +894,9 @@ _WA_BOT_NUMBER = re.sub(r"[^\d]", "", os.environ.get("MNFZ_WHATSAPP_NUMBER", "")
 _WA_VERIFY_TOKEN = os.environ.get("WHATSAPP_VERIFY_TOKEN", "mnfz-whatsapp-verify")
 _WA_ACCESS_TOKEN = os.environ.get("WHATSAPP_ACCESS_TOKEN", "")
 _WA_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "")
-_PUBLIC_BASE_URL = (os.environ.get("MNFZ_PUBLIC_URL") or "https://mnfz.tech").rstrip("/")
+_PUBLIC_BASE_URL = (os.environ.get("MNFZ_PUBLIC_URL") or "https://mnfz.app").rstrip("/")
+# Addresses the reader used to live at. Assistants connected there keep working.
+_FORMER_ORIGINS = tuple(o for o in ("https://mnfz.tech",) if o != _PUBLIC_BASE_URL)
 
 _WA_NOTE_INTENT_RE = re.compile(
     r"(?:add|pin|save|put|write|create)\s+(?:a\s+)?note|(?:أضف|ثبّت|ثبت|سجّل|سجل|اكتب)\s+ملاحظة",
@@ -941,9 +943,9 @@ def _handle_whatsapp_message(owner_key: str, text: str, doc_id_override: str = "
         if not target_doc:
             return {
                 "reply": (
-                    "افتح ملف PDF في mnfz.tech أولاً لأثبّت ملاحظتك على الصفحة المناسبة."
+                    "افتح ملف PDF في mnfz.app أولاً لأثبّت ملاحظتك على الصفحة المناسبة."
                     if is_ar
-                    else "Open a PDF on mnfz.tech first so I know which book to pin your note onto."
+                    else "Open a PDF on mnfz.app first so I know which book to pin your note onto."
                 ),
             }
         m_target = _WA_TARGET_RE.search(raw)
@@ -1118,7 +1120,7 @@ async def api_whatsapp_webhook_incoming(request: Request):
             if linked_owner:
                 rep = "Connected to Mnfz! Send any message like 'Add a note to Chapter 6: ...' and it will appear right on your PDF page."
             else:
-                rep = "That linking code was not recognized or has expired. Open Connect WhatsApp in mnfz.tech to get a fresh code."
+                rep = "That linking code was not recognized or has expired. Open Connect WhatsApp in mnfz.app to get a fresh code."
         else:
             owner_key = auth.resolve_whatsapp_owner(sender)
             if not owner_key:
@@ -2933,4 +2935,4 @@ def study_buddy_offline_delete(tier_id: str):
 
 
 
-agent_web.install(app, public_base=_PUBLIC_BASE_URL, desktop=DESKTOP, client_ip=_client_ip, fitz_lock=_fitz_lock)
+agent_web.install(app, public_base=_PUBLIC_BASE_URL, former=_FORMER_ORIGINS, desktop=DESKTOP, client_ip=_client_ip, fitz_lock=_fitz_lock)

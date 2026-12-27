@@ -21,7 +21,7 @@ from tests import support
 CALLBACK = "http://localhost:5173/callback"
 VERIFIER = "verifier-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEF"
 CHALLENGE = base64.urlsafe_b64encode(hashlib.sha256(VERIFIER.encode()).digest()).rstrip(b"=").decode()
-RESOURCE = "https://mnfz.tech/mcp"
+RESOURCE = "https://mnfz.app/mcp"
 
 
 def pdf(text="Alpha beta gamma delta epsilon.") -> bytes:
@@ -110,6 +110,63 @@ class Sessions(Base):
         self.assertEqual(guest.get(f"/user/docs/{doc_id}/file").status_code, 401)
 
 
+class FormerAddress(Base):
+    """Connections made while the reader lived at mnfz.tech keep working; readers are sent to mnfz.app."""
+    AT_OLD = {"X-Forwarded-Host": "mnfz.tech"}
+
+    def test_metadata_names_the_address_it_was_asked_at_and_sign_in_happens_at_home(self):
+        old = self.client.get("/.well-known/oauth-protected-resource", headers=self.AT_OLD).json()
+        self.assertEqual((old["resource"], old["authorization_servers"]), ("https://mnfz.tech/mcp", ["https://mnfz.tech"]))
+        server_old = self.client.get("/.well-known/oauth-authorization-server", headers=self.AT_OLD).json()
+        self.assertEqual(server_old["issuer"], "https://mnfz.tech")
+        self.assertEqual(server_old["token_endpoint"], "https://mnfz.tech/oauth/token")
+        self.assertEqual(server_old["authorization_endpoint"], "https://mnfz.app/oauth/authorize")
+        for headers in ({}, {"X-Forwarded-Host": "mnfz.app"}, {"X-Forwarded-Host": "evil.example"}):
+            now = self.client.get("/.well-known/oauth-protected-resource", headers=headers).json()
+            self.assertEqual(now["resource"], "https://mnfz.app/mcp")
+
+    def test_a_connection_made_at_the_former_address_works_at_both_and_refreshes(self):
+        user = support.sign_in(self.client, "a")
+        doc_id = support.upload(self.client, pdf())
+        grant_id = identity.create_grant(user["id"], scopes=["books:read"], docs=[doc_id],
+                                         audience="https://mnfz.tech/mcp", label="Old")
+        tokens = identity.issue_tokens(grant_id)
+        for resource in ("https://mnfz.tech/mcp", "https://mnfz.app/mcp"):
+            access = {"Authorization": f"Bearer {tokens['access_token']}"}
+            for extra in ({}, self.AT_OLD):
+                self.assertEqual(support.rpc(support.external(), {**access, **extra}, "tools/list").status_code, 200)
+            self.assertEqual(support.external().get("/api/agent/tools", headers=access).status_code, 401)
+            res = support.external().post("/oauth/token", data={
+                "grant_type": "refresh_token", "refresh_token": tokens["refresh_token"], "resource": resource})
+            self.assertEqual(res.status_code, 200, res.text)
+            tokens = res.json()
+        wrong = support.external().post("/oauth/token", data={
+            "grant_type": "refresh_token", "refresh_token": tokens["refresh_token"], "resource": "https://evil.example/mcp"})
+        self.assertEqual(wrong.status_code, 400)
+
+    def test_approval_for_the_former_resource_completes(self):
+        support.sign_in(self.client)
+        doc_id = support.upload(self.client, pdf())
+        cid, page = self.oauth_page(self.client, resource="https://mnfz.tech/mcp")
+        location = self.allow(self.client, page.text, doc_id).headers["location"]
+        code = urllib.parse.parse_qs(urllib.parse.urlparse(location).query)["code"][0]
+        res = self.token(cid, code, resource="https://mnfz.tech/mcp")
+        self.assertEqual(res.status_code, 200, res.text)
+
+    def test_writes_are_accepted_only_from_the_address_in_use(self):
+        support.sign_in(self.client)
+        for host, origin, expected in (("mnfz.tech", "https://mnfz.tech", 200), ("mnfz.app", "https://mnfz.app", 200),
+                                       ("mnfz.app", "https://mnfz.tech", 403), ("evil.example", "https://evil.example", 403)):
+            res = self.client.post("/api/spaces", json={"name": "x"}, headers={"X-Forwarded-Host": host, "Origin": origin})
+            self.assertEqual(res.status_code, expected, (host, origin))
+
+    def test_pairing_opens_at_home(self):
+        start = support.external().post("/api/agent/pair/start", headers=self.AT_OLD,
+                                        json={"agent_name": "A", "scopes": ["books:read"]}).json()
+        self.assertTrue(start["verification_url"].startswith("https://mnfz.app/pair/"))
+        self.assertTrue(start["poll_url"].startswith("https://mnfz.tech/"))
+
+
 class Consent(Base):
     def test_approval_binds_to_the_signed_in_account_not_the_guest_cookie(self):
         guest_doc = support.upload(self.client, pdf("guest words here"))      # leaves a guest cookie
@@ -162,11 +219,11 @@ class Consent(Base):
     def test_exact_redirect_resource_and_pkce(self):
         support.sign_in(self.client)
         doc_id = support.upload(self.client, pdf())
-        for bad in ({"redirect_uri": CALLBACK + "/x"}, {"resource": "https://mnfz.tech/api/agent"},
+        for bad in ({"redirect_uri": CALLBACK + "/x"}, {"resource": "https://mnfz.app/api/agent"},
                     {"resource": ""}, {"code_challenge_method": "plain"}):
             self.assertEqual(self.oauth_page(self.client, **bad)[1].status_code, 400, bad)
         for bad in ({"code_verifier": "wrong" * 10}, {"redirect_uri": CALLBACK + "x"},
-                    {"resource": "https://mnfz.tech/api/agent"}, {"client_id": "other"}):
+                    {"resource": "https://mnfz.app/api/agent"}, {"client_id": "other"}):
             cid, code = self.code_for(self.client, doc_id)
             self.assertEqual(self.token(cid, code, **bad).status_code, 400, bad)
             self.assertEqual(self.token(cid, code).status_code, 400, "a failed attempt burns the code")

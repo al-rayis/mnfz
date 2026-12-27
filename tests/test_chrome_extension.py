@@ -19,6 +19,7 @@ class ChromeExtensionTests(unittest.TestCase):
         self.assertTrue(manifest_path.is_file())
         m = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.assertEqual(m["manifest_version"], 3)
+        self.assertIn("https://mnfz.app/*", m["host_permissions"])
         self.assertIn("https://mnfz.tech/*", m["host_permissions"])
         self.assertTrue((self.ext_dir / m["background"]["service_worker"]).is_file())
         self.assertTrue((self.ext_dir / m["action"]["default_popup"]).is_file())

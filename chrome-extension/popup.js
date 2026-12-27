@@ -86,7 +86,7 @@ chrome.runtime.sendMessage({ type: "MNFZ_GET_SETTINGS" }, res => {
   const spd = Number(s.speed) || 1.0;
   speedRange.value = String(spd);
   speedVal.textContent = `${spd}×`;
-  serverSel.value = s.serverBase || "https://mnfz.tech";
+  serverSel.value = s.serverBase || "https://mnfz.app";
   selPillChk.checked = s.showSelectionPill !== false;
   const savedEn = `${s.enEngine || "piper"}|${s.enVoice || "en_US-lessac-medium"}`;
   const savedAr = `${s.arEngine || "piper"}|${s.arVoice || "ar_JO-kareem-medium"}`;

@@ -25,7 +25,7 @@ sys.path.insert(0, HERE)
 
 from app import app  # noqa: E402
 
-WINDOW_TITLE = "منفذ — mnfz.tech"
+WINDOW_TITLE = "منفذ — mnfz.app"
 WINDOW_W, WINDOW_H = 1280, 820
 MIN_W,    MIN_H    = 820,  560
 
