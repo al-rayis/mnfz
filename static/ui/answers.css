@@ -1,0 +1,27 @@
+/* Mnfz answers: a preview under the reader's note, and the panel that collects every answer. */
+.an-preview { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--m3-primary); }
+.an-by { font: 600 12px/18px var(--font-ui); color: var(--m3-primary); overflow-wrap: anywhere; }
+.an-short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.an-open { min-height: 32px; margin-top: 4px; padding: 0 12px; border: 1px solid var(--m3-primary); border-radius: 16px; background: transparent; color: var(--m3-primary); font: 600 12px/18px var(--font-ui); cursor: pointer; }
+.note-sheet-body .an-open { min-height: 44px; border-radius: 22px; }
+.an-sheet { width: min(620px, 100%); max-height: min(86dvh, 820px); display: flex; flex-direction: column; gap: 12px; }
+.an-sheet[hidden] { display: none; }
+.an-sheet > * { flex: none; }
+.an-sheet > header { position: sticky; top: -12px; z-index: 1; margin: -12px 0 0; padding: 12px 0 4px; background: var(--surface); }
+.an-sheet p { margin: 0; }
+.an-entry { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); scroll-margin-top: 56px; }
+.an-place { border: 0; background: transparent; padding: 4px 0; min-height: 44px; text-align: start; color: var(--m3-sub); font: 400 14px/21px var(--font-ui); cursor: pointer; overflow-wrap: anywhere; }
+.an-place span { display: block; font-weight: 600; font-size: 12px; }
+.an-mine { display: flex; flex-direction: column; font-size: 15px; line-height: 23px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.an-mine b { font-size: 12px; line-height: 18px; color: var(--m3-sub); }
+.an-answer { border: 1px dashed var(--m3-primary); border-radius: 14px; padding: 12px; }
+.an-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 24px; margin-top: 2px; }
+.an-links h4 { margin: 12px 0 2px; font: 600 14px/20px var(--font-ui); }
+.an-links ul { list-style: none; margin: 0; padding: 0; }
+.an-links li { padding: 8px 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.an-links li + li { border-top: 1px solid var(--line); }
+.an-links a { color: var(--m3-primary); font: 600 15px/22px var(--font-ui); }
+.an-kind, .an-why { font-size: 13px; line-height: 20px; color: var(--m3-sub); }
+.an-why { color: var(--m3-text); }
+.an-answer .note-actions button { min-height: 44px; border-radius: 22px; padding: 0 16px; }
+html[lang="ar"] .an-text, html[lang="ar"] .an-mine { font-size: 16px; line-height: 27px; }

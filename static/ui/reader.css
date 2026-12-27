@@ -17,6 +17,7 @@ html[lang="ar"] .note-card { font-size: 16px; line-height: 27px; }
 .note-tab { position: absolute; width: 36px; height: 44px; border: 0; padding: 0; background: transparent; cursor: pointer; display: grid; place-items: center; }
 .note-tab i { font: 700 13px/28px var(--font-ui); font-style: normal; width: 28px; height: 28px; border-radius: 8px; background: var(--m3-primary); color: var(--m3-on-primary, #fff); }
 .note-tab.assistant i { background: var(--surface); color: var(--m3-primary); border: 1px dashed var(--m3-primary); line-height: 26px; box-sizing: border-box; }
+.note-tab.answered i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--m3-primary); }
 .note-sheet { position: fixed; inset-inline: 0; bottom: 0; z-index: 1150; height: 40dvh; display: flex; flex-direction: column; background: var(--surface); color: var(--m3-text); border-top: 1px solid var(--line); border-radius: 20px 20px 0 0; padding: 0 12px max(8px, env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgb(0 0 0 / 12%); }
 .note-grip { height: 24px; flex: none; cursor: ns-resize; touch-action: none; border: 0; background: transparent; width: 100%; }
 .note-grip::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto; }

@@ -171,6 +171,9 @@ git push mnfz HEAD:main
 - Server: `anchors.py` (word order and geometry), `identity.py` (sessions, grants), `agent_web.py` (OAuth, pairing, MCP, HTTP),
   `agent_tools.py` (one tool registry), `sync.py`, `migrations.py`, `errors.py`, `consent_pages.py`.
   A new module must be added to `modal_app.py`, `Dockerfile` and `macos/build.py` (`tests/test_packaging.py` checks).
-- Web: `static/ui/{shell,connect,reader,sync}.js` and `.css`, loaded after the main script in `index.html`.
+- Answers to reader notes: an `anchored_notes` row with `kind='answer'` and `parent_id` = the reader's note; links live in
+  `geometry_json.resources`. Tools `mnfz_read_notes` and `mnfz_answer_note`; page code in `static/ui/answers.js`. No migration.
+  Try it with `tests/make_scenarios.py`.
+- Web: `static/ui/{shell,connect,reader,answers,sync}.js` and `.css`, loaded after the main script in `index.html`.
 - Tests: `bash scripts/test.sh` (disposable storage) and `npx playwright test` (Chromium and WebKit).
 - Assistants connect by OAuth or device pairing only. Never add secret-bearing URLs.

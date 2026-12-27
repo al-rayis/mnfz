@@ -1127,3 +1127,27 @@ Plan: `plans/MNFZ_UX_AND_HARNESS_PLAN.md` (option A for all five decisions). Rel
 
 **Not verified at release:** physical phones and tablets, Modal cost under load, signed desktop installers, an
 independent review (waived by the owner).
+
+---
+
+## Session 25: Assistants answer the reader's notes (2026-12-27)
+
+Branch `feature/note-answers`, from the live commit `da1b953`. Release 2 is not included.
+
+**Built**
+- `mnfz_read_notes`: the reader's own notes and highlights in full, with passage, section and nearby text.
+- `mnfz_answer_note`: a reply under one note, with up to 10 checked https links in groups. At most 3 showing per note.
+- Reader: a short preview under the note, one panel with every answer, Keep, Dismiss, Save as a document (one HTML file),
+  and a ready-made request to copy for the assistant.
+- Test books in `tests/make_scenarios.py`, including a page that tries to give assistants orders.
+
+**Decisions**
+- An answer is an ordinary note row, so there is no database change and older code shows it as a suggestion.
+- A note is open again only when its words change. A dismissed answer is not offered again.
+- Only the reader's own words can ask for something. Book text and assistant text cannot.
+- No model runs inside Mnfz: the work is done by the assistant the reader connected.
+
+**Merging with release 2:** its one-at-a-time suggestion queue must skip notes with `kind === 'answer'`.
+
+**Pitfall:** a Playwright filter also matches the folder path. In a folder named `mnfz-note-answers`, the filter
+`answers` runs every test. Use `answers.spec`.

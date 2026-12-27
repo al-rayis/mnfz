@@ -14,7 +14,7 @@ const SCREENS: [string, string][] = [
   ['access', 'openAccessPanel()'], ['auth', 'openAuthModal()'], ['voice-profile', 'openVoiceCloneModal()'],
   ['mindmap', 'openMindMapModal()'], ['stats', 'openStatsModal()'], ['study', 'toggleStudyBuddy(true)'],
   ['study-settings', 'toggleStudyBuddy(true); toggleStudyBuddyConfig()'], ['layers', 'toggleLayersDrawer(true)'],
-  ['whatsapp', 'openWhatsappConnectModal()'], ['connect', 'openAgentGatewayModal()'], ['mnjm', "openKgModal('graph')"],
+  ['whatsapp', 'openWhatsappConnectModal()'], ['connect', 'openAgentGatewayModal()'], ['mnjm', "openKgModal('graph')"], ['answers', 'window.MnfzAnswers.open()'],
   ['mnjm-rules', "openKgModal('ontology')"], ['mnjm-brief', "openKgModal('brief')"], ['memos', 'openNotesPanel()'],
   ['speed', 'toggleRatePopover()'], ['progress', 'toggleProgressStyle()'], ['goto', "window.MnfzReader && document.getElementById('readerNavBtn').click()"],
   ['inspector', 'toggleRightInspector()'], ['player', 'toggleBottomPlayerReveal()'], ['pen', 'togglePenMode(true)'],

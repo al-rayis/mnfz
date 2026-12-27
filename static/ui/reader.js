@@ -41,6 +41,7 @@ let filter = 'all', zoom = 1, sheetId = '', reconnect = '', history_ = [], layou
 const layer = h('div', { className: 'note-margin' });
 
 const isAssistant = (n) => n.origin === 'assistant';
+const threadOf = (n) => (window.MnfzAnswers ? window.MnfzAnswers.parentOf(n) : null);      // an answer lives inside the note it answers
 const placed = (n) => (Number.isInteger(n.startIdx) || (n.geometry && n.geometry.segments)) && n.anchor_state !== 'needs_selection';
 function visibleNotes() {
     const mineVisible = new Set((typeof getVisibleStickyNotes === 'function' ? getVisibleStickyNotes() : stickyNotes).map((n) => n.id));
@@ -48,6 +49,7 @@ function visibleNotes() {
         if (filter === 'hidden') return n.review === 'hidden';
         if (n.review === 'hidden' || n.review === 'dismissed') return false;
         if (assistantsHidden && isAssistant(n)) return false;
+        if (threadOf(n)) return false;
         if (!isAssistant(n) && !mineVisible.has(n.id)) return false;
         if (filter === 'mine') return !isAssistant(n);
         if (filter === 'assistant') return isAssistant(n);
@@ -165,6 +167,7 @@ async function review(note, action, text) {
         else Object.assign(note, { review: data.review, rev: data.rev });
         await syncStickyNotesToServer(currentDocId);
         repaint();
+        window.MnfzAnswers?.refresh();
     } catch (_) { setStatus(t('failed'), 'err'); }
 }
 function card(note) {
@@ -177,6 +180,7 @@ function card(note) {
     if (assistant) {
         const body = h('div', { className: 'note-body', dir: 'auto', textContent: note.text || note.reason || '' });
         box.append(body);
+        if (window.MnfzAnswers?.linksOf(note).length) box.append(window.MnfzAnswers.linkList(note));
         if (note.review !== 'verified' && note.review !== 'hidden') actions.append(btn(t('verify'), () => review(note, 'verify')));
         actions.append(btn(t('copy'), () => {
             const edit = h('textarea', { dir: 'auto', value: note.text || '', 'aria-label': t('copy') });
@@ -195,6 +199,10 @@ function card(note) {
         actions.append(btn(t('link'), () => copyStickyNoteDeepLink(note.id)), btn(t('del'), () => deleteStickyNote(note.id)));
     }
     box.append(actions);
+    if (!assistant && window.MnfzAnswers) {
+        if (window.MnfzAnswers.linksOf(note).length) box.append(window.MnfzAnswers.linkList(note));      // the reader's own copy of an answer
+        if (!assistantsHidden) box.append(...window.MnfzAnswers.preview(note));
+    }
     return box;
 }
 
@@ -205,11 +213,12 @@ const leaders = h('div', { className: 'note-leaders' });
 let openGroup = '';
 
 function nodeFor(note, all) {
-    const sig = JSON.stringify([mode(), document.documentElement.lang, note.text, note.quote, note.review, note.anchor_state, note.page, note.startIdx, note.author, all.indexOf(note), all.length]);
+    const sig = JSON.stringify([mode(), document.documentElement.lang, note.text, note.quote, note.review, note.anchor_state, note.page, note.startIdx, note.author, all.indexOf(note), all.length,
+        assistantsHidden, window.MnfzAnswers ? window.MnfzAnswers.answersTo(note).map((a) => [a.id, a.review, a.text]) : 0]);
     let entry = cache.get(note.id);
     const writing = entry && document.activeElement && document.activeElement.tagName === 'TEXTAREA' && entry.node.contains(document.activeElement);
     if (!entry || (entry.sig !== sig && !writing)) {
-        const node = mode() === 'margin' ? card(note) : h('button', { type: 'button', className: 'note-tab' + (isAssistant(note) ? ' assistant' : ''),
+        const node = mode() === 'margin' ? card(note) : h('button', { type: 'button', className: 'note-tab' + (isAssistant(note) ? ' assistant' : '') + (!assistantsHidden && window.MnfzAnswers?.answersTo(note).length ? ' answered' : ''),
             'data-note': note.id, innerHTML: `<i>${all.indexOf(note) + 1}</i>`, 'aria-label': t('note', { n: all.indexOf(note) + 1, t: all.length }),
             on: { click: () => openSheet(note.id) } });
         entry = { sig, node };
@@ -378,6 +387,7 @@ window.renderStickyNotesRail = function (focusId) {
     const want = stickyNotes.length > 0;
     if (want !== (viewer.classList.contains('has-margin') || viewer.classList.contains('has-tabs'))) relayout();
     queueLayout();
+    window.MnfzAnswers?.refresh();
     if (focusId) setTimeout(() => jump(focusId, true), 60);
     else if (sheetId) openSheet(sheetId);
 };
@@ -475,8 +485,10 @@ function show(note) {
     pinVisiblePage(note.page);
 }
 function jump(id, edit) {
-    const note = stickyNotes.find((n) => n.id === id);
+    const found = stickyNotes.find((n) => n.id === id);
+    const note = found && (threadOf(found) || found);
     if (!note || !pdfPages.length) return;
+    id = note.id;
     remember();
     show(note);
     if (mode() === 'tabs') { if (edit || !sheetId) openSheet(id); return; }
@@ -612,6 +624,7 @@ function openGoTo() {
         h('div', { className: 'goto-row' }, btn(t('prevNote'), then(() => step(-1)), { className: 'h2-btn', disabled: !ordered().length }),
             btn(t('nextNote'), then(() => step(1)), { className: 'h2-btn', disabled: !ordered().length })),
         which,
+        window.MnfzAnswers ? btn(window.MnfzAnswers.title(), then(() => window.MnfzAnswers.open()), { className: 'h2-btn', id: 'gotoAnswers' }) : null,
         h('div', { className: 'goto-row' },
             btn(last ? t('backTo', { p: last.page }) : t('backTo', { p: here }), then(() => { const pos = history_.pop(); if (pos) { restore(pos); renderPageInto(pos.page); pinVisiblePage(pos.page); } }), { className: 'h2-btn', disabled: !last, id: 'gotoBack' }),
             btn(t('audio'), then(() => { remember(); restore({ page: currentPage, frac: 0 }); renderPageInto(currentPage).then(() => viewer.querySelector('.word-box.hl-word')?.scrollIntoView({ block: 'center' })); }), { className: 'h2-btn', disabled: !audioBusy })),
@@ -776,7 +789,7 @@ function noteFor(page, start, end, quote, extra) {
     return note;
 }
 
-window.MnfzReader = { zoomAt, noteFor, relayout, claim, jump, goPage, setZoom, step, openSheet, closeSheet, paper,
+window.MnfzReader = { h, btn, review, isAssistant, zoomAt, noteFor, relayout, claim, jump, goPage, setZoom, step, openSheet, closeSheet, paper,
     stats: () => ({ rendered: Object.values(pageDOM).filter((p) => p.rendered).length, words: viewer.querySelectorAll('.word-box').length,
         cards: layer.children.length, zoom, back: history_.length }) };
 }());
