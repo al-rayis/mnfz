@@ -25,8 +25,8 @@ const STR = {
         failed: 'That did not work. Try again.',
         details: 'Details', isOn: 'Connected', isPaused: 'Paused', pause: 'Pause', resume: 'Resume', pausedNow: 'Paused. It cannot read or suggest until you resume it.', resumedNow: 'It can work again.',
         can: 'It can', cannot: 'It cannot', 'can_books:read': 'Read these books', 'can_notes:read': 'Read your notes', 'can_annotations:suggest': 'Suggest up to 3 marks on a page', 'can_mnjm:read': 'Read your ideas in Mnjm',
-        'can_mnjm:suggest': 'Suggest ideas for Mnjm', 'can_pdf:add': 'Add books to your library', can_never: 'Change or delete anything of yours',
-        did: 'What it did', didMark: 'Marked page {p} of {b}', didIdea: 'Suggested an idea for Mnjm', didNothing: 'It has not added anything yet.', didNote: 'This lists what it added. Reading a page is not recorded.', gone: 'a removed book', view: 'View',
+        'can_mnjm:suggest': 'Suggest ideas for Mnjm', 'can_pdf:add': 'Add books to your library', can_answer: 'Answer your notes', can_never: 'Change or delete anything of yours',
+        did: 'What it did', didMark: 'Marked page {p} of {b}', didIdea: 'Suggested an idea for Mnjm', didAnswer: 'Answered your note on page {p} of {b}', didNothing: 'It has not added anything yet.', didNote: 'This lists what it added. Reading a page is not recorded.', gone: 'a removed book', view: 'View',
         r_proposed: 'Waiting for you', r_verified: 'Kept', r_hidden: 'Hidden', r_dismissed: 'Dismissed', r_unreviewed: 'Waiting for you',
     },
     ar: {
@@ -52,8 +52,8 @@ const STR = {
         failed: 'لم ينجح ذلك. حاول مرة أخرى.',
         details: 'التفاصيل', isOn: 'متصل', isPaused: 'متوقف مؤقتًا', pause: 'إيقاف مؤقت', resume: 'استئناف', pausedNow: 'توقف مؤقتًا. لا يقرأ ولا يقترح حتى تستأنفه.', resumedNow: 'يمكنه العمل من جديد.',
         can: 'يستطيع', cannot: 'لا يستطيع', 'can_books:read': 'قراءة هذه الكتب', 'can_notes:read': 'قراءة ملاحظاتك', 'can_annotations:suggest': 'اقتراح 3 علامات في الصفحة كحد أقصى', 'can_mnjm:read': 'قراءة أفكارك في منجم',
-        'can_mnjm:suggest': 'اقتراح أفكار لمنجم', 'can_pdf:add': 'إضافة كتب إلى مكتبتك', can_never: 'تغيير أو حذف أي شيء يخصك',
-        did: 'ماذا فعل', didMark: 'وضع علامة في صفحة {p} من {b}', didIdea: 'اقترح فكرة لمنجم', didNothing: 'لم يُضف شيئًا بعد.', didNote: 'هذه قائمة بما أضافه. قراءة الصفحات لا تُسجَّل.', gone: 'كتاب محذوف', view: 'عرض',
+        'can_mnjm:suggest': 'اقتراح أفكار لمنجم', 'can_pdf:add': 'إضافة كتب إلى مكتبتك', can_answer: 'الإجابة عن ملاحظاتك', can_never: 'تغيير أو حذف أي شيء يخصك',
+        did: 'ماذا فعل', didMark: 'وضع علامة في صفحة {p} من {b}', didIdea: 'اقترح فكرة لمنجم', didAnswer: 'أجاب عن ملاحظتك في صفحة {p} من {b}', didNothing: 'لم يُضف شيئًا بعد.', didNote: 'هذه قائمة بما أضافه. قراءة الصفحات لا تُسجَّل.', gone: 'كتاب محذوف', view: 'عرض',
         r_proposed: 'بانتظارك', r_verified: 'محتفظ به', r_hidden: 'مخفي', r_dismissed: 'متجاهَل', r_unreviewed: 'بانتظارك',
     },
 };
@@ -176,7 +176,8 @@ const VIEWS = {
 
 const standing = (c) => `${t(c.paused ? 'isPaused' : 'isOn')} · ${t('ends', { d: date(c.expires_at) })}`;
 let chosen = null;
-const ORDER = ['books:read', 'annotations:suggest', 'notes:read', 'mnjm:read', 'mnjm:suggest', 'pdf:add'];
+const ORDER = ['books:read', 'annotations:suggest', 'notes:read', 'answer', 'mnjm:read', 'mnjm:suggest', 'pdf:add'];
+const may = (c, k) => (k === 'answer' ? ['notes:read', 'annotations:suggest'] : [k]).every((s) => c.scopes.includes(s));
 
 /* One assistant: what it can do, what it cannot, what it did, and how to stop it. */
 VIEWS.assistant = () => {
@@ -198,15 +199,15 @@ VIEWS.assistant = () => {
         status.textContent = t(c.paused ? 'pausedNow' : 'resumedNow');
     }), 'primary');
     api(url + '/activity').then((data) => did.replaceChildren(...(data.activity.length ? data.activity.map((a) => el('div', { className: 'cn-did' },
-        el('span', { dir: 'auto', textContent: a.kind === 'mark' ? t('didMark', { p: a.page, b: a.book || t('gone') }) : t('didIdea') }), a.text ? el('q', { dir: 'auto', textContent: a.text }) : null,
+        el('span', { dir: 'auto', textContent: a.kind === 'idea' ? t('didIdea') : t(a.kind === 'answer' ? 'didAnswer' : 'didMark', { p: a.page, b: a.book || t('gone') }) }), a.text ? el('q', { dir: 'auto', textContent: a.text }) : null,
         el('span', { className: 'cn-help', textContent: `${t('r_' + a.review) || ''} · ${date(a.at)}` }),
-        a.available && !['dismissed', 'hidden'].includes(a.review) ? button(t('view'), () => { window.MnfzShell.closeLayer(); setTimeout(async () => { await openDocAtDeepLink(a.doc_id, a.page, a.review === 'proposed' ? '' : a.id); if (a.review === 'proposed') window.MnfzReading?.review(a.id); }, 60); }) : null))
+        a.available && !['dismissed', 'hidden'].includes(a.review) ? button(t('view'), () => { window.MnfzShell.closeLayer(); setTimeout(() => openDocAtDeepLink(a.doc_id, a.page, a.id), 60); }) : null))
         : [para(t('didNothing'))]))).catch((err) => did.replaceChildren(para(err.message)));
     return [
         el('h3', { textContent: c.label, dir: 'auto' }), state,
         el('div', { className: 'cn-row' }, pause, button(t('disconnect'), run(() => api(url, { method: 'DELETE' }), () => show('start')))),
-        el('h3', { textContent: t('can') }), items(ORDER.filter((k) => c.scopes.includes(k)), true),
-        el('h3', { textContent: t('cannot') }), items([...ORDER.filter((k) => !c.scopes.includes(k)), 'never']),
+        el('h3', { textContent: t('can') }), items(ORDER.filter((k) => may(c, k)), true),
+        el('h3', { textContent: t('cannot') }), items([...ORDER.filter((k) => !may(c, k)), 'never']),
         el('h3', { textContent: t('did') }), did, para(t('didNote')),
         button(t('hide'), run(() => api(url + '/hide-suggestions', { method: 'POST' }), () => { status.textContent = t('hidden'); window.MnfzSync?.flush(); })),
     ];

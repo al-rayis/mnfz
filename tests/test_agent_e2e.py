@@ -98,6 +98,12 @@ class EndToEnd(unittest.TestCase):
         sources = self.ok(first, "mnfz_get_evidence", {"target_kind": "idea", "target_id": anchor["entity_id"]})
         self.assertEqual({s["author"] for s in sources["items"]}, {"Assistant A", "Assistant B"})
 
+        self.client.post("/api/notes", json={"id": "sn_reader", "doc_id": self.doc, "page": 9, "text": "Videos on this?"})
+        waiting = self.ok(first, "mnfz_read_notes", {"doc_id": self.doc})["items"]
+        self.assertEqual([i["note_id"] for i in waiting], ["sn_reader"])
+        self.ok(first, "mnfz_answer_note", {"request_id": rid(), "doc_id": self.doc, "note_id": "sn_reader", "text": "Yes"})
+        self.assertEqual(self.ok(second, "mnfz_read_notes", {"doc_id": self.doc})["items"], [])
+
         self.assertEqual(self.used, names, "every advertised tool was exercised")
 
     def test_http_adapter_adds_a_pdf_once_and_only_with_permission(self):

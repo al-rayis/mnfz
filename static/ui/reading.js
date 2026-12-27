@@ -97,7 +97,17 @@ function sentences(words) {
 window.computeSentences = (words) => sentences(words).map((s) => ({ start: s.lo, end: s.hi }));
 const sentenceAt = (page, i) => sentences(wordsOf(page)).find((s) => i >= s.lo && i <= s.hi);
 const speakIndex = (page, i) => wordsOf(page).slice(0, i).filter((w) => !w.skip).length;
-const quoteOf = (page, lo, hi) => wordsOf(page).slice(lo, hi + 1).map((w) => w.text).join(' ').trim();
+const quoteOf = (page, lo, hi) => wordsOf(page).slice(lo, hi + 1).map((w) => w.text).join(' ').trim();      // stored order: what a note is matched on
+/* No space before closing or after opening marks. */
+const gap = (before, word) => !!before && !/^[،؛؟!,.:)\]}»…٪%]/.test(word) && !/[([{«]$/.test(before);
+/* The same words in the order they are read, for showing to people. */
+function proseOf(page, lo, hi) {
+    const words = wordsOf(page), s = sentenceAt(page, lo), ids = s && s.lo === lo && s.hi === hi ? s.ids : null;
+    if (!ids) return quoteOf(page, lo, hi);
+    let out = '', before = '';
+    for (const i of ids) { out += (gap(before, words[i].text) ? ' ' : '') + words[i].text; before = words[i].text; }
+    return out;
+}
 
 /* ── One panel above the player: sentence actions, a note, or a suggestion ── */
 const panel = el('section', { id: 'readingPanel', className: 'rd-panel', hidden: true, role: 'region' });
@@ -161,10 +171,10 @@ function select(page, index) {
     actions();
 }
 function actions() {
-    const s = sel, quote = quoteOf(s.page, s.lo, s.hi), note = mine(s);
+    const s = sel, quote = quoteOf(s.page, s.lo, s.hi), prose = proseOf(s.page, s.lo, s.hi), note = mine(s);
     const plain = note && !note.text;
     fill(t('actions'),
-        el('div', { className: 'rd-head' }, el('p', { className: 'rd-quote', dir: 'auto', textContent: quote }), closer(closePanel)),
+        el('div', { className: 'rd-head' }, el('p', { className: 'rd-quote', dir: 'auto', textContent: prose }), closer(closePanel)),
         el('div', { className: 'rd-acts' },
             btn(t('listen'), () => { closePanel(); playFromWord(s.page, speakIndex(s.page, s.lo)); }, 'h2-btn primary'),
             btn(t(plain ? 'unmark' : 'mark'), () => {
@@ -177,7 +187,7 @@ function actions() {
             btn(t('ask'), () => {
                 closePanel();
                 toggleStudyBuddy(true);
-                submitStudyBuddyMessage(t('askText', { q: quote.slice(0, 400) }), 'socratic');
+                submitStudyBuddyMessage(t('askText', { q: prose.slice(0, 400) }), 'socratic');
             })));
 }
 function remove(id) {
@@ -190,7 +200,7 @@ function write() {
     const field = el('textarea', { className: 'rd-field', rows: 3, dir: 'auto', value: drafts.get(key) ?? (note ? note.text : ''), 'aria-label': t('write'), placeholder: t('write'),
         on: { input: () => drafts.set(key, field.value) } });       // closing by accident keeps the draft
     fill(t('note'),
-        el('div', { className: 'rd-head' }, el('p', { className: 'rd-quote', dir: 'auto', textContent: quote }), closer(closePanel)), field,
+        el('div', { className: 'rd-head' }, el('p', { className: 'rd-quote', dir: 'auto', textContent: proseOf(s.page, s.lo, s.hi) }), closer(closePanel)), field,
         el('div', { className: 'rd-acts two' }, btn(t('save'), () => {
             const value = field.value.trim();
             if (!value) { field.focus(); return; }
@@ -204,7 +214,8 @@ function write() {
                 const made = R.mark(s.page, s.lo, s.hi, quote, value);
                 say(t('noted'), () => remove(made.id));
             }
-        }, 'h2-btn primary')));
+        }, 'h2-btn primary')), ...(note && R.answersFor(note).length ? window.MnfzAnswers.preview(note) : []));
+    panel.querySelectorAll('.an-open').forEach((b) => b.addEventListener('click', closePanel));      // the full answer opens in its own sheet
     field.focus({ preventScroll: true });
 }
 
@@ -238,7 +249,7 @@ function review(id) {
         }),
         btn(t('dismiss'), () => decide(note, 'dismiss')));
     fill(t('review', { n: at + 1, t: all.length }),
-        el('div', { className: 'rd-head' }, el('strong', { textContent: t('review', { n: at + 1, t: all.length }) }), el('span', { className: 'rd-by', dir: 'auto', textContent: t('by', { a: note.author || '' }) }),
+        el('div', { className: 'rd-head' }, el('div', {}, el('strong', { textContent: t('review', { n: at + 1, t: all.length }) }), el('span', { className: 'rd-by', dir: 'auto', textContent: t('by', { a: note.author || '' }) })),
             all.length > 1 ? btn('›', () => review(all[(at + 1) % all.length].id), 'h2-icon rd-next', { 'aria-label': t('next') }) : null, closer(closePanel)),
         note.quote ? el('p', { className: 'rd-quote', dir: 'auto', textContent: note.quote }) : null,
         said ? el('p', { className: 'rd-said', dir: 'auto', textContent: said }) : null, row);
@@ -343,7 +354,7 @@ const text = (() => {
                 let before = '';
                 for (const i of s.ids) {
                     const word = words[i].text;
-                    if (before && !/^[،؛؟!,.:)\]}»…٪%]/.test(word) && !/[([{«]$/.test(before)) span.append(' ');
+                    if (gap(before, word)) span.append(' ');
                     span.append(el('span', { className: 'w', 'data-w': i, textContent: word }));
                     before = word;
                 }
@@ -403,8 +414,8 @@ const text = (() => {
             for (const note of R.shown()) {
                 if (note.page !== n || !Number.isInteger(note.startIdx)) continue;
                 for (let i = note.startIdx; i <= note.endIdx; i++) word(n, i)?.classList.add(note.origin === 'assistant' ? 'assist' : 'mark');
-                if (note.text && note.origin !== 'assistant') {
-                    word(n, note.endIdx)?.closest('.s')?.after(btn('', () => { sel = { page: n, lo: note.startIdx, hi: note.endIdx }; reviewing = ''; write(); }, 'tv-note', { 'aria-label': `${t('openNote')}: ${note.text.slice(0, 80)}` }));
+                if (note.origin !== 'assistant' && (note.text || R.answersFor(note).length)) {
+                    word(n, note.endIdx)?.closest('.s')?.after(btn('', () => { sel = { page: n, lo: note.startIdx, hi: note.endIdx }; reviewing = ''; write(); }, 'tv-note', { 'aria-label': `${t('openNote')}: ${(note.text || note.quote || '').slice(0, 80)}` }));
                 }
             }
         }
@@ -590,7 +601,7 @@ function remember() {
     if (!reading() || !moved || !currentDocId) return;
     const at = place(), s = Number.isInteger(at.index) && sentenceAt(at.page, at.index);
     const word = s ? speakIndex(at.page, s.lo) : 0;
-    keep('last-line', JSON.stringify({ who: who(), doc: currentDocId, page: at.page, word, at: Date.now(), text: s ? quoteOf(at.page, s.lo, s.hi).slice(0, 220) : '' }));
+    keep('last-line', JSON.stringify({ who: who(), doc: currentDocId, page: at.page, word, at: Date.now(), text: s ? proseOf(at.page, s.lo, s.hi).slice(0, 220) : '' }));
     if (!isPlaying) scheduleCurrentDocPersist({ progressPage: at.page, progressWordIdx: word, totalPages: pdfPages.length, lastOpened: Date.now() });
 }
 let later = null;

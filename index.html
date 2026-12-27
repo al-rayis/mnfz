@@ -5247,6 +5247,7 @@
 <link rel="stylesheet" href="/ui/shell.css">
 <link rel="stylesheet" href="/ui/reader.css">
 <link rel="stylesheet" href="/ui/reading.css">
+<link rel="stylesheet" href="/ui/answers.css">
 </head>
 <body>
 <input type="file" id="pdfFile" accept="application/pdf,.pdf" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px" aria-hidden="true" tabindex="-1">
@@ -6032,7 +6033,7 @@ function progressStart(text, engine, pageNum) {
         if (second !== shownSecond) {
             shownSecond = second;
             const total = Math.max(second, Math.ceil(progressEta));
-            setStatus(`Generating audio for page ${pageNum} (${second}s / ${total}s)`, 'busy');
+            setStatus(said(`Generating audio for page ${pageNum} (${second}s / ${total}s)`, `جارٍ تجهيز صوت الصفحة ${pageNum} (${second} / ${total} ث)`), 'busy');
         }
         progressRaf = requestAnimationFrame(tick);
     };
@@ -7189,7 +7190,7 @@ async function openLibraryItem(id, resumeAfterLoad = false) {
         });
     } catch (err) {
         console.error(err);
-        setStatus('تعذر إعادة فتح هذا الملف.', 'err');
+        setStatus(said('This file could not be opened again.', 'تعذر إعادة فتح هذا الملف.'), 'err');
     }
 }
 
@@ -7667,6 +7668,8 @@ document.addEventListener('touchstart', unlockAudioPlayback, { capture: true });
 
 /* Play `player`, surfacing autoplay blocks instead of failing silently. If the
    browser blocks playback, prompt the user to tap and retry on the next gesture. */
+/* Player messages follow the interface language. */
+const said = (en, ar) => (document.documentElement.lang === 'ar' ? ar : en);
 function safePlay() {
     try {
         const ctx = getAudioCtx();
@@ -7676,15 +7679,15 @@ function safePlay() {
     if (p && p.catch) {
         p.catch(err => {
             if (err && err.name === 'NotAllowedError') {
-                setStatus('اضغط في أي مكان لتشغيل الصوت', 'busy');
+                setStatus(said('Tap anywhere to start the audio', 'اضغط في أي مكان لتشغيل الصوت'), 'busy');
                 const retry = () => {
                     document.removeEventListener('pointerdown', retry, true);
                     player.play().catch(() => {});
                 };
                 document.addEventListener('pointerdown', retry, { once: true, capture: true });
-            } else {
+            } else if (!err || err.name !== 'AbortError') {      // paused or changed before it began: nothing went wrong
                 console.error('player.play() failed:', err);
-                setStatus('تعذّر تشغيل الصوت: ' + (err && err.message ? err.message : err), 'err');
+                setStatus(said('The audio could not play. Press Play to try again.', 'تعذّر تشغيل الصوت. اضغط تشغيل للمحاولة مرة أخرى.'), 'err');
             }
         });
     }
@@ -8608,7 +8611,7 @@ function stopAudio() {
         playbackRate,
         lastOpened: Date.now(),
     });
-    setStatus('Stopped.', '');
+    setStatus(said('Stopped.', 'توقف.'), '');
 }
 
 function togglePlayPause() {
@@ -8616,10 +8619,10 @@ function togglePlayPause() {
     // The first tap's silent unlock clip can still be playing here; it isn't audio.
     if (!player.paused && !player.ended && player.getAttribute('src') !== _SILENT_WAV) {
         player.pause();
-        setStatus('Paused.', '');
+        setStatus(said('Paused.', 'متوقف مؤقتًا.'), '');
     } else if (isPlaying && !player.ended) {
         safePlay();
-        setStatus(`Playing page ${currentPage}.`, 'busy');
+        setStatus(said(`Playing page ${currentPage}.`, `تُقرأ الصفحة ${currentPage}.`), 'busy');
     } else if (currentHLIdx >= 0) {
         playFromWord(currentPage, currentHLIdx);
     } else {
@@ -8639,7 +8642,7 @@ async function generateAndPlay(pageNum, startIdx) {
         : null;
     const next = chunk || firstChunkFrom(pageNum + 1);
     if (!next) { finishPlayback(); return; }
-    if (!chunk) setStatus(`تخطي الصفحة الفارغة ${pageNum}…`, 'busy');
+    if (!chunk) setStatus(said(`Skipping empty page ${pageNum}…`, `تخطي الصفحة الفارغة ${pageNum}…`), 'busy');
     playEntry(ensureEntry(next));
 }
 
@@ -8669,14 +8672,14 @@ async function playEntry(entry) {
 
     if (entry.state !== 'ready') {
         speechStart = 0; speechEnd = 0; internalGaps = []; speechOnlyDuration = 0;
-        setStatus(`Generating audio for page ${chunk.page}…`, 'busy');
+        setStatus(said(`Generating audio for page ${chunk.page}…`, `جارٍ تجهيز صوت الصفحة ${chunk.page}…`), 'busy');
         progressStart(chunk.text, entry.voice.engine, chunk.page);
         await entry.ready;
         if (isStale()) return;
         if (entry.state !== 'ready') {
             progressHide();
             console.error(entry.error);
-            setStatus('Synthesis failed: ' + (entry.error && entry.error.message), 'err');
+            setStatus(said('The audio could not be made. Try again.', 'تعذّر تجهيز الصوت. حاول مرة أخرى.'), 'err');
             isPlaying = false;
             pipeline.switching = false;
             return;
@@ -8691,7 +8694,7 @@ async function playEntry(entry) {
 
     startEntryAudio(entry);
     pipeline.switching = false;
-    setStatus(`Playing page ${chunk.page}.`, 'busy');
+    setStatus(said(`Playing page ${chunk.page}.`, `تُقرأ الصفحة ${chunk.page}.`), 'busy');
     saveProgress(chunk.page, playStartIdx);
     syncPipeline();
 }
@@ -16249,6 +16252,7 @@ async function submitKgImport(e) {
 <script src="/ui/shell.js"></script>
 <script src="/ui/connect.js"></script>
 <script src="/ui/reader.js"></script>
+<script src="/ui/answers.js"></script>
 <script src="/ui/sync.js"></script>
 <script src="/ui/mnjm.js"></script>
 <script src="/ui/touch.js"></script>

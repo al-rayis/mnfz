@@ -111,6 +111,17 @@ def main() -> None:
     add.add_argument("--after", default="")
     add.add_argument("--request-id", default="", help="reuse to retry the same save")
     sub.add_parser("list-notes").add_argument("doc_id")
+    visit = sub.add_parser("visit-notes", help="the reader's own notes and highlights, waiting ones first")
+    visit.add_argument("doc_id")
+    visit.add_argument("--page", type=int)
+    visit.add_argument("--all", action="store_true", help="include notes that already have an answer")
+    visit.add_argument("--cursor", type=int, default=0)
+    answer = sub.add_parser("answer-note", help="reply under one of the reader's notes")
+    for flag in ("--doc", "--note", "--text"):
+        answer.add_argument(flag, required=True)
+    answer.add_argument("--link", action="append", default=[], metavar="JSON",
+                        help='repeat: {"title","url","kind","why","group"}')
+    answer.add_argument("--request-id", default="", help="reuse to retry the same save")
     args = parser.parse_args()
 
     if args.cmd == "pair":
@@ -133,6 +144,16 @@ def main() -> None:
         passage.update({k: v for k, v in (("before", args.before), ("after", args.after)) if v})
         call("mnfz_pin_note", {"request_id": args.request_id or str(uuid.uuid4()), "purpose": args.purpose,
                                "reason": args.reason, "text": args.text, "passage": passage})
+    elif args.cmd == "visit-notes":
+        call("mnfz_read_notes", {"doc_id": args.doc_id, "cursor": args.cursor, "show": "all" if args.all else "waiting",
+                                 **({"page": args.page} if args.page else {})})
+    elif args.cmd == "answer-note":
+        try:
+            links = [json.loads(value) for value in args.link]
+        except ValueError:
+            _show({"error": "--link needs one JSON object"}, 2)
+        call("mnfz_answer_note", {"request_id": args.request_id or str(uuid.uuid4()), "doc_id": args.doc,
+                                  "note_id": args.note, "text": args.text, "resources": links})
     else:
         call("mnfz_list_notes", {"doc_id": args.doc_id})
 

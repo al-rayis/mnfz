@@ -319,7 +319,7 @@ def grant_activity(owner_key: str, grant_id: str, limit: int = 20) -> list[dict]
     finally:
         conn.close()
     titles = owned_docs(owner_key)
-    out = [{"kind": "mark", "id": r["id"], "doc_id": r["doc_id"], "book": titles.get(r["doc_id"], ""),
+    out = [{"kind": "answer" if r["kind"] == "answer" else "mark", "id": r["id"], "doc_id": r["doc_id"], "book": titles.get(r["doc_id"], ""),
             "available": r["doc_id"] in titles, "page": r["page_num"], "text": (r["quote"] or "")[:160],
             "review": r["review"], "at": r["created_at"]} for r in marks]
     for r in ideas:

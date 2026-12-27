@@ -12,10 +12,10 @@ const sample = async (page: Page, lang = 'en') => upload(page, await (await page
 const ready = async (page: Page, path: string) => { await open(page, path); await expect(page.locator('.word-box').first()).toBeAttached({ timeout: 30000 }); };
 const act = (page: Page, name: string) => page.locator('#readingPanel').getByRole('button', { name, exact: true });
 
-async function pair(page: Page, request: APIRequestContext, name: string) {
-  const pending = await (await request.post('/api/agent/pair/start', { data: { agent_name: name, scopes: ['books:read', 'annotations:suggest'] } })).json();
+async function pair(page: Page, request: APIRequestContext, name: string, scopes = ['annotations:suggest']) {
+  const pending = await (await request.post('/api/agent/pair/start', { data: { agent_name: name, scopes: ['books:read', ...scopes] } })).json();
   await page.goto(`/pair/${pending.user_code}`);
-  await page.locator('input[name=scope][value="annotations:suggest"]').check();
+  for (const scope of scopes) await page.locator(`input[name=scope][value="${scope}"]`).check();
   await page.locator('button[value=allow]').click();
   const token = (await (await request.post('/api/agent/pair/poll', { data: { device_code: pending.device_code } })).json()).access_token;
   return (tool: string, args: object) => request.post(`/api/agent/tools/${tool}`, { headers: { Authorization: `Bearer ${token}` }, data: args });
@@ -125,6 +125,8 @@ test('Arabic text: a full stop stored first is read last, and lines join into pa
   expect(paragraphs[0].trim()).toMatch(/متزامن\s?\.$/);
   expect(paragraphs[0]).toContain('مع تظليل متزامن');
   for (const p of paragraphs) expect(p.trim()).not.toMatch(/^\./);
+  await page.locator('.tv-col p').last().locator('.w').first().click();
+  await expect(page.locator('#readingPanel .rd-quote')).toHaveText(paragraphs.at(-1)!.trim());      // the panel shows it in reading order too
 });
 
 test('a 320-page book in Text view: bounded, no page pictures, jumps and progress agree', async ({ page, browserName }) => {
@@ -207,6 +209,11 @@ test('suggestions: a count, one at a time, keep, edit, dismiss, each with undo',
   await chip.click();
   await expect(panel).toContainText('Suggestion 1 of 2');
   await expect(panel).toContainText('From Study helper');
+  for (const width of [320, 390]) {                                                                // the heading stays on one line
+    await page.setViewportSize({ width, height: 844 });
+    expect((await panel.locator('.rd-head strong').boundingBox())!.height).toBeLessThan(30);
+    await noOverflow(page);
+  }
   await expect(panel).toContainText('First question?');
   await page.waitForTimeout(700);
   const word = (await page.locator('.word-box[data-widx="6"]').boundingBox())!, sheet = (await panel.boundingBox())!;
@@ -313,4 +320,37 @@ test('drawing and word highlighting start from Go to, say they are on, and end w
     await expect(page.locator('#toolDone')).toBeHidden();
     expect(await run(page, on)).toBe(false);
   }
+});
+
+test('an answer to a note stays out of the suggestion queue, opens from Text view, and View on the assistant page finds it', async ({ page, request, browserName }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepare(page);
+  const user = `answered-${browserName}`;
+  await signIn(page, user);
+  const up = await sample(page), words = up.pages[0].words.map((w: any) => w.text);
+  const lo = words.indexOf('Try'), hi = words.findIndex((w: string, i: number) => i > lo && w.endsWith('.'));
+  await page.request.post('/api/notes/sync', { data: { doc_id: up.doc_id, notes: [{ id: `sn_${user}`, doc_id: up.doc_id, page: 1, startIdx: lo, endIdx: hi, quote: words.slice(lo, hi + 1).join(' '), text: 'Videos for this', ts: Date.now() }] } });
+  const call = await pair(page, request, 'Study helper', ['notes:read', 'annotations:suggest']);
+  const saved = await (await call('mnfz_answer_note', { request_id: randomUUID(), doc_id: up.doc_id, note_id: `sn_${user}`, text: 'Start with this one.', resources: [{ title: 'Pens', url: 'https://example.org/pens', kind: 'video' }] })).json();
+  expect(saved.ok, JSON.stringify(saved)).toBeTruthy();
+  await ready(page, `/?doc=${up.doc_id}&page=1`);
+  await expect(page.locator('.note-tab.answered')).toHaveCount(1, { timeout: 15000 });
+  await expect(page.locator('#suggestChip')).toBeHidden();
+  await run(page, "MnfzReading.setView('text')");
+  await page.locator('.tv-note').click();
+  const panel = page.locator('#readingPanel');
+  await expect(panel.locator('textarea')).toHaveValue('Videos for this');
+  await expect(panel.locator('.an-short')).toHaveText('Start with this one.');
+  await noOverflow(page);
+  await panel.getByRole('button', { name: /Read answer/ }).click();
+  await expect(page.locator('#answersSheet').getByRole('link', { name: 'Pens' })).toBeVisible();
+  await expect(panel).toBeHidden();
+  await open(page);
+  await page.evaluate(() => (window as any).openAgentGatewayModal());
+  const sheet = page.locator('#agentGatewayModalOverlay');
+  await sheet.getByRole('button', { name: 'Details' }).click();
+  await expect(sheet).toContainText('Answer your notes');
+  await expect(sheet).toContainText('Answered your note on page 1');
+  await sheet.getByRole('button', { name: 'View', exact: true }).click();
+  await expect(page.locator(`.note-card[data-note="sn_${user}"] .an-short`)).toHaveText('Start with this one.', { timeout: 20000 });
 });

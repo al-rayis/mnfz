@@ -2,9 +2,9 @@
 .rd-panel { position: fixed; z-index: 1140; inset-inline: 12px; margin-inline: auto; bottom: calc(72px + env(safe-area-inset-bottom)); width: min(560px, calc(100% - 24px)); box-sizing: border-box; max-height: 46dvh; overflow-y: auto; background: var(--surface); color: var(--m3-text); border: 1px solid var(--line); border-radius: 20px; padding: 10px 14px 14px; box-shadow: var(--m3-shadow-pop); }
 .rd-panel[hidden], .rd-toast[hidden], .rd-chip[hidden], #homeResume[hidden], #textView[hidden] { display: none; }
 .rd-head { display: flex; align-items: center; gap: 8px; }
-.rd-head strong { font: 600 15px/22px var(--font-ui); }
+.rd-head strong { display: block; font: 600 15px/22px var(--font-ui); white-space: nowrap; }
 .rd-head > :first-child { flex: 1; min-width: 0; }
-.rd-by { color: var(--m3-sub); font: 400 13px/20px var(--font-ui); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-by { display: block; color: var(--m3-sub); font: 400 13px/20px var(--font-ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-next { font-size: 22px; } html[dir="rtl"] .rd-next { transform: scaleX(-1); }
 .rd-quote { margin: 4px 0 10px; font: 400 16px/25px var(--font-paper); color: var(--m3-sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 html[lang="ar"] .rd-quote { line-height: 30px; }
@@ -18,6 +18,7 @@ html[lang="ar"] .rd-quote { line-height: 30px; }
 .rd-toast { position: fixed; z-index: 1145; inset-inline: 12px; margin-inline: auto; top: calc(64px + env(safe-area-inset-top)); width: max-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 16px; min-height: 44px; background: var(--surface); color: var(--m3-text); border: 1px solid var(--line); border-radius: 26px; box-shadow: var(--m3-shadow-pop); font: 500 14px/20px var(--font-ui); }
 html[dir="rtl"] .rd-toast { padding: 4px 16px 4px 4px; }
 .rd-toast > span:only-child { padding-inline-end: 12px; }
+.rd-panel .an-open { min-height: 44px; border-radius: 22px; }
 .sent-on { background: color-mix(in srgb, var(--m3-primary) 20%, transparent) !important; }
 
 /* Quiet count in the corner, beside the player */
