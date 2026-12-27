@@ -574,11 +574,26 @@ def answer_note(p: Principal, args: dict) -> dict:
 
 # ── Mnjm ─────────────────────────────────────────────────────────────────────
 
+# What each word means, so two assistants use it the same way. A connection reads from -> to.
+MEANINGS = {
+    "Document": "A book, paper or other source.", "Concept": "An idea, thing or term the book explains.",
+    "Claim": "A statement that is argued for or against.", "Evidence": "A result or observation.",
+    "Method": "A way of doing or measuring something.", "Question": "Something the book or reader asks.",
+    "Note": "A remark that fits no other category.",
+    "DEFINES": "from says what to means.", "SUPPORTS": "from is a reason to believe to.",
+    "CONTRADICTS": "from is a reason to doubt to.", "EXTENDS": "from adds to or builds on to.",
+    "USES_METHOD": "from was done or measured with to.", "ANSWERS": "from answers the question to.",
+    "CRITIQUES": "from points out a weakness in to.", "MENTIONED_IN": "from is named in to.",
+}
+
+
 def _rules(owner: str, space_id: str) -> dict:
     ont = auth.get_kg_ontology(owner, space_id=space_id)
     core = {"entity_types": ont["entity_types"], "relation_types": ont["relation_types"],
             "rules": ont["governance_note"][:600]}
     version = hashlib.sha256(json.dumps(core, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+    if features.on("SHARE"):
+        core["meanings"] = {k: MEANINGS[k] for k in (*core["entity_types"], *core["relation_types"]) if k in MEANINGS}
     return {"version": version, **core,
             "limits": {"name": 100, "summary": 360, "aliases": 8, "evidence_text": 280}}
 
@@ -614,6 +629,15 @@ def _visible_entities(p: Principal, space_id: str) -> dict[str, dict]:
     return out
 
 
+def _changed_since(owner: str, since: int) -> set[str] | None:
+    """Ideas and connections changed after a point, or None when the record no longer reaches back that far."""
+    oldest = _rows("SELECT MIN(seq) AS s FROM owner_changes WHERE owner_key=?", (owner,))[0]["s"] or 0
+    if since < oldest - 1:
+        return None
+    return {r["object_id"] for r in _rows("SELECT object_id FROM owner_changes WHERE owner_key=? AND seq>? "
+                                          "AND kind LIKE 'kg%'", (owner, since))}
+
+
 def kg_query(p: Principal, args: dict) -> dict:
     space_id = _space(p, args.get("space_id", ""))
     since = args.get("since_seq")
@@ -635,8 +659,11 @@ def kg_query(p: Principal, args: dict) -> dict:
                  f"{visible[k]['summary'] if visible[k]['_summary_visible'] else ''}".casefold() for t in terms)}
     edges = [e for e in _rows("SELECT * FROM kg_edges WHERE owner_key=? ORDER BY updated_at DESC", (p.owner_key,))
              if e["from_id"] in visible and e["to_id"] in visible and e["status"] not in ("dismissed", "hidden") and (not e["doc_id"] or e["doc_id"] in p.docs)]
+    news = _changed_since(p.owner_key, since) if since is not None and features.on("SHARE") else None
+    if news is not None:
+        seeds &= news | {end for e in edges if e["id"] in news for end in (e["from_id"], e["to_id"])}
     chosen, frontier = list(sorted(seeds, key=lambda k: -visible[k]["updated_at"])), set(seeds)
-    for _ in range(args.get("hops", 1)):
+    for _ in range(args.get("hops", 1 if news is None else 0)):
         nxt = {e["to_id"] for e in edges if e["from_id"] in frontier} | \
               {e["from_id"] for e in edges if e["to_id"] in frontier}
         frontier = nxt - set(chosen)
@@ -649,7 +676,9 @@ def kg_query(p: Principal, args: dict) -> dict:
     ideas = [{"id": k, "name": visible[k]["name"][:100], "type": visible[k]["entity_type"],
               "review": visible[k]["status"],
               "summary": visible[k]["summary"][:140] if visible[k]["_summary_visible"] else "",
-              "sources": counts.get(k, 0)} for k in window]
+              "sources": counts.get(k, 0),
+              **({"by": visible[k]["source_agent"]} if features.on("SHARE") and visible[k]["_summary_visible"] else {})}
+             for k in window]
     links = [{"id": e["id"], "from": e["from_id"], "type": e["relation_type"], "to": e["to_id"],
               "review": e["status"]} for e in edges if e["from_id"] in window and e["to_id"] in window][:12]
     result = {"ideas": ideas, "connections": links, "change_seq": change_seq,
@@ -719,6 +748,9 @@ def upsert_entity(p: Principal, args: dict) -> dict:
         merged = bool(found)
         if merged:
             entity_id = found.pop()
+            if features.on("SHARE"):         # the next assistant to use either name reaches the same idea
+                conn.executemany("INSERT OR IGNORE INTO kg_aliases VALUES (?,?,?,?,?)", [
+                    (p.owner_key, space_id, args["entity_type"], key, entity_id) for key in keys])
         else:
             entity_id, now = "kge_" + uuid.uuid4().hex[:12], time.time()
             conn.execute(
@@ -777,6 +809,81 @@ def add_relation(p: Principal, args: dict) -> dict:
             "ok": True, "id": edge_id, "edge_id": edge_id, "rev": 1, "change_seq": seq, "review": "proposed",
             "created": not row, "proposal_id": proposal_id, "evidence_id": evidence_id,
             "deep_link": deep_link(doc_id, data["page"]), "anchor": anchor})
+
+
+# ── Saving many ideas at once ────────────────────────────────────────────────
+# Each item goes through the same checks and storage as the single tools. What fails is handed back with the
+# reason instead of stopping the rest. The idea of handing facts back with a reason comes from ontology-anything
+# (Apache-2.0); no code was copied. Connections are not checked for names: books often say "this" or "the claim".
+
+BATCH_IDEA = _o(("ref", "name", "entity_type", "summary", "page", "quote"), ref=_s(1, 40), name=_s(1, 100),
+                entity_type=_s(1, 40), summary=_s(1, 360), page=PAGE, quote=_s(1, 600), startIdx=_i(), endIdx=_i(),
+                aliases={"type": "array", "items": _s(1, 100), "maxItems": 8})
+BATCH_LINK = _o(("from", "relation_type", "to", "evidence_text", "page", "quote"),
+                **{"from": _s(1, 64), "to": _s(1, 64)}, relation_type=_s(1, 40), evidence_text=_s(1, 280),
+                page=PAGE, quote=_s(1, 600), startIdx=_i(), endIdx=_i())
+NAMED_TYPES = ("Concept", "Method")      # a claim, question or finding may be named in the assistant's own words
+
+
+def _mentions(quote: str, names) -> bool:
+    text = _norm(_plain(quote))
+    return any(key and key in text for key in (_norm(_plain(n)) for n in names))
+
+
+def save_many(p: Principal, args: dict) -> dict:
+    doc_id = _book(p, args["doc_id"], args.get("space_id", ""))
+    common = {"rules_version": args["rules_version"], **({"space_id": args["space_id"]} if "space_id" in args else {})}
+    rules = _rules(p.owner_key, _space(p, args.get("space_id", "")))
+    if args["rules_version"] != rules["version"]:
+        raise ApiError("REV_CONFLICT", "The rules changed. Read them again before saving.")
+    for _ in range((len(args.get("ideas", [])) + len(args.get("connections", []))) // 10):
+        features.spend(p.grant_id, p.owner_key)          # a large request uses more of the hourly allowance
+    saved, held, ids, refs = [], [], {}, set()
+
+    def child(label: str) -> str:            # the same request sent twice writes nothing new
+        return str(uuid.uuid5(uuid.UUID(args["request_id"]), label))
+
+    def hold(label: str, code: str, message: str, candidates=None) -> None:
+        held.append({"item": label, "code": code, "message": message, **({"candidates": candidates} if candidates else {})})
+
+    def source(item: dict) -> dict:
+        return {"doc_id": doc_id, **{k: item[k] for k in ("page", "quote", "startIdx", "endIdx") if k in item}}
+
+    for item in args.get("ideas", []):
+        ref = item["ref"]
+        if ref in refs:
+            hold(ref, "INVALID_INPUT", "This ref is used twice.")
+            continue
+        refs.add(ref)
+        if item["entity_type"] in NAMED_TYPES and not _mentions(
+                item["quote"], [item["name"], *item.get("aliases", [])]):
+            hold(ref, "QUOTE_OFF_TOPIC", "The quote does not name this idea. Quote the words that do.")
+            continue
+        try:
+            done = upsert_entity(p, {**common, "request_id": child("idea:" + ref), "evidence": source(item), **{
+                k: item[k] for k in ("name", "entity_type", "summary", "aliases") if k in item}})
+        except ApiError as err:
+            hold(ref, err.code, err.message, err.candidates)
+            continue
+        ids[ref] = done["id"]
+        saved.append({"item": ref, "id": done["id"], "created": done["created"]})
+    known = _visible_entities(p, args.get("space_id", ""))
+    for n, item in enumerate(args.get("connections", [])):
+        label, ends = f"connection {n + 1}", (item["from"], item["to"])
+        lost = [e for e in ends if ids.get(e, e) not in known]
+        if lost:
+            hold(label, "NOT_FOUND", f"'{lost[0]}' is not a saved idea you can connect to.")
+            continue
+        try:
+            done = add_relation(p, {**common, "request_id": child(f"link:{n}"), "evidence": source(item),
+                                    "from_id": ids.get(ends[0], ends[0]), "to_id": ids.get(ends[1], ends[1]),
+                                    "relation_type": item["relation_type"], "evidence_text": item["evidence_text"]})
+        except ApiError as err:
+            hold(label, err.code, err.message, err.candidates)
+            continue
+        saved.append({"item": label, "id": done["id"], "created": done["created"]})
+    return {"ok": True, "saved": saved, "held": held, "review": "proposed",
+            "next": "Correct held items and send only those again with a new request_id." if held else ""}
 
 
 def get_evidence(p: Principal, args: dict) -> dict:
@@ -870,6 +977,14 @@ TOOLS = {
                                 relation_type=_s(1, 40), to_id=_s(1, 64), evidence_text=_s(1, 280),
                                 evidence=PASSAGE),
                              "Suggest a connection between two existing ideas, with a citation."),
+    "mnfz_kg_save_many": (save_many, "mnjm:suggest",
+                          _o(("request_id", "rules_version", "doc_id"), request_id=UUID_ID, space_id=SPACE_ID,
+                             rules_version=_s(1, 40), doc_id=DOC_ID,
+                             ideas={"type": "array", "items": BATCH_IDEA, "maxItems": 40},
+                             connections={"type": "array", "items": BATCH_LINK, "maxItems": 60}),
+                          "Suggest many ideas and connections from one book at once. Every item needs an exact quote and "
+                          "its page. A connection names each end by an idea's ref in this request or by a saved id. "
+                          "Items whose quote does not check out come back under 'held' with the reason."),
 }
 
 
@@ -877,6 +992,7 @@ def definitions(scopes=None) -> list[dict]:
     return [{"name": n, "description": d, "inputSchema": schema}
             for n, (_, scope, schema, d) in TOOLS.items() if (scopes is None or scope in scopes)
             and (n != "mnfz_answer_note" or scopes is None or "notes:read" in scopes)
+            and (n != "mnfz_kg_save_many" or features.on("COLLECT"))
             and (features.on("SUGGEST") or not scope.endswith(":suggest"))]
 
 
@@ -896,7 +1012,7 @@ def _from_flat_note(args: dict) -> dict:
 
 
 def call(p: Principal, name: str, args) -> dict:
-    if name not in TOOLS:
+    if name not in TOOLS or (name == "mnfz_kg_save_many" and not features.on("COLLECT")):
         raise ApiError("NOT_FOUND", "Unknown tool.")
     handler, scope, schema, _ = TOOLS[name]
     p.need(scope)

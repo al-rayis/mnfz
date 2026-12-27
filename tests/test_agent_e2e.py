@@ -98,6 +98,14 @@ class EndToEnd(unittest.TestCase):
         sources = self.ok(first, "mnfz_get_evidence", {"target_kind": "idea", "target_id": anchor["entity_id"]})
         self.assertEqual({s["author"] for s in sources["items"]}, {"Assistant A", "Assistant B"})
 
+        quote = {k: v for k, v in self.passage(10, 9).items() if k in ("page", "quote", "startIdx", "endIdx")}
+        many = self.ok(second, "mnfz_kg_save_many", {
+            "request_id": rid(), "rules_version": rules["version"], "doc_id": self.doc,
+            "ideas": [{"ref": "c", "name": "Notes stay in place", "entity_type": "Claim", "summary": "A claim", **quote}],
+            "connections": [{"from": "c", "relation_type": "SUPPORTS", "to": anchor["entity_id"], "evidence_text": "x",
+                             **quote}]})
+        self.assertEqual((len(many["saved"]), many["held"]), (2, []))
+
         self.client.post("/api/notes", json={"id": "sn_reader", "doc_id": self.doc, "page": 9, "text": "Videos on this?"})
         waiting = self.ok(first, "mnfz_read_notes", {"doc_id": self.doc})["items"]
         self.assertEqual([i["note_id"] for i in waiting], ["sn_reader"])

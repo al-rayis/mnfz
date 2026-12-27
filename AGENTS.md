@@ -109,7 +109,9 @@ Rehearse on a copy: `python -m migrations migrate <copy.db>`. Migrations are add
   clean worktree, bump `BUILD_ID` and deploy it. Version 72 (commit `a419b91`) is the last one before the
   redesign. Older code restores secret links and deletes the oldest PDF past 25 books, so prefer a fix forward.
 - Switches, without new code (add to the `mnfz-secrets` secret and redeploy): `MNFZ_FEATURE_SUGGEST=0` pauses
-  assistant writes, `MNFZ_FEATURE_MARGINS=0` gives the plain notes list, `MNFZ_FEATURE_FOLLOW=1` enables Follow.
+  assistant writes, `MNFZ_FEATURE_MARGINS=0` gives the plain notes list, `MNFZ_FEATURE_FOLLOW=1` enables Follow,
+  `MNFZ_FEATURE_COLLECT=0` removes saving many ideas at once, `MNFZ_FEATURE_SHARE=0` removes word meanings, authors and
+  "only what is new" from what assistants read.
 
 ### Durability
 On Modal, `durability.py` commits the volume before a write is acknowledged. Keep it installed in `modal_app.py`.
@@ -174,6 +176,9 @@ git push mnfz HEAD:main
 - Answers to reader notes: an `anchored_notes` row with `kind='answer'` and `parent_id` = the reader's note; links live in
   `geometry_json.resources`. Tools `mnfz_read_notes` and `mnfz_answer_note`; page code in `static/ui/answers.js`. No migration.
   Try it with `tests/make_scenarios.py`.
+- Assistants sharing a book: `mnfz_kg_save_many` runs the same checks as the single tools and hands failed items back
+  under `held`. `mnfz_kg_query` with `since_seq` returns only what changed. A new built-in category or connection type
+  needs a line in `MEANINGS`. No migration.
 - Reading features: `static/ui/reading.js` (Text view, sentence panel, suggestions, listening focus, Continue). Pauses live in
   `grant_pauses`, never in `agent_grants`: older code inserts into that table by position.
 - Web: `static/ui/{shell,connect,reader,answers,sync,mnjm,touch,reading,i18n}.js` and `.css`, loaded after the main script in `index.html`.
