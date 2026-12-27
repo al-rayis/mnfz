@@ -33,8 +33,9 @@ def home_origin(request: Request) -> str:
 
 def public_origin(request: Request) -> str:
     """The address this request came in on, if it is one of ours. Assistants connected at a
-    former address keep using it, so its metadata must keep naming it."""
-    came_in = "https://" + (request.headers.get("x-forwarded-host") or "").strip().lower()
+    former address keep using it, so its metadata must keep naming it.
+    The proxy names it in its own header because Modal replaces X-Forwarded-Host."""
+    came_in = "https://" + (request.headers.get("x-mnfz-host") or "").strip().lower()
     return came_in if came_in in _cfg["former"] else home_origin(request)
 
 

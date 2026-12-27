@@ -112,7 +112,7 @@ class Sessions(Base):
 
 class FormerAddress(Base):
     """Connections made while the reader lived at mnfz.tech keep working; readers are sent to mnfz.app."""
-    AT_OLD = {"X-Forwarded-Host": "mnfz.tech"}
+    AT_OLD = {"X-Mnfz-Host": "mnfz.tech"}
 
     def test_metadata_names_the_address_it_was_asked_at_and_sign_in_happens_at_home(self):
         old = self.client.get("/.well-known/oauth-protected-resource", headers=self.AT_OLD).json()
@@ -121,7 +121,7 @@ class FormerAddress(Base):
         self.assertEqual(server_old["issuer"], "https://mnfz.tech")
         self.assertEqual(server_old["token_endpoint"], "https://mnfz.tech/oauth/token")
         self.assertEqual(server_old["authorization_endpoint"], "https://mnfz.app/oauth/authorize")
-        for headers in ({}, {"X-Forwarded-Host": "mnfz.app"}, {"X-Forwarded-Host": "evil.example"}):
+        for headers in ({}, {"X-Mnfz-Host": "mnfz.app"}, {"X-Mnfz-Host": "evil.example"}):
             now = self.client.get("/.well-known/oauth-protected-resource", headers=headers).json()
             self.assertEqual(now["resource"], "https://mnfz.app/mcp")
 
@@ -157,7 +157,7 @@ class FormerAddress(Base):
         support.sign_in(self.client)
         for host, origin, expected in (("mnfz.tech", "https://mnfz.tech", 200), ("mnfz.app", "https://mnfz.app", 200),
                                        ("mnfz.app", "https://mnfz.tech", 403), ("evil.example", "https://evil.example", 403)):
-            res = self.client.post("/api/spaces", json={"name": "x"}, headers={"X-Forwarded-Host": host, "Origin": origin})
+            res = self.client.post("/api/spaces", json={"name": "x"}, headers={"X-Mnfz-Host": host, "Origin": origin})
             self.assertEqual(res.status_code, expected, (host, origin))
 
     def test_pairing_opens_at_home(self):

@@ -62,6 +62,7 @@ async function toReader(request: Request, incoming: URL): Promise<Response> {
   const headers = new Headers(request.headers);
   headers.set("Host", new URL(MODAL_ORIGIN).host);
   headers.set("X-Forwarded-Host", incoming.host);
+  headers.set("X-Mnfz-Host", incoming.host); // Modal replaces X-Forwarded-Host with its own
   headers.set("X-Forwarded-Proto", "https");
 
   const init: RequestInit = {

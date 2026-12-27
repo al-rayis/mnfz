@@ -18,7 +18,7 @@ assert.equal(calls.length, 0, 'the secret never reaches the origin');
 
 const mcp = await get('https://mnfz.tech/mcp', { method: 'POST', body: '{}' });
 assert.equal(calls[0].url, 'https://al-rayis--mnfz.us-east.modal.run/mcp');
-assert.equal(calls[0].init.headers.get('x-forwarded-host'), 'mnfz.tech');
+assert.equal(calls[0].init.headers.get('x-mnfz-host'), 'mnfz.tech');
 assert.equal(calls[0].init.headers.get('x-forwarded-proto'), 'https');
 assert.equal(mcp.headers.get('location'), 'https://mnfz.tech/next');
 
@@ -28,10 +28,10 @@ assert.equal(www.headers.get('location'), 'https://mnfz.tech/pair?x=1');
 
 // The reader's address, and the former one while it still shows the reader.
 await get('https://mnfz.app/?doc=a');
-assert.equal(calls.at(-1).init.headers.get('x-forwarded-host'), 'mnfz.app');
+assert.equal(calls.at(-1).init.headers.get('x-mnfz-host'), 'mnfz.app');
 assert.equal((await get('https://www.mnfz.app/x')).headers.get('location'), 'https://mnfz.app/x');
 await worker.fetch(new Request('https://mnfz.tech/'), { MNFZ_TECH: 'reader' });
-assert.equal(calls.at(-1).init.headers.get('x-forwarded-host'), 'mnfz.tech');
+assert.equal(calls.at(-1).init.headers.get('x-mnfz-host'), 'mnfz.tech');
 
 // After the move: programs are still served there, reader links go on, the rest is the other site.
 const site = [];
@@ -43,7 +43,7 @@ for (const path of ['/mcp', '/connect', '/voices', '/synthesize', '/oauth/token'
     const before = calls.length;
     await old(path);
     assert.equal(calls.length, before + 1, path + ' still answers at the former address');
-    assert.equal(calls.at(-1).init.headers.get('x-forwarded-host'), 'mnfz.tech');
+    assert.equal(calls.at(-1).init.headers.get('x-mnfz-host'), 'mnfz.tech');
 }
 const seen = calls.length;
 for (const path of ['/oauth/authorize?client_id=1&state=a%20b', '/pair/ABCD', '/approve?request=x', '/desktop', '/install.sh', '/chrome-extension.zip']) {
