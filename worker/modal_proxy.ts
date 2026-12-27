@@ -12,16 +12,19 @@ interface Env {
 }
 
 // Programs keep calling the address they were set up with, and many do not follow a redirect on
-// a POST: connected assistants, the browser extension and the WhatsApp webhook.
-const PROGRAMS =
-  /^\/(mcp|connect|voices|synthesize|oauth\/(token|register)|\.well-known\/(oauth-protected-resource(\/mcp)?|oauth-authorization-server|openid-configuration)|api\/.*|audio\/.*)$/;
+// a POST: connected assistants, the browser extension and the WhatsApp webhook. The second line is
+// for reader tabs still open from before the move: a 404 there would drop edits waiting to be saved.
+const PROGRAMS = new RegExp("^/(" + [
+  "mcp|connect|voices|synthesize|oauth/(token|register)|\\.well-known/(oauth-protected-resource(/mcp)?|oauth-authorization-server|openid-configuration)|api/.*|audio/.*",
+  "user/.*|auth/.*|extract|synthesize/chunks|page-image/.*|voice-clone/.*|study-buddy/.*|ui/.*|assets/.*|samples/.*",
+].join("|") + ")$");
 
 // Pages of the reader itself. "/" counts only when it carries a reader link such as /?doc=…&page=3.
 const READER_PAGES = /^\/(mnjm|voice-studio|move)$/;
 const READER_LINK = ["doc", "page", "note", "space", "return"];
 
 // Everything else the reader answered by name.
-const READER_OTHER = /^\/(oauth\/authorize|approve|pair(\/.*)?|desktop(\/.*)?|install\.sh|chrome-extension\.zip|admin\/waitlist|samples\/.*)$/;
+const READER_OTHER = /^\/(oauth\/authorize|approve|pair(\/.*)?|desktop(\/.*)?|install\.sh|chrome-extension\.zip|admin\/waitlist)$/;
 
 export default {
   async fetch(request: Request, env: Env = {}): Promise<Response> {

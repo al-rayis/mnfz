@@ -38,7 +38,8 @@ const site = [];
 const moved = { MNFZ_TECH: 'moved', TECH_SITE: { fetch: async (r) => { site.push(new URL(r.url).pathname); return new Response('site'); } } };
 const old = (path, init) => worker.fetch(new Request('https://mnfz.tech' + path, init), moved);
 for (const path of ['/mcp', '/connect', '/voices', '/synthesize', '/oauth/token', '/oauth/register', '/api/agent/tools/x',
-    '/api/whatsapp/webhook', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
+    '/api/whatsapp/webhook',
+    '/user/mnjm/entity/1/review', '/user/changes', '/auth/me', '/extract', '/page-image/a/1', '/synthesize/chunks', '/ui/reader.js', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
     '/.well-known/oauth-authorization-server', '/.well-known/openid-configuration']) {
     const before = calls.length;
     await old(path);

@@ -130,8 +130,8 @@ curl -s -A "Mozilla/5.0" https://mnfz.app/voice-clone/state | head -c 200; echo
 
 ### Addresses
 - `mnfz-proxy` serves both mnfz.app and mnfz.tech. It must stay on mnfz.tech: connected assistants, the browser extension and old
-  book links still use that address. `MNFZ_TECH` in `wrangler.modal.jsonc` is `reader` (mnfz.tech shows the reader) or `moved`
-  (reader links go to mnfz.app, the rest to the `TECH_SITE` Worker). `worker/move_page.ts` carries browser-stored data across.
+  book links still use that address. `MNFZ_TECH` in `wrangler.modal.jsonc` is `moved` since 27 Dec 2026; `reader` puts the reader back
+  on mnfz.tech. `moved` means (reader links go to mnfz.app, the rest to the `TECH_SITE` Worker). `worker/move_page.ts` carries browser-stored data across.
 - The proxy names the incoming address in `X-Mnfz-Host`. Do not rely on `X-Forwarded-Host`: Modal replaces it.
 
 ### Deploy Cloudflare Worker (Only if `worker/modal_proxy.ts` or `wrangler.modal.jsonc` changes)

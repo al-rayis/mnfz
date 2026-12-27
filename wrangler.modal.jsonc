@@ -4,7 +4,8 @@
   "compatibility_date": "2026-11-26",
   // "reader": mnfz.tech still shows the reader. "moved": its reader links go to mnfz.app and
   // everything else goes to the mnfz.tech site (TECH_SITE service binding, when present).
-  "vars": { "MNFZ_TECH": "reader" },
+  "vars": { "MNFZ_TECH": "moved" },
+  "services": [{ "binding": "TECH_SITE", "service": "mnfz-tech-site" }],
   "routes": [
     { "pattern": "mnfz.app", "custom_domain": true },
     { "pattern": "www.mnfz.app", "custom_domain": true },
