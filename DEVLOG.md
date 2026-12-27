@@ -1109,6 +1109,10 @@ Plan: `plans/MNFZ_UX_AND_HARNESS_PLAN.md` (option A for all five decisions). Rel
 - Sync: outbox with retry, conflict copies, drawings, save states, volume commit before acknowledgement.
 - Arabic for older screens (`static/ui/i18n.js`), audited by `tests/browser/audit.spec.ts`.
 
+**Bug caught before release**
+- Pages were loaded by one rule and released by another, so an idle phone fetched the same page about 13 times a second,
+  and every device did while audio played elsewhere. Both now use `wantedPages()`; see the idle test in `budget.spec.ts`.
+
 **Bugs fixed that existed before**
 - A 26th saved book silently deleted the oldest one.
 - Voice memos were shared between accounts on one browser.

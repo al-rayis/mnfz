@@ -50,3 +50,35 @@ for (const [name, device, maxPages, maxMib] of CASES) {
     });
   });
 }
+
+/* Loading and releasing must agree on which pages belong in memory, or a page is fetched, dropped and fetched again. */
+const IDLE: [string, any][] = [['iPhone 13', devices['iPhone 13']], ['iPad (gen 7)', devices['iPad (gen 7)']], ['desktop', { viewport: { width: 1440, height: 900 } }]];
+for (const [name, device] of IDLE) {
+  const { defaultBrowserType, ...options } = device;
+  test.describe(`${name} idle`, () => {
+    test.use(options);
+    test('a page left alone stops downloading, also while audio plays elsewhere', async ({ page, browserName }) => {
+      test.setTimeout(90000);
+      await prepare(page);
+      await signIn(page, `idle-${name.replace(/\W/g, '')}-${browserName}`);
+      const up = await (await page.request.post('/extract', { multipart: { file: { name: 'a.pdf', mimeType: 'application/pdf', buffer: readFileSync('.test-pdfs/annotated-320.pdf') } }, timeout: 60000 })).json();
+      let asked = 0;
+      page.on('request', (r) => { if (r.url().includes('/page-image/')) asked++; });
+      const settles = async (label: string) => {
+        await page.waitForTimeout(4000);
+        const before = asked;
+        await page.waitForTimeout(3000);
+        expect(asked - before, label).toBe(0);
+      };
+      await open(page, `/?doc=${up.doc_id}&page=1`);
+      await expect(page.locator('.page-wrap[data-page="1"] .word-box').first()).toBeAttached({ timeout: 30000 });
+      await settles('first page');
+      await page.evaluate(() => (window as any).MnfzReader.goPage(40));
+      await settles('middle of the book');
+      await page.evaluate(() => (window as any).eval('currentPage = 5; isPlaying = true; flushVisiblePageQueue();'));
+      await settles('audio on another page');
+      const held = await page.evaluate(() => (window as any).eval('[..._visiblePages].every((n) => pageDOM[n].rendered) && pageDOM[5].rendered'));
+      expect(held).toBeTruthy();
+    });
+  });
+}

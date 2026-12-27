@@ -100,22 +100,28 @@ function release(n) {
     pd.rendered = false;
     pd.wrap.classList.add('loading');
 }
-/* Keep only the pages around the reader (and the one being read aloud) in memory. */
+/* The pages that belong in memory: those around the reader and the one being read aloud.
+   Loading and releasing both use this list. If they disagree, a page is fetched, dropped and fetched again forever. */
+function wantedPages() {
+    const keep = new Set(_visiblePages), total = pdfPages.length;
+    if (!total) return keep;
+    const here = position().page;
+    const add = (n, room = true) => { if (room && n >= 1 && n <= total) keep.add(n); };
+    if (window.innerWidth < 600) {                 // the plan's phone limit: three full pages, visible ones first
+        for (const n of [here, here + 1, here - 1]) add(n, keep.size < 3);
+    } else {
+        const near = window.innerWidth < 1100 ? 2 : 4;
+        for (let n = here - near; n <= here + near; n++) add(n);
+    }
+    if (isPlaying) add(currentPage);
+    return keep;
+}
 function prune() {
     if (!pdfPages.length) return;
-    const here = position().page;
-    const near = window.innerWidth < 600 ? 1 : window.innerWidth < 1100 ? 2 : 4;   // fewer full pages on small devices
-    const keep = new Set(_visiblePages);
-    if (window.innerWidth < 600) {                 // the plan's phone limit: three full pages, visible ones first
-        for (const n of [here, here + 1, here - 1]) if (keep.size < 3) keep.add(n);
-    } else {
-        for (let n = here - near; n <= here + near; n++) keep.add(n);
-    }
-    for (const key of Object.keys(pageDOM)) {
-        const n = Number(key);
-        if (!keep.has(n) && !(n === currentPage && isPlaying)) release(n);
-    }
+    const keep = wantedPages();
+    for (const key of Object.keys(pageDOM)) if (!keep.has(Number(key))) release(Number(key));
 }
+window.getPriorityPageWindow = wantedPages;
 function sizePages() {
     for (let i = 1; i <= pdfPages.length; i++) {
         const pd = pageDOM[i], data = pdfPages[i - 1];
