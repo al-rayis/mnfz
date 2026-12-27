@@ -49,7 +49,7 @@ for (const lang of ['en', 'ar']) {
   test(`pairing, approval and disconnect in ${lang}`, async ({ page, request, browserName }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await prepare(page, lang);
-    await page.context().addCookies([{ name: 'mnfz_lang', value: lang, url: 'http://127.0.0.1:8765' }]);
+    await page.context().addCookies([{ name: 'mnfz_lang', value: lang, url: 'http://127.0.0.1' }]);
     await signIn(page, `pair-${lang}-${browserName}`);
     const pdf = await (await page.request.get('/samples/en')).body();
     const upload = await page.request.post('/extract', { multipart: { file: { name: 'welcome.pdf', mimeType: 'application/pdf', buffer: pdf } } });
@@ -74,6 +74,8 @@ for (const lang of ['en', 'ar']) {
     await expect(page.locator('.cn-card')).toContainText('Study helper');
     if (browserName === 'chromium') await page.screenshot({ path: `${SHOTS}/375x812_${lang}_light_connections.png` });
     await page.locator('.cn-card .h2-btn').first().click();
+    await page.getByRole('button', { name: lang === 'ar' ? 'قطع الاتصال' : 'Disconnect', exact: true }).click();
+    await expect(page.locator('#agentGatewayModalOverlay')).toContainText(lang === 'ar' ? 'لا يوجد مساعد مرتبط.' : 'No assistants are connected.');
     await expect(page.locator('.cn-card')).toHaveCount(0);
     expect((await request.post('/api/agent/tools/mnfz_list_workspaces', { headers, data: {} })).status()).toBe(401);
   });

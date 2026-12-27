@@ -151,6 +151,24 @@ def disconnect(grant_id: str, request: Request, authorization: str | None = Head
     return {"ok": identity.revoke_grant(f"u:{user['id']}", grant_id)}
 
 
+class PauseRequest(BaseModel):
+    paused: bool
+
+
+@router.patch("/user/connections/{grant_id}")
+def pause_connection(grant_id: str, req: PauseRequest, request: Request, authorization: str | None = Header(None)):
+    user = require_user(request, authorization)
+    if not identity.pause_grant(f"u:{user['id']}", grant_id, req.paused):
+        raise ApiError("NOT_FOUND")
+    return {"ok": True, "paused": req.paused}
+
+
+@router.get("/user/connections/{grant_id}/activity")
+def connection_activity(grant_id: str, request: Request, authorization: str | None = Header(None)):
+    user = require_user(request, authorization)
+    return JSONResponse({"activity": identity.grant_activity(f"u:{user['id']}", grant_id)}, headers=_NO_STORE)
+
+
 @router.post("/user/connections/{grant_id}/hide-suggestions")
 def hide_suggestions(grant_id: str, request: Request, authorization: str | None = Header(None)):
     user = require_user(request, authorization)
@@ -595,7 +613,7 @@ async def mcp_post(request: Request):
     try:
         principal = require_grant(request, "/mcp")
     except ApiError as err:
-        return _challenge(request, err)
+        return error_response(err) if err.code == "PAUSED" else _challenge(request, err)
     try:
         body = await request.json()
     except Exception:

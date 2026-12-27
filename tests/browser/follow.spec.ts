@@ -29,7 +29,9 @@ test('follow is absent by default; when enabled it shows an assistant mark withi
   await request.post('/api/agent/tools/mnfz_pin_note', { headers: { Authorization: `Bearer ${token}` }, data: {
     request_id: randomUUID(), purpose: 'question', reason: 'live', text: 'Seen without a refresh?',
     passage: { doc_id: up.doc_id, page: 1, startIdx: 4, endIdx: 7, quote: words.slice(4, 8).map((w: any) => w.text).join(' ') } } });
-  await expect(page.locator('.note-card.assistant')).toContainText('Seen without a refresh?', { timeout: 8000 });
+  await expect(page.locator('#suggestChip')).toBeVisible({ timeout: 8000 });
+  await page.locator('#suggestChip').click();
+  await expect(page.locator('#readingPanel')).toContainText('Seen without a refresh?');
   await page.evaluate(() => (window as any).MnfzSync.stopFollow());
   expect(await page.evaluate(() => (window as any).MnfzSync.following())).toBe(false);
 });

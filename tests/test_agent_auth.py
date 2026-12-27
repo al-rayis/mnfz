@@ -234,6 +234,35 @@ class Grants(Base):
         self.assertTrue(identity.revoke_grant(f"u:{self.user['id']}", grant_id))
         self.assertEqual(support.rpc(out, mcp, "ping").status_code, 401)
 
+    def test_pause_stops_everything_at_once_and_resume_restores_it(self):
+        grant_id, mcp = support.grant(self.user, docs=[self.doc])
+        _, http = support.grant(self.user, docs=[self.doc], audience="/api/agent")
+        out, url = support.external(), f"/user/connections/{grant_id}"
+        self.assertFalse(next(c for c in self.client.get("/user/connections").json()["connections"] if c["id"] == grant_id)["paused"])
+        stranger = TestClient(server.app)
+        support.sign_in(stranger, "stranger")
+        self.assertEqual(stranger.patch(url, json={"paused": True}).status_code, 404)
+        self.assertEqual(stranger.get(url + "/activity").json()["activity"], [])
+        self.assertEqual(out.patch(url, json={"paused": True}, headers=mcp).status_code, 401)   # never by the assistant
+        self.assertEqual(support.rpc(out, mcp, "ping").status_code, 200)
+        self.assertTrue(self.client.patch(url, json={"paused": True}).json()["paused"])
+        paused = support.rpc(out, mcp, "ping")
+        self.assertEqual((paused.status_code, paused.json()["error"]["code"]), (503, "PAUSED"))
+        self.assertNotIn("www-authenticate", paused.headers)                                    # no reconnect loop
+        self.assertEqual(out.get("/api/agent/tools", headers=http).status_code, 200)            # the other one goes on
+        self.client.patch(url, json={"paused": False})
+        self.assertEqual(support.rpc(out, mcp, "ping").status_code, 200)
+
+    def test_activity_lists_marks_and_ideas_with_the_readers_decision(self):
+        grant_id, mcp = support.grant(self.user, docs=[self.doc])
+        _, other = support.grant(self.user, docs=[self.doc])
+        out = support.external()
+        saved = support.tool(out, mcp, "mnfz_pin_note", support.note(self.doc, 1, "beta gamma", "A suggestion"))
+        self.assertTrue(saved["ok"], saved)
+        self.client.post(f"/user/notes/{saved['id']}/review", json={"action": "verify"})
+        rows = self.client.get(f"/user/connections/{grant_id}/activity").json()["activity"]
+        self.assertEqual([(r["kind"], r["page"], r["text"], r["review"]) for r in rows], [("mark", 1, "beta gamma", "verified")])
+
     def test_refresh_rotates_and_replay_revokes_the_family(self):
         grant_id, _ = support.grant(self.user, docs=[self.doc])
         first = identity.issue_tokens(grant_id)

@@ -17,7 +17,8 @@ const SCREENS: [string, string][] = [
   ['whatsapp', 'openWhatsappConnectModal()'], ['connect', 'openAgentGatewayModal()'], ['mnjm', "openKgModal('graph')"],
   ['mnjm-rules', "openKgModal('ontology')"], ['mnjm-brief', "openKgModal('brief')"], ['memos', 'openNotesPanel()'],
   ['speed', 'toggleRatePopover()'], ['progress', 'toggleProgressStyle()'], ['goto', "window.MnfzReader && document.getElementById('readerNavBtn').click()"],
-  ['inspector', 'toggleRightInspector()'], ['player', 'toggleBottomPlayerReveal()'], ['pen', 'togglePenMode(true)'],
+  ['inspector', 'toggleRightInspector()'], ['sentence', 'MnfzReading.select(1, 6)'], ['text-view', "MnfzReading.setView('text')"],
+  ['comfort', "document.getElementById('comfortBtn').click()"], ['drawing', "activateRadialTool('up')"], ['player', 'toggleBottomPlayerReveal()'], ['pen', 'togglePenMode(true)'],
 ];
 
 async function inspect(page: Page) {
@@ -37,7 +38,7 @@ async function inspect(page: Page) {
       }
       return true;
     };
-    const skip = '.page-wrap,.word-box,#viewer .word-layer,.lib-title,.book-title,.space-doc-name,code,pre,kbd,select option,#userName,.um-email';
+    const skip = '.page-wrap,.word-box,#viewer .word-layer,.lib-title,.book-title,.space-doc-name,.rd-quote,.tv-col .s,#homeResume h2,.rd-last,code,pre,kbd,select option,#userName,.um-email';
     const texts = new Set<string>();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {

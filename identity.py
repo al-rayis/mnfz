@@ -253,12 +253,15 @@ def refresh(refresh_token: str, audience: str = "") -> dict:
 def authenticate(token: str, audiences) -> Principal:
     if token.startswith("mnfz_pat_"):
         raise ApiError("RECONNECT_REQUIRED")
-    row = _one("SELECT g.*, t.expires_at AS token_expires FROM grant_tokens t JOIN agent_grants g ON g.id=t.grant_id "
+    row = _one("SELECT g.*, t.expires_at AS token_expires, z.paused_at FROM grant_tokens t "
+               "JOIN agent_grants g ON g.id=t.grant_id LEFT JOIN grant_pauses z ON z.grant_id=g.id "
                "WHERE t.digest=? AND t.kind='access'", (digest(token),))
     now = time.time()
     if not row or row["revoked_at"] or row["expires_at"] < now or row["token_expires"] < now \
             or row["audience"] not in audiences:
         raise ApiError("GRANT_EXPIRED")
+    if row["paused_at"]:
+        raise ApiError("PAUSED", "The reader paused this assistant. Try again later.")
     resources = json.loads(row["resources_json"])
     owned = set(owned_docs(row["owner_key"]))
     if now - (row["last_used_at"] or 0) > 600:     # "last used" needs no more precision, and each write costs a commit
@@ -277,15 +280,53 @@ def authenticate(token: str, audiences) -> Principal:
 def list_grants(owner_key: str) -> list[dict]:
     conn = auth.get_db()
     try:
-        rows = conn.execute("SELECT * FROM agent_grants WHERE owner_key=? AND revoked_at IS NULL AND expires_at>? "
-                            "ORDER BY issued_at DESC", (owner_key, time.time())).fetchall()
+        rows = conn.execute("SELECT g.*, z.paused_at FROM agent_grants g LEFT JOIN grant_pauses z ON z.grant_id=g.id "
+                            "WHERE owner_key=? AND revoked_at IS NULL AND expires_at>? ORDER BY issued_at DESC", (owner_key, time.time())).fetchall()
     finally:
         conn.close()
     titles = owned_docs(owner_key)
     return [{"id": r["id"], "label": r["label"], "scopes": json.loads(r["scopes_json"]),
              "books": [titles.get(d) or d[:8] for d in json.loads(r["resources_json"]).get("docs", [])],
-             "issued_at": r["issued_at"], "expires_at": r["expires_at"], "last_used_at": r["last_used_at"]}
+             "issued_at": r["issued_at"], "expires_at": r["expires_at"], "last_used_at": r["last_used_at"],
+             "paused": bool(r["paused_at"])}
             for r in rows]
+
+
+def pause_grant(owner_key: str, grant_id: str, paused: bool) -> bool:
+    with write_tx() as conn:
+        if not conn.execute("SELECT 1 FROM agent_grants WHERE id=? AND owner_key=? AND revoked_at IS NULL",
+                            (grant_id, owner_key)).fetchone():
+            return False
+        if paused:
+            conn.execute("INSERT OR IGNORE INTO grant_pauses VALUES (?,?)", (grant_id, time.time()))
+        else:
+            conn.execute("DELETE FROM grant_pauses WHERE grant_id=?", (grant_id,))
+        return True
+
+
+def grant_activity(owner_key: str, grant_id: str, limit: int = 20) -> list[dict]:
+    """What this assistant added, newest first, with what the reader decided. Reads are not recorded."""
+    conn = auth.get_db()
+    try:
+        marks = conn.execute("SELECT id, kind, doc_id, page_num, quote, review, created_at FROM anchored_notes "
+                             "WHERE owner_key=? AND actor_id=? AND actor_kind='agent' AND deleted_at IS NULL "
+                             "ORDER BY created_at DESC LIMIT ?", (owner_key, grant_id, limit)).fetchall()
+        ideas = conn.execute("SELECT p.id, p.payload_json, p.created_at, COALESCE(n.status, e.status, p.review) AS review "
+                             "FROM kg_proposals p LEFT JOIN kg_entities n ON n.id=p.target_id AND n.owner_key=p.owner_key "
+                             "LEFT JOIN kg_edges e ON e.id=p.target_id AND e.owner_key=p.owner_key "
+                             "WHERE p.owner_key=? AND p.actor_id=? ORDER BY p.created_at DESC LIMIT ?",
+                             (owner_key, grant_id, limit)).fetchall()
+    finally:
+        conn.close()
+    titles = owned_docs(owner_key)
+    out = [{"kind": "mark", "id": r["id"], "doc_id": r["doc_id"], "book": titles.get(r["doc_id"], ""),
+            "available": r["doc_id"] in titles, "page": r["page_num"], "text": (r["quote"] or "")[:160],
+            "review": r["review"], "at": r["created_at"]} for r in marks]
+    for r in ideas:
+        data = json.loads(r["payload_json"])
+        name = data.get("name") or data.get("evidence_text") or ""
+        out.append({"kind": "idea", "id": r["id"], "text": str(name)[:160], "review": r["review"], "at": r["created_at"]})
+    return sorted(out, key=lambda x: x["at"], reverse=True)[:limit]
 
 
 def revoke_grant(owner_key: str, grant_id: str) -> bool:

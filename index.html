@@ -5246,6 +5246,7 @@
     </style>
 <link rel="stylesheet" href="/ui/shell.css">
 <link rel="stylesheet" href="/ui/reader.css">
+<link rel="stylesheet" href="/ui/reading.css">
 </head>
 <body>
 <input type="file" id="pdfFile" accept="application/pdf,.pdf" style="position:fixed;left:-9999px;top:-9999px;opacity:0;width:1px;height:1px" aria-hidden="true" tabindex="-1">
@@ -5452,6 +5453,7 @@
                             <button type="submit" class="h2-send" id="agentStandaloneSendBtn" data-icon="send" data-t-label="send" disabled></button>
                         </div>
                     </form>
+                    <section id="homeResume" hidden></section>
                     <button type="button" class="h2-btn h2-fresh" id="agentClearChatBtn" data-icon="fresh" hidden><span data-t="fresh"></span></button>
                 </div>
             </section>
@@ -8530,7 +8532,7 @@ async function loadPDF(explicitFile, options = {}) {
                 ? 'هذا الملف يبدو ممسوحاً ضوئياً (صور فقط) ولا يحتوي على نص مقروء.'
                 : 'This PDF looks scanned (image-only) and has no readable text to read aloud.', 'err');
         } else {
-            setStatus(isAr ? 'جاهز — انقر على أي كلمة أو اضغط تشغيل.' : 'Ready — click any word or press Play.', 'ok');
+            setStatus(isAr ? 'جاهز. المس جملة أو اضغط تشغيل.' : 'Ready. Tap a sentence or press Play.', 'ok');
         }
         syncSpotifyInspectorAndPlayer();
 
@@ -9556,7 +9558,7 @@ function switchTrustTab(tab) {
         ` : `
             <h3>Quick Help &amp; Shortcuts</h3>
             <ul>
-                <li><strong>Play / Pause:</strong> Press <code>Space</code> or click any word on the PDF page.</li>
+                <li><strong>Play / Pause:</strong> Press <code>Space</code>, double-click a word, or tap a sentence and choose Listen.</li>
                 <li><strong>Reversible Clean Audio:</strong> Skipped headers, page numbers, or footnotes appear lightly dimmed. Click any dimmed word to restore &amp; play it immediately, open <em>Skipped Text</em>, or toggle <em>Read Everything (Literal Replay)</em>.</li>
                 <li><strong>Layers &amp; Quick Dial:</strong> Press <code>L</code> for Layers, <code>B</code> for Study Buddy, or hover the floating Material 3 dial.</li>
                 <li><strong>Close any panel/modal:</strong> Press <code>Escape</code> anytime.</li>
@@ -16250,6 +16252,7 @@ async function submitKgImport(e) {
 <script src="/ui/sync.js"></script>
 <script src="/ui/mnjm.js"></script>
 <script src="/ui/touch.js"></script>
+<script src="/ui/reading.js"></script>
 <script src="/ui/i18n.js"></script>
 <script>
 document.addEventListener('click', (e) => {

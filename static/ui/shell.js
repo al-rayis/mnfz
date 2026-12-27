@@ -14,9 +14,9 @@ const STR = {
         browse: 'Browse library', en: 'English sample', ar: 'Arabic sample', page: 'Page {p} of {t}',
         pageOnly: 'Page {p}', remove: 'Remove book', attached: 'Attached book', open: 'Open',
         which: 'Which book? Choose one with Recent, or upload a PDF.',
-        howUpload: 'Press “Upload PDF”, or drop a PDF anywhere on this page. Then tap any word to listen from there.',
-        howNote: 'Open the book and select the words for your note. A note always sits on exact words.',
-        howListen: 'Open a book and tap a word, or press Play. Speed and voice are in the player.',
+        howUpload: 'Press “Upload PDF”, or drop a PDF anywhere on this page. Then tap a sentence to listen, highlight, add a note or ask.',
+        howNote: 'Open the book, tap a sentence and choose Note. For exact words, press and hold, or use Go to, then Highlight words.',
+        howListen: 'Open a book, tap a sentence and choose Listen, or press Play. Speed and voice are in the player.',
         howConnect: 'Open the menu and choose “Connect an Assistant”. You approve which books it may read.',
         added: '“{n}” is ready. Your question is still here.', back: 'Return to the book', pause: 'Pause',
         play: 'Play', signIn: 'Sign in', ended: 'Your session ended. Sign in again to keep working.',
@@ -33,9 +33,9 @@ const STR = {
         browse: 'تصفح المكتبة', en: 'مثال إنجليزي', ar: 'مثال عربي', page: 'صفحة {p} من {t}',
         pageOnly: 'صفحة {p}', remove: 'إزالة الكتاب', attached: 'الكتاب المرفق', open: 'فتح',
         which: 'أي كتاب؟ اختر من «الأخيرة» أو ارفع ملف PDF.',
-        howUpload: 'اضغط «رفع PDF» أو أفلت الملف في أي مكان في الصفحة، ثم المس أي كلمة لتستمع من عندها.',
-        howNote: 'افتح الكتاب وحدّد كلمات الملاحظة. كل ملاحظة ترتبط بكلمات محددة.',
-        howListen: 'افتح كتابًا والمس كلمة أو اضغط تشغيل. السرعة والصوت في المشغّل.',
+        howUpload: 'اضغط «رفع PDF» أو أفلت الملف في أي مكان في الصفحة، ثم المس جملة لتستمع أو تظلل أو تكتب ملاحظة أو تسأل.',
+        howNote: 'افتح الكتاب والمس جملة ثم اختر «ملاحظة». لتحديد كلمات بعينها اضغط مطولًا، أو اختر «انتقال» ثم «تظليل كلمات».',
+        howListen: 'افتح كتابًا والمس جملة واختر «استمع»، أو اضغط تشغيل. السرعة والصوت في المشغّل.',
         howConnect: 'افتح القائمة واختر «ربط مساعد». أنت توافق على الكتب التي يمكنه قراءتها.',
         added: '«{n}» جاهز، وسؤالك ما زال هنا.', back: 'العودة إلى الكتاب', pause: 'إيقاف مؤقت',
         play: 'تشغيل', signIn: 'تسجيل الدخول', ended: 'انتهت الجلسة. سجّل الدخول من جديد للمتابعة.',
@@ -220,6 +220,7 @@ function renderHome() {
         return box;
     }));
     feed.scrollTop = feed.scrollHeight;
+    window.MnfzReading?.home();
     updateSend();
 }
 

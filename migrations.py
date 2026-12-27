@@ -121,8 +121,12 @@ CREATE TABLE IF NOT EXISTS ink_strokes (
 """
 
 
+# A table of its own: the previous release inserts into agent_grants by position, so a new column would break rollback.
+V5_PAUSES = "CREATE TABLE IF NOT EXISTS grant_pauses (grant_id TEXT PRIMARY KEY, paused_at REAL NOT NULL);"
+
+
 STEPS = ((1, lambda c: _script(c, V1_IDENTITY)), (2, _v2), (3, lambda c: _script(c, V3_MNJM)),
-         (4, lambda c: _script(c, V4_INK)))
+         (4, lambda c: _script(c, V4_INK)), (5, lambda c: _script(c, V5_PAUSES)))
 
 
 def _copy(source: str, target: str) -> None:

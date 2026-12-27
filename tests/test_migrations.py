@@ -41,7 +41,7 @@ class Migrations(unittest.TestCase):
 
     def test_applies_once_keeps_rows_and_restores_from_backup(self):
         self.assertNotIn("anchor_state", self.columns(self.path))
-        self.assertEqual(migrations.migrate(self.path), [1, 2, 3, 4])
+        self.assertEqual(migrations.migrate(self.path), [1, 2, 3, 4, 5])
         self.assertEqual(migrations.migrate(self.path), [])
         conn = sqlite3.connect(self.path)
         row = conn.execute("SELECT page_num, start_idx, end_idx, quote, text, anchor_state, actor_kind, rev "
@@ -54,7 +54,7 @@ class Migrations(unittest.TestCase):
         self.assertNotIn("anchor_state", self.columns(backup))
         migrations.restore(self.path, backup)
         self.assertNotIn("anchor_state", self.columns(self.path))
-        self.assertEqual(migrations.migrate(self.path), [1, 2, 3, 4])
+        self.assertEqual(migrations.migrate(self.path), [1, 2, 3, 4, 5])
 
     def test_failed_step_rolls_back(self):
         def boom(conn):

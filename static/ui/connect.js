@@ -23,6 +23,11 @@ const STR = {
         unmatched: 'Not recognised', duplicate: 'Already in Mnjm', idea: 'Idea', connection: 'Connection', note: 'Note',
         choose_book: 'Choose a book above to keep this note', unknown_category: 'Unknown category', unknown_connection: 'Unknown connection',
         failed: 'That did not work. Try again.',
+        details: 'Details', isOn: 'Connected', isPaused: 'Paused', pause: 'Pause', resume: 'Resume', pausedNow: 'Paused. It cannot read or suggest until you resume it.', resumedNow: 'It can work again.',
+        can: 'It can', cannot: 'It cannot', 'can_books:read': 'Read these books', 'can_notes:read': 'Read your notes', 'can_annotations:suggest': 'Suggest up to 3 marks on a page', 'can_mnjm:read': 'Read your ideas in Mnjm',
+        'can_mnjm:suggest': 'Suggest ideas for Mnjm', 'can_pdf:add': 'Add books to your library', can_never: 'Change or delete anything of yours',
+        did: 'What it did', didMark: 'Marked page {p} of {b}', didIdea: 'Suggested an idea for Mnjm', didNothing: 'It has not added anything yet.', didNote: 'This lists what it added. Reading a page is not recorded.', gone: 'a removed book', view: 'View',
+        r_proposed: 'Waiting for you', r_verified: 'Kept', r_hidden: 'Hidden', r_dismissed: 'Dismissed', r_unreviewed: 'Waiting for you',
     },
     ar: {
         title: 'ربط مساعد', close: 'إغلاق', back: 'رجوع',
@@ -45,6 +50,11 @@ const STR = {
         unmatched: 'غير معروف', duplicate: 'موجود في منجم', idea: 'فكرة', connection: 'رابط', note: 'ملاحظة',
         choose_book: 'اختر كتابًا أعلاه للاحتفاظ بهذه الملاحظة', unknown_category: 'تصنيف غير معروف', unknown_connection: 'رابط غير معروف',
         failed: 'لم ينجح ذلك. حاول مرة أخرى.',
+        details: 'التفاصيل', isOn: 'متصل', isPaused: 'متوقف مؤقتًا', pause: 'إيقاف مؤقت', resume: 'استئناف', pausedNow: 'توقف مؤقتًا. لا يقرأ ولا يقترح حتى تستأنفه.', resumedNow: 'يمكنه العمل من جديد.',
+        can: 'يستطيع', cannot: 'لا يستطيع', 'can_books:read': 'قراءة هذه الكتب', 'can_notes:read': 'قراءة ملاحظاتك', 'can_annotations:suggest': 'اقتراح 3 علامات في الصفحة كحد أقصى', 'can_mnjm:read': 'قراءة أفكارك في منجم',
+        'can_mnjm:suggest': 'اقتراح أفكار لمنجم', 'can_pdf:add': 'إضافة كتب إلى مكتبتك', can_never: 'تغيير أو حذف أي شيء يخصك',
+        did: 'ماذا فعل', didMark: 'وضع علامة في صفحة {p} من {b}', didIdea: 'اقترح فكرة لمنجم', didNothing: 'لم يُضف شيئًا بعد.', didNote: 'هذه قائمة بما أضافه. قراءة الصفحات لا تُسجَّل.', gone: 'كتاب محذوف', view: 'عرض',
+        r_proposed: 'بانتظارك', r_verified: 'محتفظ به', r_hidden: 'مخفي', r_dismissed: 'متجاهَل', r_unreviewed: 'بانتظارك',
     },
 };
 const lang = () => window.MnfzShell.lang();
@@ -164,18 +174,51 @@ const VIEWS = {
     },
 };
 
+const standing = (c) => `${t(c.paused ? 'isPaused' : 'isOn')} · ${t('ends', { d: date(c.expires_at) })}`;
+let chosen = null;
+const ORDER = ['books:read', 'annotations:suggest', 'notes:read', 'mnjm:read', 'mnjm:suggest', 'pdf:add'];
+
+/* One assistant: what it can do, what it cannot, what it did, and how to stop it. */
+VIEWS.assistant = () => {
+    const c = chosen, url = '/user/connections/' + encodeURIComponent(c.id);
+    const state = para(standing(c), 'cn-question');
+    const items = (keys, books) => el('ul', { className: 'cn-plain' }, ...keys.map((k) => el('li', { dir: 'auto', textContent: books && k === 'books:read' && c.books.length ? `${t('can_' + k)}: ${c.books.join(lang() === 'ar' ? '، ' : ', ')}` : t('can_' + k) })));
+    const did = el('div', { className: 'cn-list' }, para('…'));
+    const run = (work, after) => async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        status.textContent = '';
+        try { await work(); after(); } catch (err) { status.textContent = err.message; }
+        b.disabled = false;
+    };
+    const pause = button(t(c.paused ? 'resume' : 'pause'), run(() => api(url, { method: 'PATCH', body: JSON.stringify({ paused: !c.paused }) }), () => {
+        c.paused = !c.paused;
+        state.textContent = standing(c);
+        pause.textContent = t(c.paused ? 'resume' : 'pause');
+        status.textContent = t(c.paused ? 'pausedNow' : 'resumedNow');
+    }), 'primary');
+    api(url + '/activity').then((data) => did.replaceChildren(...(data.activity.length ? data.activity.map((a) => el('div', { className: 'cn-did' },
+        el('span', { dir: 'auto', textContent: a.kind === 'mark' ? t('didMark', { p: a.page, b: a.book || t('gone') }) : t('didIdea') }), a.text ? el('q', { dir: 'auto', textContent: a.text }) : null,
+        el('span', { className: 'cn-help', textContent: `${t('r_' + a.review) || ''} · ${date(a.at)}` }),
+        a.available && !['dismissed', 'hidden'].includes(a.review) ? button(t('view'), () => { window.MnfzShell.closeLayer(); setTimeout(async () => { await openDocAtDeepLink(a.doc_id, a.page, a.review === 'proposed' ? '' : a.id); if (a.review === 'proposed') window.MnfzReading?.review(a.id); }, 60); }) : null))
+        : [para(t('didNothing'))]))).catch((err) => did.replaceChildren(para(err.message)));
+    return [
+        el('h3', { textContent: c.label, dir: 'auto' }), state,
+        el('div', { className: 'cn-row' }, pause, button(t('disconnect'), run(() => api(url, { method: 'DELETE' }), () => show('start')))),
+        el('h3', { textContent: t('can') }), items(ORDER.filter((k) => c.scopes.includes(k)), true),
+        el('h3', { textContent: t('cannot') }), items([...ORDER.filter((k) => !c.scopes.includes(k)), 'never']),
+        el('h3', { textContent: t('did') }), did, para(t('didNote')),
+        button(t('hide'), run(() => api(url + '/hide-suggestions', { method: 'POST' }), () => { status.textContent = t('hidden'); window.MnfzSync?.flush(); })),
+    ];
+};
+
 async function loadConnections(list) {
     try {
         const data = await api('/user/connections');
         if (!data.connections.length) { list.replaceChildren(para(t(data.legacy ? 'legacy' : 'none'), data.legacy ? 'cn-question' : 'cn-help')); return; }
         list.replaceChildren(...data.connections.map((c) => el('div', { className: 'cn-card' },
-            el('strong', { textContent: c.label, dir: 'auto' }),
-            para(c.scopes.map((s) => ({ en: { 'books:read': 'Read books', 'notes:read': 'Read notes', 'annotations:suggest': 'Suggest marks', 'mnjm:read': 'Read Mnjm', 'mnjm:suggest': 'Suggest ideas', 'pdf:add': 'Add PDFs' }, ar: { 'books:read': 'قراءة الكتب', 'notes:read': 'قراءة الملاحظات', 'annotations:suggest': 'اقتراح تظليل', 'mnjm:read': 'قراءة منجم', 'mnjm:suggest': 'اقتراح أفكار', 'pdf:add': 'إضافة ملفات' } }[lang()][s])).join(' · ')),
-            para(`${t('books')}: ${c.books.join(', ') || '—'}`),
-            para(`${c.last_used_at ? t('last', { d: date(c.last_used_at) }) : t('never')} · ${t('ends', { d: date(c.expires_at) })}`),
-            el('div', { className: 'cn-row' },
-                button(t('disconnect'), async () => { await api('/user/connections/' + c.id, { method: 'DELETE' }); loadConnections(list); }),
-                button(t('hide'), async () => { await api(`/user/connections/${c.id}/hide-suggestions`, { method: 'POST' }); status.textContent = t('hidden'); })))));
+            el('strong', { textContent: c.label, dir: 'auto' }), para(standing(c)),
+            el('div', { className: 'cn-row' }, button(t('details'), () => { chosen = c; show('assistant'); }, 'primary')))));
     } catch (e) { list.replaceChildren(para(e.message)); }
 }
 

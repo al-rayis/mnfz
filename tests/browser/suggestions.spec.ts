@@ -20,7 +20,7 @@ for (const lang of ['en', 'ar']) {
   test(`assistant marks are attributed, verifiable, copyable and hidden in one tap (${lang})`, async ({ page, request, browserName }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await prepare(page, lang);
-    await page.context().addCookies([{ name: 'mnfz_lang', value: lang, url: 'http://127.0.0.1:8765' }]);
+    await page.context().addCookies([{ name: 'mnfz_lang', value: lang, url: 'http://127.0.0.1' }]);
     await signIn(page, `suggest-${lang}-${browserName}`);
     const pdf = await (await page.request.get('/samples/en')).body();
     const up = await (await page.request.post('/extract', { multipart: { file: { name: 'welcome.pdf', mimeType: 'application/pdf', buffer: pdf } } })).json();
@@ -34,11 +34,14 @@ for (const lang of ['en', 'ar']) {
     expect(saved.review).toBe('proposed');
 
     await open(page, `/?doc=${up.doc_id}&page=1`);
-    const card = page.locator('.note-card.assistant');
-    await expect(card).toContainText('Study helper', { timeout: 20000 });
-    await expect(page.locator('.word-box.hl-assist')).toHaveCount(4);
-    const verify = lang === 'ar' ? 'تحقّق' : 'Verify';
-    await card.getByRole('button', { name: verify, exact: true }).click();
+    const card = page.locator('.note-card.assistant'), panel = page.locator('#readingPanel');
+    await expect(page.locator('.word-box.hl-assist')).toHaveCount(4, { timeout: 20000 });
+    await expect(card).toHaveCount(0);                                        // undecided suggestions wait behind the count
+    await page.locator('#suggestChip').click();
+    await expect(panel).toContainText('Study helper');
+    await expect(panel).toContainText('What changes while you listen?');
+    await panel.getByRole('button', { name: lang === 'ar' ? 'احتفاظ' : 'Keep', exact: true }).click();
+    await expect(card).toContainText('Study helper');
     await expect(card).toContainText(lang === 'ar' ? 'تحققت منه' : 'Verified by you');
     if (browserName === 'chromium') await page.screenshot({ path: `${SHOTS}/1440x900_${lang}_light_assistant_note.png` });
 
@@ -51,10 +54,12 @@ for (const lang of ['en', 'ar']) {
     await call!('mnfz_highlight', { request_id: randomUUID(), purpose: 'evidence', reason: 'Another phrase', style: 'marker',
       passage: { doc_id: up.doc_id, page: 1, startIdx: 10, endIdx: 11, quote: words.slice(10, 12).map((w: any) => w.text).join(' ') } });
     await page.evaluate(() => (window as any).MnfzSync.flush());
-    await expect(page.locator('.note-card.assistant')).toHaveCount(1);
+    await expect(page.locator('#suggestChip')).toBeVisible();
+    await expect(page.locator('.word-box.hl-assist')).toHaveCount(2);
     await page.mouse.move(700, 4);
     await page.locator('#readerNavBtn').click();
     await page.getByRole('checkbox', { name: lang === 'ar' ? 'ملاحظات المساعد' : 'Assistant notes' }).uncheck();
+    await expect(page.locator('#suggestChip')).toBeHidden();
     await expect(page.locator('.note-card.assistant')).toHaveCount(0);
     await expect(page.locator('.word-box.hl-assist')).toHaveCount(0);
     await expect(page.locator('.note-card:not(.assistant)')).toHaveCount(1);   // personal notes stay

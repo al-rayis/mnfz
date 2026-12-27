@@ -50,7 +50,7 @@ html[data-paper="warm"] .viewer { background: #EFE6D2 !important; }
         position: static !important; transform: none !important; opacity: 1 !important; pointer-events: auto !important;
         height: calc(52px + env(safe-area-inset-top)) !important; min-height: 0 !important; padding: env(safe-area-inset-top) 6px 0 !important; gap: 4px; }
     html body.reader-active .sp-topbar .sp-top-left, html body.reader-active .sp-topbar .sp-top-right { display: flex !important; align-items: center; gap: 2px; margin: 0; width: auto; flex: none; }
-    html body.reader-active .sp-topbar .sp-top-center, body.reader-active .sp-topbar #accessBtn, body.reader-active .sp-topbar .sp-top-right > :not(#readerNavBtn):not(#topInspToggleBtn) { display: none !important; }
+    html body.reader-active .sp-topbar .sp-top-center, body.reader-active .sp-topbar #accessBtn, body.reader-active .sp-topbar .sp-top-right > :not(#readerNavBtn):not(#topInspToggleBtn):not(#viewSwitch):not(#comfortBtn) { display: none !important; }
     html body.reader-active.show-find .sp-topbar .sp-top-center { display: flex !important; position: absolute; inset-inline: 6px; top: calc(56px + env(safe-area-inset-top)); z-index: 1100; }
     #gotoFind { display: inline-flex; }
 }

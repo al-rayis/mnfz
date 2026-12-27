@@ -9,14 +9,14 @@ const STR = {
         light: 'Light', warm: 'Warm paper', dark: 'Dark', close: 'Close', note: 'Note {n} of {t}', prev: 'Previous', next: 'Next',
         find: 'Find in document', assistLayer: 'Assistant notes', areaTitle: 'Mark an area for an assistant', areaPick: 'Drag a box around the figure.', areaWhich: 'Assistant', areaNone: 'Connect an assistant that may suggest marks first.', areaReady: 'Give the assistant this one-time code within 5 minutes:', areaBad: 'Draw a smaller box around one figure.', follow: 'Follow assistant for 60 seconds', several: '{n} notes', you: 'You', by: 'Suggested by {a}', verified: 'Verified by you', p: 'p. {p}', verify: 'Verify', copy: 'Edit a copy', hide: 'Hide',
         restore: 'Show again', dismiss: 'Dismiss', del: 'Delete', link: 'Copy link', attach: 'Choose passage', write: 'Write a note…',
-        pick: 'Drag across the words for this note.', cancel: 'Cancel', save: 'Save copy', failed: 'That did not save. Try again.', resize: 'Resize notes' },
+        pick: 'Drag across the words for this note.', cancel: 'Cancel', save: 'Save copy', failed: 'That did not save. Try again.', resize: 'Resize notes', comfort: 'Reading comfort', draw: 'Draw', words: 'Highlight words', layers: 'Layers' },
     ar: { go: 'انتقال', page: 'صفحة', of: 'من {t}', chapters: 'الفصول', prevNote: 'الملاحظة السابقة', nextNote: 'الملاحظة التالية',
         filter: 'عرض الملاحظات', all: 'كل الملاحظات', mine: 'ملاحظاتي', assistant: 'الاقتراحات', unplaced: 'بلا مقطع', hidden: 'المخفية', none: 'لا توجد ملاحظات',
         backTo: 'العودة إلى صفحة {p}', audio: 'الانتقال إلى موضع الصوت', zoom: 'التكبير', zoomIn: 'تكبير', zoomOut: 'تصغير', paper: 'الورق',
         light: 'فاتح', warm: 'ورق دافئ', dark: 'داكن', close: 'إغلاق', note: 'ملاحظة {n} من {t}', prev: 'السابقة', next: 'التالية',
         find: 'بحث في المستند', assistLayer: 'ملاحظات المساعد', areaTitle: 'تحديد منطقة للمساعد', areaPick: 'اسحب مربعًا حول الشكل.', areaWhich: 'المساعد', areaNone: 'اربط أولًا مساعدًا يمكنه اقتراح الملاحظات.', areaReady: 'أعطِ المساعد هذا الرمز لمرة واحدة خلال 5 دقائق:', areaBad: 'ارسم مربعًا أصغر حول شكل واحد.', follow: 'متابعة المساعد لمدة 60 ثانية', several: '{n} ملاحظات', you: 'أنت', by: 'اقتراح من {a}', verified: 'تحققت منه', p: 'ص {p}', verify: 'تحقّق', copy: 'تعديل نسخة', hide: 'إخفاء',
         restore: 'إظهار', dismiss: 'تجاهل', del: 'حذف', link: 'نسخ الرابط', attach: 'اختيار المقطع', write: 'اكتب ملاحظة…',
-        pick: 'اسحب فوق كلمات هذه الملاحظة.', cancel: 'إلغاء', save: 'حفظ النسخة', failed: 'لم يتم الحفظ. حاول مرة أخرى.', resize: 'تغيير حجم الملاحظات' },
+        pick: 'اسحب فوق كلمات هذه الملاحظة.', cancel: 'إلغاء', save: 'حفظ النسخة', failed: 'لم يتم الحفظ. حاول مرة أخرى.', resize: 'تغيير حجم الملاحظات', comfort: 'راحة القراءة', draw: 'رسم', words: 'تظليل كلمات', layers: 'الطبقات' },
 };
 const t = (k, v) => (STR[document.documentElement.lang === 'ar' ? 'ar' : 'en'][k] || k).replace(/\{(\w)\}/g, (_, n) => v[n]);
 const h = (tag, props = {}, ...kids) => {
@@ -42,12 +42,17 @@ const layer = h('div', { className: 'note-margin' });
 
 const isAssistant = (n) => n.origin === 'assistant';
 const placed = (n) => (Number.isInteger(n.startIdx) || (n.geometry && n.geometry.segments)) && n.anchor_state !== 'needs_selection';
-function visibleNotes() {
+/* Suggestions the reader has not decided on. They are reviewed one at a time, not shown as cards. */
+const undecided = (n) => isAssistant(n) && !['verified', 'hidden', 'dismissed'].includes(n.review);
+const waiting = () => (assistantsHidden ? [] : stickyNotes.filter((n) => undecided(n) && n.page >= 1 && n.page <= pdfPages.length)
+    .sort((a, b) => a.page - b.page || (a.startIdx ?? 1e9) - (b.startIdx ?? 1e9) || (a.id < b.id ? -1 : 1)));
+function visibleNotes(marks = false) {
     const mineVisible = new Set((typeof getVisibleStickyNotes === 'function' ? getVisibleStickyNotes() : stickyNotes).map((n) => n.id));
     return stickyNotes.filter((n) => {
         if (filter === 'hidden') return n.review === 'hidden';
         if (n.review === 'hidden' || n.review === 'dismissed') return false;
         if (assistantsHidden && isAssistant(n)) return false;
+        if (!marks && filter !== 'assistant' && undecided(n)) return false;
         if (!isAssistant(n) && !mineVisible.has(n.id)) return false;
         if (filter === 'mine') return !isAssistant(n);
         if (filter === 'assistant') return isAssistant(n);
@@ -106,11 +111,12 @@ let asked = 0;                 // a page something is about to use (resume, jump
 const asking = new Set();      // the same, while the page is still loading
 let pumping = false;           // true while the queue asks for pages near the reader
 function wantedPages() {
-    const keep = new Set(_visiblePages), total = pdfPages.length;
+    const text = document.body.classList.contains('text-view');        // Text view shows words, not page pictures
+    const keep = new Set(text ? [] : _visiblePages), total = pdfPages.length;
     if (!total) return keep;
     const here = position().page;
     const add = (n, room = true) => { if (room && n >= 1 && n <= total) keep.add(n); };
-    if (window.innerWidth < 600) {                 // the plan's phone limit: three full pages, visible ones first
+    if (text) { /* only the page being read aloud, below */ } else if (window.innerWidth < 600) {                 // the plan's phone limit: three full pages, visible ones first
         for (const n of [here, here + 1, here - 1]) add(n, keep.size < 3);
     } else {
         const near = window.innerWidth < 1100 ? 2 : 4;
@@ -165,7 +171,8 @@ async function review(note, action, text) {
         else Object.assign(note, { review: data.review, rev: data.rev });
         await syncStickyNotesToServer(currentDocId);
         repaint();
-    } catch (_) { setStatus(t('failed'), 'err'); }
+        return data;
+    } catch (_) { setStatus(t('failed'), 'err'); return null; }
 }
 function card(note) {
     const assistant = isAssistant(note);
@@ -322,9 +329,10 @@ function layout(rebuild = true) {
         const field = layer.querySelector(`[data-note="${CSS.escape(focusId)}"] textarea`);
         if (field) { editNext = false; field.focus({ preventScroll: true }); }
     }
-    for (const n of near) drawShapes(n.page);
+    for (let page = here - 2; page <= here + 4; page++) drawShapes(page);
 }
 function queueLayout(rebuild = true) {
+    window.MnfzReading?.count();
     if (layoutQueued) return;
     layoutQueued = true;
     requestAnimationFrame(() => layout(rebuild));
@@ -333,7 +341,7 @@ function drawShapes(page) {
     const pd = pageDOM[page];
     if (!pd) return;
     pd.wrap.querySelector('.assist-svg')?.remove();
-    const shapes = visibleNotes().filter((n) => n.page === page && n.geometry && n.geometry.segments);
+    const shapes = visibleNotes(true).filter((n) => n.page === page && n.geometry && n.geometry.segments);
     if (!shapes.length) return;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'assist-svg');
@@ -358,7 +366,7 @@ window.paintStickyHighlightsOnPage = function (page) {
         const set = isAssistant(n) ? theirs : mine;
         for (let i = n.startIdx; i <= (Number.isInteger(n.endIdx) ? n.endIdx : n.startIdx); i++) set.add(i);
     }
-    const shown = new Set(visibleNotes().filter((n) => n.page === page && isAssistant(n) && n.kind !== 'shape').map((n) => n.startIdx));
+    const shown = new Set(visibleNotes(true).filter((n) => n.page === page && isAssistant(n) && n.kind !== 'shape').map((n) => n.startIdx));
     for (const i of theirs) {
         if (!boxes[i] || mine.has(i)) continue;
         boxes[i].classList.remove('hl-auto-match');
@@ -370,6 +378,7 @@ window.paintStickyHighlightsOnPage = function (page) {
     }
 };
 function repaint() {
+    window.MnfzText?.paint();
     for (const key of Object.keys(pageDOM)) if (pageDOM[key].rendered) paintStickyHighlightsOnPage(Number(key));
     queueLayout();
     if (sheetId) openSheet(sheetId);
@@ -477,6 +486,7 @@ function show(note) {
 function jump(id, edit) {
     const note = stickyNotes.find((n) => n.id === id);
     if (!note || !pdfPages.length) return;
+    if (window.MnfzText?.on) window.MnfzReading.setView('page');
     remember();
     show(note);
     if (mode() === 'tabs') { if (edit || !sheetId) openSheet(id); return; }
@@ -550,6 +560,7 @@ function goPage(page) {
     if (position().page !== n) remember();
     restore({ page: n, frac: 0 });
     pinVisiblePage(n);
+    if (window.MnfzText?.on) { window.MnfzText.go(n); return; }
     renderPageInto(n).then(() => queueLayout());
 }
 function paper(name) {
@@ -613,8 +624,10 @@ function openGoTo() {
             btn(t('nextNote'), then(() => step(1)), { className: 'h2-btn', disabled: !ordered().length })),
         which,
         h('div', { className: 'goto-row' },
-            btn(last ? t('backTo', { p: last.page }) : t('backTo', { p: here }), then(() => { const pos = history_.pop(); if (pos) { restore(pos); renderPageInto(pos.page); pinVisiblePage(pos.page); } }), { className: 'h2-btn', disabled: !last, id: 'gotoBack' }),
-            btn(t('audio'), then(() => { remember(); restore({ page: currentPage, frac: 0 }); renderPageInto(currentPage).then(() => viewer.querySelector('.word-box.hl-word')?.scrollIntoView({ block: 'center' })); }), { className: 'h2-btn', disabled: !audioBusy })),
+            btn(last ? t('backTo', { p: last.page }) : t('backTo', { p: here }), then(() => { const pos = history_.pop(); if (pos) { restore(pos); pinVisiblePage(pos.page); if (window.MnfzText?.on) window.MnfzText.go(pos.page); else renderPageInto(pos.page); } }), { className: 'h2-btn', disabled: !last, id: 'gotoBack' }),
+            btn(t('audio'), then(() => { remember(); if (window.MnfzText?.on) { window.MnfzText.go(currentPage, speakMap[currentHLIdx]); return; } restore({ page: currentPage, frac: 0 }); renderPageInto(currentPage).then(() => viewer.querySelector('.word-box.hl-word')?.scrollIntoView({ block: 'center' })); }), { className: 'h2-btn', disabled: !audioBusy })),
+        h('div', { className: 'goto-row', id: 'gotoTools' }, btn(t('draw'), then(() => activateRadialTool('up')), { className: 'h2-btn' }), btn(t('words'), then(() => togglePenMode(true)), { className: 'h2-btn' }),
+            btn(t('layers'), then(() => toggleLayersDrawer(true)), { className: 'h2-btn' }), btn(t('comfort'), then(() => window.MnfzReading.comfort()), { className: 'h2-btn' })),
         h('label', { className: 'cn-check' }, h('input', { type: 'checkbox', checked: !assistantsHidden, on: { change: (e) => setAssistants(!e.target.checked) } }), h('span', { textContent: t('assistLayer') })),
         window.MNFZ_FEATURES?.follow && isSignedIn() && !isDesktop ? btn(t('follow'), then(() => window.MnfzSync.follow()), { className: 'h2-btn' }) : null,
         isSignedIn() && !isDesktop ? btn(t('areaTitle'), then(pickArea), { className: 'h2-btn' }) : null,
@@ -776,7 +789,29 @@ function noteFor(page, start, end, quote, extra) {
     return note;
 }
 
-window.MnfzReader = { zoomAt, noteFor, relayout, claim, jump, goPage, setZoom, step, openSheet, closeSheet, paper,
+/* The same without moving the reader: the words are marked where they are. */
+function mark(page, start, end, quote, text) {
+    const note = { id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), page, startIdx: start, endIdx: end,
+        quote: quote.slice(0, 600), text, tag: '', layerId: 'highlights', ts: Date.now() };
+    ensureLayerVisible('highlights');
+    stickyNotes.unshift(note);
+    saveStickyNotes();
+    relayout();
+    repaint();
+    return note;
+}
+function write(id, text) {
+    const note = stickyNotes.find((n) => n.id === id);
+    if (!note) return;
+    note.text = text;
+    note.ts = Date.now();
+    cache.delete(id);
+    saveStickyNotes();
+    repaint();
+}
+function putAt(page, frac) { restore({ page, frac }); pinVisiblePage(page); }
+
+window.MnfzReader = { mark, write, putAt, position, prune, show, waiting, review, shown: () => visibleNotes(true), zoomAt, noteFor, relayout, claim, jump, goPage, setZoom, step, openSheet, closeSheet, paper,
     stats: () => ({ rendered: Object.values(pageDOM).filter((p) => p.rendered).length, words: viewer.querySelectorAll('.word-box').length,
         cards: layer.children.length, zoom, back: history_.length }) };
 }());
