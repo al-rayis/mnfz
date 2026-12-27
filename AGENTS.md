@@ -174,6 +174,8 @@ git push mnfz HEAD:main
 - Answers to reader notes: an `anchored_notes` row with `kind='answer'` and `parent_id` = the reader's note; links live in
   `geometry_json.resources`. Tools `mnfz_read_notes` and `mnfz_answer_note`; page code in `static/ui/answers.js`. No migration.
   Try it with `tests/make_scenarios.py`.
-- Web: `static/ui/{shell,connect,reader,answers,sync}.js` and `.css`, loaded after the main script in `index.html`.
+- Reading features: `static/ui/reading.js` (Text view, sentence panel, suggestions, listening focus, Continue). Pauses live in
+  `grant_pauses`, never in `agent_grants`: older code inserts into that table by position.
+- Web: `static/ui/{shell,connect,reader,answers,sync,mnjm,touch,reading,i18n}.js` and `.css`, loaded after the main script in `index.html`.
 - Tests: `bash scripts/test.sh` (disposable storage) and `npx playwright test` (Chromium and WebKit).
 - Assistants connect by OAuth or device pairing only. Never add secret-bearing URLs.

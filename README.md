@@ -201,6 +201,13 @@ python -m unittest discover -s tests
 
 ---
 
+## Reading
+
+- **Page or Text:** the printed page, or the same words reflowed at the size you choose (Aa).
+- **Tap a sentence** to listen, highlight, add a note or ask. A double tap plays from that word.
+- **Listening focus** fades the other sentences while you listen.
+- **Home** offers your last book and the sentence where you stopped.
+
 ## Connecting an assistant
 
 One entry, "Connect an Assistant" (ربط مساعد). Assistants use OAuth over MCP (`https://mnfz.app/mcp`), private device

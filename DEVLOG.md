@@ -1151,3 +1151,28 @@ Branch `feature/note-answers`, from the live commit `da1b953`. Release 2 is not 
 
 **Pitfall:** a Playwright filter also matches the folder path. In a folder named `mnfz-note-answers`, the filter
 `answers` runs every test. Use `answers.spec`.
+
+---
+
+## Session 26: Six reading features, combined with note answers (2026-12-27)
+
+Branch `feature/reading-next`, with `feature/mnfz-app-domain` and `feature/note-answers` merged in.
+
+**Built** (`static/ui/reading.js`, `reading.css`)
+- Page or Text view, sentence actions, listening focus, Continue on Home, suggestions one at a time.
+- One page per assistant with its permissions, what it added, and Pause (`grant_pauses`, migration 5).
+
+**Joining the two features**
+- An answer (`kind='answer'`) never enters the suggestion queue. It stays with its note, and Text view shows it there too.
+- The assistant page names answers as answers, and its View button opens the note they belong to.
+- `highlightStickyNoteCard` still looked for the old card design, so a link to a note only opened the page. It now opens
+  the note, or the suggestion panel when the note is still waiting for a decision.
+
+**Also fixed**
+- Sentence quotes follow reading order; some Arabic files store the full stop before the words. Saved quotes keep the
+  stored order, because notes are matched on it.
+- Player messages follow the interface language, and pausing before the sound begins is no longer shown as an error.
+
+**Known**
+- The built-in Arabic sample stores "والاستماع" as two damaged words. Changing how words are split would move existing
+  notes, so it was left alone.
