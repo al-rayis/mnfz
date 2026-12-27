@@ -5,23 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mnfz: next reading experience (prototype)</title>
 <style>
-:root { --desk:#e9e7e2; --bg:#faf9f6; --paper:#fff; --ink:#23211d; --sub:#6a655c; --line:#dedad1; --accent:#a3342b; --accent-ink:#fff; --mark:#f7dfa0; --assist:#cfe0ee; --assist-line:#3f6f95; --say:#f3c9b8;
-  --ui:"Thmanyah Sans UI","Segoe UI",system-ui,sans-serif; --serif:"Thmanyah Serif Text UI","Iowan Old Style","Palatino","Noto Naskh Arabic",serif; }
-[data-theme=warm] { --desk:#ddd1ba; --bg:#f6eddb; --paper:#fbf4e4; --ink:#352b1d; --sub:#75664c; --line:#e0d2b6; --mark:#f0d183; --assist:#cddbdc; --say:#eebf9f; }
-[data-theme=dark] { --desk:#0e0e0d; --bg:#191816; --paper:#211f1c; --ink:#ebe6dc; --sub:#a59e91; --line:#38352f; --accent:#e58a7c; --accent-ink:#2a0f0b; --mark:#665220; --assist:#27404f; --assist-line:#8fbbd9; --say:#6b3a2c; }
+:root { --desk:#E5E2DC; --bg:#F6F5F1; --paper:#FFFEFA; --ink:#1F1F1F; --sub:#5b5f5d; --line:#E0DDD5; --accent:#0B57D0; --accent-ink:#fff; --soft:#D3E3FD; --on-soft:#041E49; --mark:#FBE8AE; --assist:#E6ECF5; --assist-line:#0B57D0; --say:#B9D2FB;
+  --bot-ink:#1b2f5b; --bot-wave:#8ab4f8; --bot-body:#fff; --ui:"Thmanyah Sans UI","Segoe UI",system-ui,sans-serif; --serif:"Thmanyah Serif Text UI","Noto Naskh Arabic",Georgia,serif; }
+[data-theme=warm] { --desk:#E0D3B6; --bg:#EFE6D2; --paper:#FBF5E6; --ink:#2f281c; --sub:#695d46; --line:#DDD0B0; --mark:#F3D88A; --assist:#dfe4e4; }
+[data-theme=dark] { --desk:#0b0b0c; --bg:#131314; --paper:#1E1F20; --ink:#E3E3E3; --sub:#a9adab; --line:#3A3B3D; --accent:#8AB4F8; --accent-ink:#041E49; --soft:#1B3A6B; --on-soft:#E8F0FE; --mark:#5b4a1c; --assist:#283141; --assist-line:#8AB4F8; --say:#2b569b; --bot-ink:#dbe7ff; --bot-body:#1E1F20; }
 * { box-sizing:border-box; }
 body { margin:0; min-height:100vh; background:var(--desk); color:var(--ink); font:14px/20px var(--ui); }
 html[lang=ar] body { font-size:15px; line-height:24px; }
 button, input, textarea { font:inherit; color:inherit; }
-button { cursor:pointer; min-height:44px; border:0; background:none; border-radius:8px; padding:0 12px; }
+button { cursor:pointer; min-height:44px; border:0; background:none; border-radius:22px; padding:0 14px; }
 :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
 /* Prototype controls, deliberately apart from the app */
 .ctl { display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; padding:12px 20px; }
 .ctl strong { margin-inline-end:auto; }
-.seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; background:var(--bg); }
+.seg { display:inline-flex; border:1px solid var(--line); border-radius:22px; background:var(--bg); }
 .seg button { min-height:38px; }
-.seg [aria-pressed=true] { background:var(--ink); color:var(--bg); }
+.seg [aria-pressed=true] { background:var(--soft); color:var(--on-soft); font-weight:600; }
 
 .stage { display:grid; grid-template-columns:minmax(0,auto) minmax(240px,320px); justify-content:center; gap:36px; padding:8px 20px 40px; align-items:start; }
 .app { position:relative; overflow:hidden; background:var(--bg); border:1px solid var(--line); display:flex; flex-direction:column; height:min(780px, calc(100vh - 100px)); min-height:560px; }
@@ -44,24 +44,21 @@ button { cursor:pointer; min-height:44px; border:0; background:none; border-radi
 .sub { color:var(--sub); }
 
 /* Home */
-.home { max-width:560px; margin:0 auto; padding:28px 20px 32px; }
-.brand { font:600 20px/28px var(--ui); }
-.resume { margin:28px 0 32px; }
-.resume h1 { font:600 28px/36px var(--serif); margin:4px 0 6px; text-wrap:balance; }
-html[lang=ar] .resume h1 { line-height:44px; }
-.track { height:3px; background:var(--line); margin:16px 0; } .track i { display:block; height:100%; width:30%; background:var(--accent); }
-.last { border-inline-start:3px solid var(--mark); padding-inline-start:12px; margin:0 0 20px; font-family:var(--serif); font-size:17px; line-height:27px; }
+.home { width:min(640px,100%); min-height:100%; margin:0 auto; padding:24px 16px 8vh; display:flex; flex-direction:column; justify-content:center; gap:14px; }
+.logo { height:34px; width:auto; display:block; margin-inline-end:auto; } [data-theme=dark] .logo.l, html:not([data-theme=dark]) .logo.d { display:none; }
+.intro { display:flex; flex-direction:column; align-items:center; gap:8px; text-align:center; } .intro h1 { margin:0; font:600 28px/36px var(--ui); } html[lang=ar] .intro h1 { line-height:44px; }
 .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-.box { display:flex; align-items:center; gap:4px; background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:4px; }
-.box input { flex:1; min-width:0; border:0; background:none; min-height:44px; padding:0 10px; font-size:16px; outline:none; }
-.box:focus-within { border-color:var(--accent); }
-.books { margin-top:28px; } .books button { display:flex; width:100%; justify-content:space-between; gap:12px; align-items:center; text-align:start; padding:0; border-top:1px solid var(--line); border-radius:0; min-height:52px; }
+.box { background:var(--paper); border:1px solid var(--line); border-radius:24px; padding:16px; box-shadow:0 2px 5px rgb(45 35 22 / 7%); }
+.box input { width:100%; border:0; background:none; min-height:28px; padding:0; margin-bottom:10px; font-size:16px; outline:none; }
+.box:focus-within { border-color:var(--accent); } .box .send { margin-inline-start:auto; background:var(--accent); color:var(--accent-ink); border-radius:50%; }
+.resume { border-top:1px solid var(--line); margin-top:14px; padding-top:18px; } .resume h2 { font:600 18px/26px var(--ui); margin:0; }
+.last { border-inline-start:3px solid var(--accent); padding-inline-start:12px; margin:12px 0 16px; font:17px/27px var(--serif); } html[lang=ar] .last { line-height:32px; }
 
 /* Reader */
 .sheet { background:var(--paper); margin:16px auto; border:1px solid var(--line); }
 .page-view { width:min(620px, calc(100% - 24px)); padding:9% 10%; font:15px/22px var(--serif); text-align:justify; }
 .phone .page-view { font-size:8.6px; line-height:12.6px; }
-.page-view h3 { font-size:1.5em; line-height:1.3; margin:0 0 1em; text-align:start; }
+.page-view h3, .text-view h3 { font-family:var(--ui); } .page-view h3 { font-size:1.5em; line-height:1.3; margin:0 0 1em; text-align:start; }
 .text-view { max-width:64ch; margin:0 auto; padding:28px 22px 120px; font-family:var(--serif); }
 .text-view h3 { font-size:1.35em; line-height:1.35; margin:0 0 .8em; }
 .text-view p, .page-view p { margin:0 0 1em; }
@@ -77,7 +74,7 @@ html[lang=ar] .resume h1 { line-height:44px; }
 .page-view .noted { display:none; }
 
 .dock { border-top:1px solid var(--line); background:var(--bg); padding:4px 8px calc(4px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:4px; }
-.dock .play { width:48px; min-height:48px; border-radius:50%; background:var(--ink); color:var(--bg); }
+.dock .play { width:48px; min-height:48px; border-radius:50%; background:var(--accent); color:var(--accent-ink); }
 .dock .pos { flex:1; text-align:center; color:var(--sub); font-variant-numeric:tabular-nums; }
 .dock .sugg { color:var(--assist-line); font-weight:600; }
 
@@ -117,14 +114,14 @@ textarea { width:100%; min-height:88px; background:var(--paper); border:1px soli
 <script>
 'use strict';
 const T = {
-  en: { proto:'Mnfz prototype, sample data', home:'Home', read:'Read', assistant:'Assistant', phone:'Phone', desk:'Desktop', light:'Light', warm:'Warm', dark:'Dark',
-    book:'On Attentive Reading', pageOf:'Page 7 of 24', left:'about 9 minutes left in this chapter', cont:'Continue', listen:'Listen', lastTime:'You stopped after this sentence:', ask:'Ask about this book', recent:'Recent', upload:'Upload PDF',
+  en: { proto:'Mnfz prototype, sample data', heading:'What are you reading?', home:'Home', read:'Read', assistant:'Assistant', phone:'Phone', desk:'Desktop', light:'Light', warm:'Warm', dark:'Dark',
+    book:'On Attentive Reading', pageOf:'Page 7 of 24', left:'about 9 minutes left in this chapter', cont:'Continue', listen:'Listen', lastTime:'You stopped after this sentence:', ask:'Ask Mnfz about a book…', recent:'Recent', upload:'Upload PDF',
     b2:'Notes on City Data', b3:'Introduction to Logic', p:'page', page:'Page', text:'Text', suggestions:'suggestions', none:'No suggestions', aa:'Reading comfort', size:'Text size', space:'Line spacing', highlight:'Highlight', unmark:'Unmark', note:'Note', askS:'Ask', from:'Listen',
     answerHead:'Answer from this page', answer:['The writer says slowing down is a choice about attention, not speed.','Marking one sentence per page works because it forces you to choose.'], saveNote:'Save as note', close:'Close', saved:'Saved to your account', undo:'Undo',
     reviewHead:'Suggestion', of:'of', by:'Study helper', why1:'Key claim of the section. Do you agree with it?', why2:'This explains how to apply the idea.', keep:'Keep', edit:'Edit', dismiss:'Dismiss', done:'All reviewed. Kept suggestions are now your notes.', kept:'Kept as your note', gone:'Dismissed', yourNote:'Write a note',
     agentLine:'Connected. Access ends in 6 days.', can:'It can', cans:['Read On Attentive Reading','Suggest up to 3 marks per page'], cannot:'It cannot', cants:['See your private notes','Change or delete anything of yours'], activity:'What it did', paused:'Paused. It cannot read or suggest.', pause:'Pause', resume:'Resume', removeAll:'Remove its suggestions', disconnect:'Disconnect', acts:['Suggested a mark on page 7','Suggested a mark on page 7','Read pages 6 to 8'], view:'View', waiting:'Waiting', statusK:'Kept', statusD:'Dismissed', removed:'Suggestions removed', off:'Disconnected', offLine:'Not connected. Your kept notes stay.', reconnect:'Connect again' },
-  ar: { proto:'نموذج أولي لمنفذ، ببيانات تجريبية', home:'الرئيسية', read:'القراءة', assistant:'المساعد', phone:'هاتف', desk:'حاسوب', light:'فاتح', warm:'دافئ', dark:'داكن',
-    book:'في القراءة المتأنية', pageOf:'صفحة 7 من 24', left:'بقي نحو 9 دقائق في هذا الفصل', cont:'متابعة', listen:'استماع', lastTime:'توقفت بعد هذه الجملة:', ask:'اسأل عن هذا الكتاب', recent:'الأخيرة', upload:'رفع PDF',
+  ar: { proto:'نموذج أولي لمنفذ، ببيانات تجريبية', heading:'ماذا تقرأ الآن؟', home:'الرئيسية', read:'القراءة', assistant:'المساعد', phone:'هاتف', desk:'حاسوب', light:'فاتح', warm:'دافئ', dark:'داكن',
+    book:'في القراءة المتأنية', pageOf:'صفحة 7 من 24', left:'بقي نحو 9 دقائق في هذا الفصل', cont:'متابعة', listen:'استماع', lastTime:'توقفت بعد هذه الجملة:', ask:'اسأل منفذ عن كتاب…', recent:'الأخيرة', upload:'رفع PDF',
     b2:'ملاحظات عن بيانات المدن', b3:'مدخل إلى المنطق', p:'صفحة', page:'صفحة', text:'نص', suggestions:'اقتراحات', none:'لا اقتراحات', aa:'راحة القراءة', size:'حجم النص', space:'تباعد الأسطر', highlight:'تظليل', unmark:'إزالة', note:'ملاحظة', askS:'اسأل', from:'استمع',
     answerHead:'إجابة من هذه الصفحة', answer:['يرى الكاتب أن التمهّل اختيار يخص الانتباه لا السرعة.','وتحديد جملة واحدة في كل صفحة ينجح لأنه يجبرك على الاختيار.'], saveNote:'حفظ كملاحظة', close:'إغلاق', saved:'حُفظ في حسابك', undo:'تراجع',
     reviewHead:'اقتراح', of:'من', by:'مساعد الدراسة', why1:'الفكرة الرئيسية في هذا القسم. هل توافق عليها؟', why2:'هنا شرح لطريقة تطبيق الفكرة.', keep:'احتفاظ', edit:'تعديل', dismiss:'تجاهل', done:'انتهت المراجعة. ما احتفظت به أصبح من ملاحظاتك.', kept:'أصبح من ملاحظاتك', gone:'تم التجاهل', yourNote:'اكتب ملاحظة',
@@ -137,10 +134,10 @@ const TEXT = {
     'جرّب أن تختار جملة واحدة في كل صفحة وتحددها وحدها.', 'هذا القيد يدفعك إلى تحديد ما تقوله الصفحة فعلًا.', 'ولاحقًا تُقرأ الجمل المحددة كأنها نسخة قصيرة من الكتاب.'],
 };
 const WHY = {
-  en: { home:['Home starts from your book', [['Continue first','Today Home opens on an empty box. Returning readers mostly want their page back.'],['Remind, then resume','The last sentence you read brings the context back in seconds.'],['Asking stays, one step lower','The box names the book it will answer from.']], 'Press Continue.'],
+  en: { home:['Your Home, plus Continue', [['Nothing moves','Logo, Signal-Bot, the box and the blue buttons stay as they are.'],['Continue sits below','Returning readers get their book back in one tap.'],['The last sentence','It brings the context back in seconds. New readers do not see this part.']], 'Press Continue.'],
     read:['Reading comes first', [['Page or Text','On a phone, a full PDF page is tiny. Text view reflows it at a comfortable size; Page stays one tap away.'],['Tap a sentence, act on it','Listen, highlight, note and ask appear together, so the round tool button can go.'],['Listening dims the rest','Only the spoken sentence stays at full strength.'],['Suggestions wait in one place','A count in the bar replaces cards beside the text. Review them one at a time, with undo.']], 'Tap a sentence, press play, then open the suggestions.'],
     assistant:['An assistant you can check', [['Plain permissions','What it can and cannot do, in two short lists.'],['A visible history','Every action is listed and opens its passage.'],['Pause before disconnect','Stop it for now without setting it up again.']], 'Press View on a suggestion, or Pause.'], tryIt:'Try it' },
-  ar: { home:['الرئيسية تبدأ من كتابك', [['المتابعة أولًا','تفتح الرئيسية اليوم على مربع فارغ، بينما يريد القارئ العائد صفحته غالبًا.'],['تذكير ثم متابعة','آخر جملة قرأتها تعيد إليك السياق في ثوانٍ.'],['السؤال باقٍ في خطوة تالية','يذكر المربع الكتاب الذي سيجيب منه.']], 'اضغط «متابعة».'],
+  ar: { home:['رئيسيتك نفسها، مع المتابعة', [['لا شيء يتغير مكانه','الشعار والروبوت والمربع والأزرار الزرقاء كما هي.'],['المتابعة في الأسفل','يعود القارئ إلى كتابه بلمسة واحدة.'],['آخر جملة','تعيد السياق في ثوانٍ، ولا تظهر للقارئ الجديد.']], 'اضغط «متابعة».'],
     read:['القراءة أولًا', [['صفحة أو نص','صفحة PDF كاملة صغيرة جدًا على الهاتف. عرض النص يعيد ترتيبها بحجم مريح، والصفحة على بُعد لمسة.'],['المس جملة ثم اختر','الاستماع والتظليل والملاحظة والسؤال معًا، فلا حاجة إلى زر الأدوات الدائري.'],['الاستماع يخفت ما حوله','تبقى الجملة المقروءة وحدها بكامل وضوحها.'],['الاقتراحات في مكان واحد','عدد في الشريط بدل البطاقات بجانب النص، وتراجعها واحدًا واحدًا مع إمكان التراجع.']], 'المس جملة، ثم شغّل الصوت، ثم افتح الاقتراحات.'],
     assistant:['مساعد يمكنك التحقق منه', [['صلاحيات واضحة','ما يستطيعه وما لا يستطيعه في قائمتين قصيرتين.'],['سجل ظاهر','كل فعل مدوّن ويفتح موضعه في الكتاب.'],['إيقاف مؤقت قبل القطع','أوقفه الآن دون إعادة الربط لاحقًا.']], 'اضغط «عرض» عند اقتراح، أو «إيقاف مؤقت».'], tryIt:'جرّب' },
 };
@@ -164,13 +161,13 @@ function sentences() {
     return `<span class="${cls}" data-s="${i}" role="button" tabindex="0">${body}</span>${S.notes[i] ? `<span class="noted">${esc(S.notes[i])}</span>` : ''} `;
   });
 }
+const BOT = `<svg class="mnfz-bot-svg" width="48" height="52" viewBox="0 0 54 52" aria-hidden="true"><g class="bot-waves" transform="translate(12.0, 1.2) rotate(45 24 14)"><path class="bot-wave bot-w3" d="M 11.5 6.8 Q 24 1.5 36.5 6.8" fill="none" stroke="var(--bot-wave)" stroke-width="2.3" stroke-linecap="round"/><path class="bot-wave bot-w2" d="M 14.5 11.2 Q 24 6.8 33.5 11.2" fill="none" stroke="var(--bot-wave)" stroke-width="2.4" stroke-linecap="round"/><path class="bot-wave bot-w1" d="M 17.5 15.6 Q 24 12.2 30.5 15.6" fill="none" stroke="var(--bot-wave)" stroke-width="2.5" stroke-linecap="round"/></g><g class="bot-ant-l"><line x1="19.5" y1="26" x2="14.5" y2="20" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="14.2" cy="19.4" r="2.3" fill="var(--bot-wave)"/></g><g class="bot-ant-r"><line x1="28.5" y1="26" x2="33.5" y2="18.2" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="33.8" cy="17.6" r="2.4" fill="var(--bot-wave)"/></g><rect x="8.5" y="25.5" width="31" height="22.5" rx="6.5" fill="var(--bot-body)" stroke="var(--bot-ink)" stroke-width="2.4"/><rect x="11.5" y="28" width="25" height="4.2" rx="2.1" fill="rgba(255,255,255,0.52)"/><g class="bot-eye-group"><circle cx="18.2" cy="34.2" r="2.1" fill="var(--bot-ink)"/><circle cx="29.8" cy="34.2" r="2.1" fill="var(--bot-ink)"/></g><path d="M 16.4 39.2 Q 24 45.2 31.6 39.2" fill="none" stroke="var(--bot-ink)" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 function home() {
-  return `<div class="bar"><span class="title brand">${S.lang === 'ar' ? 'منفذ' : 'Mnfz'}</span>${icon('up', t('upload'), 'noop')}${icon('who', t('assistant'), 'agent')}</div>
-  <div class="scroll"><div class="home"><div class="resume"><span class="sub">${t('pageOf')}</span><h1>${t('book')}</h1><span class="sub">${t('left')}</span><div class="track"><i></i></div>
-  <p class="sub" style="margin:0 0 6px">${t('lastTime')}</p><p class="last">${esc(TEXT[S.lang][0])}</p>
-  <div class="row"><button class="primary" data-act="continue">${t('cont')}</button><button class="quiet" data-act="listenHome">${t('listen')}</button></div></div>
-  <form class="box" data-form="ask"><input aria-label="${t('ask')}" placeholder="${t('ask')}">${icon('send', t('askS'), 'askHome')}</form>
-  <div class="books"><p class="sub">${t('recent')}</p>${[['b2', 41], ['b3', 3]].map(([b, p]) => `<button data-act="continue"><span>${t(b)}</span><span class="sub">${t('p')} ${p}</span></button>`).join('')}</div></div></div>`;
+  return `<div class="bar"><img class="logo l" src="../../static/mnfz-logo.png" alt="Mnfz"><img class="logo d" src="../../static/mnfz-logo-dark.png" alt="Mnfz">${icon('who', t('assistant'), 'agent')}</div>
+  <div class="scroll"><div class="home"><div class="intro">${BOT}<h1>${t('heading')}</h1></div>
+  <form class="box" data-form="ask"><input aria-label="${t('ask')}" placeholder="${t('ask')}"><div class="row"><button type="button" class="primary" data-act="noop">${t('upload')}</button><button type="button" class="quiet" data-act="noop">${t('recent')}</button>${icon('send', t('askS'), 'askHome', 'send')}</div></form>
+  <section class="resume"><h2>${t('book')}</h2><span class="sub">${t('pageOf')}</span><p class="last"><span class="sub" style="display:block;font:13px/20px var(--ui)">${t('lastTime')}</span>${esc(TEXT[S.lang][0])}</p>
+  <div class="row"><button class="primary" data-act="continue">${t('cont')}</button><button class="quiet" data-act="listenHome">${t('listen')}</button></div></section></div></div>`;
 }
 function panel() {
   if (S.panel === 'act') return `<div class="panel"><p class="quote">${esc(TEXT[S.lang][S.sel])}</p><div class="acts"><button data-act="listenS">${t('from')}</button><button data-act="mark">${S.marks.has(S.sel) ? t('unmark') : t('highlight')}</button><button data-act="write">${t('note')}</button><button data-act="askS">${t('askS')}</button></div></div>`;
