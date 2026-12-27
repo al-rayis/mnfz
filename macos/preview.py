@@ -23,7 +23,7 @@ preview.get("/assets/{filename}")(serve_static_asset)
 
 @preview.get("/")
 def online():
-    return RedirectResponse("https://mnfz.tech/")
+    return RedirectResponse("https://mnfz.app/")
 
 
 if __name__ == "__main__":

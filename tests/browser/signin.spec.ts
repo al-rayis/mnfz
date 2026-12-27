@@ -11,7 +11,7 @@ async function google(page: Page, sub: string, seen: URL[]) {
   });
 }
 
-test('sign in with Google, stay signed in, refuse a replay, sign out', async ({ page }, info) => {
+test('sign in with Google, stay signed in, refuse a replay, sign out', async ({ page, baseURL }, info) => {
   const seen: URL[] = [];
   const sub = `google-${info.project.name}-${Date.now()}`;
   const errors = await prepare(page);
@@ -21,7 +21,7 @@ test('sign in with Google, stay signed in, refuse a replay, sign out', async ({ 
   await expect.poll(async () => (await page.request.get('/auth/me')).status(), { timeout: 20000 }).toBe(200);
   expect((await (await page.request.get('/auth/me')).json()).user.email).toBe(`${sub}@example.test`);
   expect(seen[0].searchParams.get('response_type')).toBe('id_token');
-  expect(seen[0].searchParams.get('redirect_uri')).toBe('http://127.0.0.1:8765');
+  expect(seen[0].searchParams.get('redirect_uri')).toBe(baseURL);
   await expect.poll(() => page.evaluate(() => (window as any).eval('isSignedIn()'))).toBeTruthy();
   expect(page.url()).not.toContain('id_token');
   await page.reload();

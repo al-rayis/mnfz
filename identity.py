@@ -231,7 +231,7 @@ def issue_tokens(grant_id: str) -> dict:
         return _mint(conn, grant_id, grant["expires_at"])
 
 
-def refresh(refresh_token: str, audience: str = "") -> dict:
+def refresh(refresh_token: str, audiences=()) -> dict:
     now = time.time()
     with write_tx() as conn:
         row = conn.execute("SELECT * FROM grant_tokens WHERE digest=? AND kind='refresh'",
@@ -243,7 +243,7 @@ def refresh(refresh_token: str, audience: str = "") -> dict:
         if replayed:  # someone else holds this family: end it
             conn.execute("UPDATE agent_grants SET revoked_at=? WHERE id=?", (now, row["grant_id"]))
         elif (grant and not grant["revoked_at"] and grant["expires_at"] > now
-              and (not audience or audience == grant["audience"])):
+              and (not audiences or grant["audience"] in audiences)):
             conn.execute("UPDATE grant_tokens SET used_at=? WHERE digest=?", (now, row["digest"]))
             conn.execute("DELETE FROM grant_tokens WHERE grant_id=? AND kind='access'", (grant["id"],))
             return _mint(conn, grant["id"], grant["expires_at"])

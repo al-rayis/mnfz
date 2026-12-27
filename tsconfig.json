@@ -7,6 +7,7 @@
 		"types": ["./worker-configuration.d.ts"],
 		"strict": true,
 		"noEmit": true,
+		"allowImportingTsExtensions": true,
 		"skipLibCheck": true
 	},
 	"include": ["worker/**/*.ts"]

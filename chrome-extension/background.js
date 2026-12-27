@@ -1,10 +1,10 @@
 /* Mnfz Chrome Extension — Manifest V3 Background Service Worker
- * Proxies /synthesize and /voices calls to Mnfz Cloud (https://mnfz.tech) or
+ * Proxies /synthesize and /voices calls to Mnfz Cloud (https://mnfz.app) or
  * Local Mnfz Desktop (http://127.0.0.1:8001) so strict page CSP/CORS never blocks audio.
  */
 
 const DEFAULT_SETTINGS = {
-  serverBase: "https://mnfz.tech",
+  serverBase: "https://mnfz.app",
   enVoice: "en_US-lessac-medium",
   enEngine: "piper",
   arVoice: "ar_JO-kareem-medium",
@@ -15,8 +15,9 @@ const DEFAULT_SETTINGS = {
 
 function sanitizeBaseUrl(url) {
   const clean = String(url || DEFAULT_SETTINGS.serverBase).trim().replace(/\/+$/, "");
+  // A saved mnfz.tech (the former address) falls through to the default below.
   if (
-    clean === "https://mnfz.tech" ||
+    clean === "https://mnfz.app" ||
     /^http:\/\/(127\.0\.0\.1|localhost)(:\d{2,5})?$/.test(clean)
   ) {
     return clean;

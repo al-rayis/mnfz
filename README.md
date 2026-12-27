@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://mnfz.tech"><img src="https://img.shields.io/badge/Live%20App-mnfz.tech-0B57D0?style=flat-square&logo=cloudflare&logoColor=white" alt="Live App: mnfz.tech"></a>
+  <a href="https://mnfz.app"><img src="https://img.shields.io/badge/Live%20App-mnfz.app-0B57D0?style=flat-square&logo=cloudflare&logoColor=white" alt="Live App: mnfz.app"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0B57D0.svg?style=flat-square" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11 | 3.12">
   <img src="https://img.shields.io/badge/FastAPI-Backend-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
@@ -23,7 +23,7 @@
 </p>
 
 <p align="center">
-  <strong>Live Deployment:</strong> <a href="https://mnfz.tech">mnfz.tech</a> · <a href="https://al-rayis--mnfz.us-east.modal.run">Modal Origin</a>
+  <strong>Live Deployment:</strong> <a href="https://mnfz.app">mnfz.app</a> · <a href="https://al-rayis--mnfz.us-east.modal.run">Modal Origin</a>
 </p>
 
 ---
@@ -86,7 +86,7 @@ Manage multiple saved local voice profiles, tune prosody and EQ, direct scripts 
 | **Zero-Shot Voice Cloning** | **Qwen3-TTS 12Hz 0.6B Base** — runs locally via **Apple MLX (`mlx-audio`, 4-bit)** on Apple Silicon Metal GPU, or in the cloud via **PyTorch + `qwen-tts` (`bfloat16`)** on serverless **NVIDIA L4** CUDA GPUs |
 | **Audio DSP & Mastering** | **FFmpeg**, **SoX**, `soundfile`, `numpy` — leading-sibilant cleanup, pitch/speed shaping, warmth/clarity EQ, and 48 kHz `-16 LUFS` MP3/WAV mastering |
 | **Cloud & Serverless GPU** | **Modal** (`modal_app.py`) — decoupled CPU web container (`@modal.asgi_app()`) + scale-to-zero NVIDIA L4 GPU class (`Qwen3TTSWorker`) + persistent `modal.Volume` |
-| **Edge Routing & Custom Domain** | **Cloudflare Workers** (`worker/modal_proxy.ts` + `wrangler.modal.jsonc`) providing free HTTPS custom domain routing for `https://mnfz.tech` and `https://www.mnfz.tech` |
+| **Edge Routing & Custom Domain** | **Cloudflare Workers** (`worker/modal_proxy.ts` + `wrangler.modal.jsonc`) providing free HTTPS custom domain routing for `https://mnfz.app` and `https://www.mnfz.app` |
 
 ---
 
@@ -94,7 +94,7 @@ Manage multiple saved local voice profiles, tune prosody and EQ, direct scripts 
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  Cloudflare Edge Worker (worker/modal_proxy.ts — https://mnfz.tech)      │
+│  Cloudflare Edge Worker (worker/modal_proxy.ts — https://mnfz.app)      │
 │  • Free HTTPS & DNS proxy forwarding requests to Modal ASGI origin       │
 └───────────────────────────────┬──────────────────────────────────────────┘
                                 │ HTTPS
@@ -142,7 +142,7 @@ Mnfz is deployed in production on **Modal** with a split CPU/GPU serverless arch
    - Receives reference audio bytes + text + studio DSP parameters from `web`, synthesizes the cloned speech on CUDA, applies FFmpeg post-processing, and returns mastered WAV/MP3 audio.
    - Scales down to zero GPUs after 2 minutes idle (`scaledown_window=120`), fitting comfortably inside Modal's free `$30/month` Starter tier credits.
 3. **Custom Domain Proxy (`worker/modal_proxy.ts` + `wrangler.modal.jsonc`):**
-   - A lightweight Cloudflare Worker proxies `https://mnfz.tech` and `https://www.mnfz.tech` to the Modal ASGI endpoint (`al-rayis--mnfz.us-east.modal.run`) with automatic TLS and zero extra monthly cost.
+   - A lightweight Cloudflare Worker proxies `https://mnfz.app` and `https://www.mnfz.app` to the Modal ASGI endpoint (`al-rayis--mnfz.us-east.modal.run`) with automatic TLS and zero extra monthly cost.
 
 ### Deploy Your Own Instance
 
@@ -203,7 +203,7 @@ python -m unittest discover -s tests
 
 ## Connecting an assistant
 
-One entry, "Connect an Assistant" (ربط مساعد). Assistants use OAuth over MCP (`https://mnfz.tech/mcp`), private device
+One entry, "Connect an Assistant" (ربط مساعد). Assistants use OAuth over MCP (`https://mnfz.app/mcp`), private device
 pairing over HTTP, a browser session, or a text brief you copy and import. The reader picks the books and permissions,
 assistant marks are suggestions until verified, and access can be removed at any time. Addresses never contain a secret.
 

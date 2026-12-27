@@ -14,7 +14,8 @@ import urllib.error
 import urllib.request
 import uuid
 
-BASE = (os.environ.get("MNFZ_BASE_URL") or "https://mnfz.tech").rstrip("/")
+BASE = (os.environ.get("MNFZ_BASE_URL") or "https://mnfz.app").rstrip("/")
+KNOWN = {BASE, "https://mnfz.tech"} if BASE == "https://mnfz.app" else {BASE}  # a connection made at the former address still works
 STORE = pathlib.Path(os.environ.get("MNFZ_CONNECTION_FILE") or pathlib.Path.home() / ".config/mnfz/connection.json")
 SCOPES = ["books:read", "notes:read", "annotations:suggest", "mnjm:read", "mnjm:suggest"]
 
@@ -73,7 +74,7 @@ def finish() -> None:
 
 def call(name: str, arguments: dict) -> None:
     saved = _load()
-    if saved.get("base") != BASE or not saved.get("access_token"):
+    if saved.get("base") not in KNOWN or not saved.get("access_token"):
         _show({"error": "Not connected. Run: mnfz_tool.py pair"}, 2)
     status, data = _post(f"/api/agent/tools/{name}", arguments, saved["access_token"])
     if status == 401:  # one rotation, then ask the reader to reconnect

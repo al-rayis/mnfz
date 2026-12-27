@@ -1,4 +1,4 @@
-"""Modal deployment entrypoint for Mnfz (https://mnfz.tech).
+"""Modal deployment entrypoint for Mnfz (https://mnfz.app).
 
 Deploy with:
     modal deploy modal_app.py
@@ -15,7 +15,7 @@ import os
 import modal
 
 # Bump BUILD_ID to force Modal to roll new containers when only mounted files change.
-BUILD_ID = "2026-12-26-calm-reader-r1"
+BUILD_ID = "2026-12-27-mnfz-app-domain-r2"
 RELEASE = "https://github.com/al-rayis/mnfz/releases/download/desktop-v1.0.0-preview.1"
 APP_DIR = "/app"
 DATA_DIR = "/data"

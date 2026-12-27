@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Mnfz — Read Aloud Any Webpage (EN & AR)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Listen to any webpage or selected text in English and Arabic using Mnfz with synchronized paragraph highlighting and a calm Material 3 floating player.",
   "permissions": [
     "activeTab",
@@ -10,6 +10,7 @@
     "scripting"
   ],
   "host_permissions": [
+    "https://mnfz.app/*",
     "https://mnfz.tech/*",
     "http://127.0.0.1/*",
     "http://localhost/*"

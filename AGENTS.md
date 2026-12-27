@@ -7,7 +7,7 @@ This document gives any AI coding agent (or developer) full context to continue 
 ## 1. Project Snapshot
 
 - **Product:** **Mnfz** — Paper-like bilingual (English LTR & Arabic RTL) PDF-to-speech audiobook reader with synchronized word-level highlighting, red highlighting pen + margin sticky notes, and zero-shot voice cloning.
-- **Live Production URL:** https://mnfz.tech (Cloudflare Worker proxy → Modal ASGI origin `https://al-rayis--mnfz.us-east.modal.run`)
+- **Live Production URL:** https://mnfz.app since 27 Dec 2026, before that https://mnfz.tech (Cloudflare Worker proxy → Modal ASGI origin `https://al-rayis--mnfz.us-east.modal.run`)
 - **GitHub Repository:** https://github.com/al-rayis/mnfz
 - **Local Directory:** `/Users/rayis/SimpleTTS`
 - **Git Remotes & Branch:**
@@ -30,8 +30,8 @@ This document gives any AI coding agent (or developer) full context to continue 
 | `synth_pipeline.py` | Multi-threaded lookahead TTS scheduler with cancellation & timeouts (`SYNTH_TIMEOUT_SECONDS`). |
 | `tinyvoca_voice.py` | Offline Arabic MSA TTS (TinyVoca v2.1 ONNX + CATT diacritizer). |
 | `modal_app.py` | Modal cloud deployment: CPU `web` (`@modal.asgi_app()`, 2 vCPU / 2 GB RAM, persistent `modal.Volume("mnfz-data")` at `/data`, `mnfz-secrets`) + scale-to-zero GPU `Qwen3TTSWorker` (`gpu=["L4", "A10G", "L40S", "T4"]`, `scaledown_window=300`). |
-| `worker/modal_proxy.ts` | Cloudflare Worker proxying `mnfz.tech` → Modal origin and 301-redirecting `www.mnfz.tech` → `https://mnfz.tech`. |
-| `wrangler.modal.jsonc` | Wrangler config binding `mnfz.tech` and `www.mnfz.tech` custom domains to `mnfz-proxy`. |
+| `worker/modal_proxy.ts` | Cloudflare Worker proxying `mnfz.app` and `mnfz.tech` → Modal origin and 301-redirecting each `www.` to its apex. |
+| `wrangler.modal.jsonc` | Wrangler config binding the mnfz.app and mnfz.tech custom domains (with www) to `mnfz-proxy`. |
 | `static/` | Brand assets: `mnfz-logo.png`, `mnfz-logo-dark.png`, plus layered animated-wave assets (`mnfz-logo-text-{light,dark}.png`, `mnfz-logo-wave{1,2,3}-{light,dark}.png`). |
 | `tests/` | Python unit tests (`python -m unittest discover -s tests`). |
 
@@ -105,7 +105,8 @@ B=~/mnfz-backups/predeploy-$(date +%Y%m%d-%H%M%S); umask 077; mkdir -p $B
 Rehearse on a copy: `python -m migrations migrate <copy.db>`. Migrations are additive and leave `<db>.pre-vN.bak`.
 
 ### Rollback
-- Code: `/opt/homebrew/bin/modal app rollback mnfz <version>`. Version 72 (commit `a419b91`) is the last one before the
+- Code: `modal app rollback` is **not available on the current Modal plan** (tried 27 Dec 2026). Check out the earlier commit in a
+  clean worktree, bump `BUILD_ID` and deploy it. Version 72 (commit `a419b91`) is the last one before the
   redesign. Older code restores secret links and deletes the oldest PDF past 25 books, so prefer a fix forward.
 - Switches, without new code (add to the `mnfz-secrets` secret and redeploy): `MNFZ_FEATURE_SUGGEST=0` pauses
   assistant writes, `MNFZ_FEATURE_MARGINS=0` gives the plain notes list, `MNFZ_FEATURE_FOLLOW=1` enables Follow.
@@ -123,9 +124,15 @@ cd /Users/rayis/SimpleTTS
 
 Verify live deployment:
 ```bash
-curl -sI -A "Mozilla/5.0" https://mnfz.tech/ | head -n 5
-curl -s -A "Mozilla/5.0" https://mnfz.tech/voice-clone/state | head -c 200; echo
+curl -sI -A "Mozilla/5.0" https://mnfz.app/ | head -n 5
+curl -s -A "Mozilla/5.0" https://mnfz.app/voice-clone/state | head -c 200; echo
 ```
+
+### Addresses
+- `mnfz-proxy` serves both mnfz.app and mnfz.tech. It must stay on mnfz.tech: connected assistants, the browser extension and old
+  book links still use that address. `MNFZ_TECH` in `wrangler.modal.jsonc` is `moved` since 27 Dec 2026; `reader` puts the reader back
+  on mnfz.tech. `moved` means (reader links go to mnfz.app, the rest to the `TECH_SITE` Worker). `worker/move_page.ts` carries browser-stored data across.
+- The proxy names the incoming address in `X-Mnfz-Host`. Do not rely on `X-Forwarded-Host`: Modal replaces it.
 
 ### Deploy Cloudflare Worker (Only if `worker/modal_proxy.ts` or `wrangler.modal.jsonc` changes)
 ```bash
