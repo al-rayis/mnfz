@@ -1112,6 +1112,8 @@ Plan: `plans/MNFZ_UX_AND_HARNESS_PLAN.md` (option A for all five decisions). Rel
 **Bug caught before release**
 - Pages were loaded by one rule and released by another, so an idle phone fetched the same page about 13 times a second,
   and every device did while audio played elsewhere. Both now use `wantedPages()`; see the idle test in `budget.spec.ts`.
+- Resume, or a jump during audio, to a far page loaded that page and dropped it at once, so reading began one page late.
+  A page someone asked for by name is now held until it is used (`asked`, `asking` in `reader.js`).
 
 **Bugs fixed that existed before**
 - A 26th saved book silently deleted the oldest one.
