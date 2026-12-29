@@ -46,7 +46,7 @@ const logo = (href) => h(href ? 'a' : 'span', { className: 'tg-logo', href, 'ari
     h('img', { className: 'l', src: MnfzTogether.logos[0], alt: 'Mnfz' }), h('img', { className: 'd', src: MnfzTogether.logos[1], alt: 'Mnfz' }));
 
 function mount(root, source, extras = {}) {
-    const notes = new Map();
+    const notes = new Map(), life = new AbortController();
     let info, people = [], page = 0, data = null, chosen = '', draft = null, state = 'live', first = true, turn = 0;
     const seen = [];                                   // the order people appeared decides their colour
     const colour = (id) => { if (!seen.includes(id)) seen.push(id); return `var(--p${seen.indexOf(id) % 6})`; };
@@ -73,7 +73,7 @@ function mount(root, source, extras = {}) {
     const top = h('header', { className: 'tg-top' }, logo(extras.home), title, faces, tools);
     root.className = 'tg';
     root.replaceChildren(top, h('main', { className: 'tg-main' },
-        h('section', {}, h('div', { className: 'tg-pager' }, prev, label, next), sheet, hint),
+        h('section', {}, h('div', { className: 'tg-pager' }, prev, label, next), sheet, hint, extras.under),
         h('section', { className: 'tg-side' }, h('div', { className: 'tg-sidehead' }, heading, add), live, writer, threads, empty)), say);
 
     function words40(range) { return range && range[1] - range[0] + 1 > MAX_WORDS; }
@@ -96,7 +96,7 @@ function mount(root, source, extras = {}) {
         const x = Math.max(80, Math.min(sheet.clientWidth - 80, end.offsetLeft + end.offsetWidth / 2));
         pop.style.left = x + 'px';
         pop.style.top = Math.min(end.offsetTop + end.offsetHeight, sheet.clientHeight - 56) + 'px';
-    });
+    }, { signal: life.signal });
 
     async function show(n, note = '') {
         if (n < info.first || n > info.last) return;
@@ -286,8 +286,8 @@ function mount(root, source, extras = {}) {
         if (e.target.closest?.('textarea,input,select,dialog') || e.metaKey || e.ctrlKey || e.altKey) return;
         const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
         if (step) show(page + (document.documentElement.dir === 'rtl' ? -step : step));
-    });
-    return { relabel, show };
+    }, { signal: life.signal });
+    return { relabel, show, page: () => page, close: () => life.abort() };
 }
 
 function setLang(code) { document.documentElement.lang = code; document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr'; }
