@@ -138,16 +138,35 @@ test('a page nobody touches or looks at stops asking the server', async ({ brows
   await ana.page.goto('/together#' + id);
   await expect(ana.page.locator('.tg-sheet img')).toBeVisible();
   // replies travel in real time, so the pretend clock moves in steps
-  const pass = async (steps: number, ms: number) => { for (let i = 0; i < steps; i++) { await ana.page.clock.runFor(ms); await new Promise((r) => setTimeout(r, 40)); } };
+  const pass = async (steps: number, ms: number) => { for (let i = 0; i < steps; i++) { await ana.page.clock.runFor(ms); await new Promise((r) => setTimeout(r, 60)); } };
+  const resting = ana.page.getByText('Live updates are resting.');
   await pass(10, 3000);
   expect(asked).toBeGreaterThan(5);
-  await ana.page.clock.fastForward(11 * 60_000);
-  await pass(5, 4000);
-  await expect(ana.page.getByText('Live updates are resting.')).toBeVisible();
-  const quiet = asked;
+
+  // alone: rests after a minute, and moving on the page asks once instead of starting the clock again
+  await pass(12, 5000);
+  await expect(resting).toBeVisible();
+  let quiet = asked;
   await pass(5, 60_000);
   expect(asked).toBe(quiet);
+  await ana.page.mouse.click(5, 300);
+  await pass(6, 5000);
+  expect(asked).toBe(quiet + 1);
   await ana.page.getByRole('button', { name: 'Continue' }).click();
   await expect(ana.page.getByText('Live', { exact: true })).toBeVisible();
-  expect(asked).toBeGreaterThan(quiet);
+
+  // with company: stays live, until nobody has touched it for three minutes
+  const token = (await (await ana.page.request.post(`/api/together/${id}/invite`, { data: { role: 'write' } })).json()).token;
+  const ben = await person(browser, `tg${Date.now()}${n++}`);
+  await ben.page.goto('/together#join=' + token);
+  await expect(ben.page.locator('.tg-sheet img')).toBeVisible();
+  await pass(4, 8000);
+  await ana.page.mouse.click(5, 300);
+  await pass(12, 8000);
+  await expect(resting).toBeHidden();
+  await pass(12, 10_000);
+  await expect(resting).toBeVisible();
+  quiet = asked;
+  await pass(5, 60_000);
+  expect(asked).toBe(quiet);
 });

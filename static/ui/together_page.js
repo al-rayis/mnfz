@@ -35,39 +35,44 @@ const api = async (method, path, body) => {
     return out;
 };
 
-/* Live, without a held-open connection: ask often while people are active, less when quiet, and not at all when the
- * page is hidden or nobody has touched it for ten minutes. An open page would otherwise keep the server awake. */
+/* Live, without a held-open connection, and without keeping the server awake for nothing. It asks often while people are
+ * writing and less when they are quiet, and only while someone else is here too or something was just said. A reader who is
+ * alone asks when they touch the page, not on a clock. Nothing is asked when the page is hidden or left alone. */
 function source(id) {
-    let cursor = 0, page = 0, on = null, timer = null, touched = Date.now(), changed = Date.now(), busy = false, ended = false;
-    const REST = 10 * 60e3;
+    let cursor = 0, page = 0, on = null, timer = null, touched = Date.now(), changed = Date.now(), last = 0, busy = false, again = false, ended = false, company = false;
+    const REST = 3 * 60e3, ALONE = 60e3, GAP = 15e3;
     const every = () => (Date.now() - changed < 60e3 ? 2500 : 8000);
-    const plan = (ms) => { clearTimeout(timer); if (!ended) timer = setTimeout(ask, ms); };
+    const resting = () => Date.now() - touched > REST || (!company && Date.now() - changed > ALONE);
+    const plan = (ms) => { clearTimeout(timer); if (!ended) timer = setTimeout(() => (resting() ? on.state('paused') : ask()), ms); };
     async function ask() {
-        if (busy || ended) return;
-        if (document.hidden) return;
-        if (Date.now() - touched > REST) { on.state('paused'); return; }
-        busy = true;
+        if (ended || document.hidden) return;
+        if (busy) { again = true; return; }
+        clearTimeout(timer);
+        busy = true; again = false; last = Date.now();
         let wait = every();
         try {
             const got = await api('GET', `/${id}/live?after=${cursor}&page=${page}`);
             cursor = got.cursor;
             if (got.notes.length) { changed = Date.now(); wait = 2500; }
+            const others = got.people.some((p) => p.id !== got.me && p.here);
+            if (others && !company) changed = Date.now();
+            company = others;
             on.news(got); on.state('live');
         } catch (err) {
             if (err.status === 404 || err.status === 401) { ended = true; on.gone(t('gone')); }
             on.state('lost'); wait = 10000;
         }
         busy = false;
-        plan(wait);
+        plan(again ? 50 : wait);
     }
-    const wake = () => { const slept = Date.now() - touched > REST; touched = Date.now(); if (slept && on) ask(); };
+    const wake = () => { const slept = resting(); touched = Date.now(); if (on && slept && Date.now() - last > GAP) ask(); };
     ['pointerdown', 'keydown', 'scroll'].forEach((e) => window.addEventListener(e, wake, { passive: true }));
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { touched = Date.now(); if (on) ask(); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { touched = changed = Date.now(); if (on) ask(); } });
     return {
         info: () => api('GET', '/' + id), page: (n) => api('GET', `/${id}/page/${n}`),
-        watch(handlers) { on = handlers; ask(); }, wake() { touched = Date.now(); ask(); },
-        look(n) { page = n; if (on) plan(50); },
-        async write({ ask: _, ...note }) { const out = await api('POST', `/${id}/notes`, note); changed = Date.now(); plan(300); return out.note; },
+        watch(handlers) { on = handlers; ask(); }, wake() { touched = changed = Date.now(); ask(); },
+        look(n) { page = n; touched = Date.now(); if (on) ask(); },
+        async write({ ask: _, ...note }) { const out = await api('POST', `/${id}/notes`, note); changed = touched = Date.now(); if (on) ask(); return out.note; },
         remove: (note) => api('DELETE', `/${id}/notes/${note}`),
     };
 }

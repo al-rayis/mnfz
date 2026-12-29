@@ -302,7 +302,8 @@ def live(book_id: str, request: Request, after: int = 0, page: int = 0):
     if page:
         _here[(book_id, book["member_id"])] = (time.time(), max(book["first_page"], min(page, book["last_page"])))
     changed, cursor = notes_since(book, after, book["member_id"])
-    return _json({"notes": changed, "cursor": cursor, "people": people(book), "role": book["role"]})
+    return _json({"notes": changed, "cursor": cursor, "people": people(book), "role": book["role"],
+                  "me": book["member_id"]})
 
 
 @router.get("/api/together/{book_id}/page/{number}")
