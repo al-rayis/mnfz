@@ -2,8 +2,6 @@ import { test, expect, Page, Browser } from '@playwright/test';
 import { execFileSync } from 'child_process';
 import { prepare, signIn, noOverflow, SIZES } from './helpers';
 
-// Needs the switch: MNFZ_FEATURE_TOGETHER=1 npx playwright test together
-test.skip(process.env.MNFZ_FEATURE_TOGETHER !== '1', 'shared books are switched off');
 const PDF = execFileSync(process.env.PYTHON || '.venv311/bin/python', ['-c', 'import sys; sys.path.insert(0, "."); from tests.make_pdfs import build; sys.stdout.buffer.write(build(3))'], { maxBuffer: 1e8 });
 let n = 0;
 
@@ -169,4 +167,23 @@ test('a page nobody touches or looks at stops asking the server', async ({ brows
   quiet = asked;
   await pass(5, 60_000);
   expect(asked).toBe(quiet);
+});
+
+test('the menu leads to it, and a phone can write a note by touch', async ({ browser }) => {
+  const ana = await person(browser, `tg${Date.now()}${n++}`);
+  await ana.page.goto('/');
+  await expect(ana.page.locator('#menuTogether')).toHaveAttribute('href', '/together');
+  await expect(ana.page.locator('#menuTogether')).not.toHaveAttribute('hidden', /.*/);
+  const { id } = await share(ana.page);
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, deviceScaleFactor: 3, storageState: await ana.page.context().storageState() })).newPage();
+  const errors = await prepare(phone, 'en', 'light');
+  await phone.goto('/together#' + id);
+  await expect(phone.locator('.tg-sheet img')).toBeVisible();
+  await select(phone, 5, 8);
+  await phone.locator('.tg-pop').tap();
+  await phone.getByPlaceholder('What do you want to say?').fill('From my phone');
+  await phone.getByRole('button', { name: 'Send', exact: true }).first().tap();
+  await expect(phone.getByText('From my phone')).toBeVisible();
+  await noOverflow(phone);
+  expect([...ana.errors, ...errors]).toEqual([]);
 });

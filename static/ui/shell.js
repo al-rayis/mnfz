@@ -163,7 +163,7 @@ const ACTIONS = {
     help: () => { closeAll(); openTrustModal('help'); },
 };
 
-if (window.MNFZ_FEATURES?.together) $('menuTogether').hidden = false;      // off unless the server offers it
+$('menuTogether').hidden = isDesktop || window.MNFZ_FEATURES?.together === false;      // shared books live on the website
 
 function toggleMenu() {
     const menu = $('spLeftRail');

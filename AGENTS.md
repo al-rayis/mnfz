@@ -189,12 +189,12 @@ git push mnfz HEAD:main
 - Tests: `bash scripts/test.sh` (disposable storage) and `npx playwright test` (Chromium and WebKit).
 - Assistants connect by OAuth or device pairing only. Never add secret-bearing URLs.
 
-### Read together (trial, off)
-- `together.py`, `together.html`, `static/ui/together*.{js,css}`, migration 6. `MNFZ_FEATURE_TOGETHER=1` turns it on.
+### Read together
+- `together.py`, `together.html`, `static/ui/together*.{js,css}`, migration 6. `MNFZ_FEATURE_TOGETHER=0` turns it off.
 - `together.member()` is the only gate; call it first in every new route. Never return a `user_id`, email or `doc_id` to members.
 - An assistant in a shared book holds `identity.TOGETHER_SCOPE` and nothing else. Do not let one connection combine it with library access:
   another person's note could then talk the assistant into revealing its owner's books.
 - Live news is a short question every 2.5 to 8 seconds, only while the page is visible, touched in the last three minutes, and either someone
   else is there or something was said in the last minute. Someone alone asks when they touch the page. Do not replace it with a held-open
   connection: the web container takes 20 requests at once and is paid for as long as one is open.
-- Browser test: `MNFZ_FEATURE_TOGETHER=1 npx playwright test together`.
+- Browser test: `npx playwright test tests/browser/together.spec.ts`.
