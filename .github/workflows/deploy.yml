@@ -1,8 +1,7 @@
 name: Build and Deploy to Azure Container Apps
 
+# Not used today: Mnfz runs on Modal. Start it by hand if it moves to Azure Container Apps.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:

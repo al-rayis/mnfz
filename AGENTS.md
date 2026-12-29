@@ -142,6 +142,10 @@ cd /Users/rayis/SimpleTTS
 npx wrangler deploy -c wrangler.modal.jsonc
 ```
 
+### The two sites, and leaving Modal
+- `sites/` is the source of mnfz.tech and mnfz.org. The Cloudflare copy with the real contact address is `/Users/rayis/mnfz-sites`: bring every change here too.
+- `deploy/setup.sh` runs everything on one Linux server, reusing `worker/modal_proxy.ts` and `sites/contact.mjs`. See `deploy/README.md`. A new `os.environ` setting in the app also needs a line in `deploy/compose.yaml`.
+
 ### Push to GitHub
 ```bash
 cd /Users/rayis/SimpleTTS

@@ -1,0 +1,25 @@
+name: Server setup works
+# Runs deploy/setup.sh on an empty Linux machine, so a move to a new provider is never a surprise.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, server-setup]
+    paths: ['deploy/**', 'sites/**', 'worker/**', 'Dockerfile', 'requirements.txt', '*.py', '.github/workflows/server.yml']
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: sudo -E bash deploy/setup.sh
+        env:
+          CONTACT_TO: owner@example.com
+          SMTP_URL: smtp://mailtest:1025
+      - run: |
+          sudo docker run -d --name mnfz-mailtest --network mnfz_default --network-alias mailtest axllent/mailpit
+          sleep 3
+          sudo CHECK_MAIL=1 bash deploy/check.sh

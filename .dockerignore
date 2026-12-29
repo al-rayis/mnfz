@@ -38,3 +38,7 @@ macos/
 output/
 voice_clones/
 mnfz_users.db
+
+# The two sites and the server setup (deploy/data holds people's books)
+sites
+deploy

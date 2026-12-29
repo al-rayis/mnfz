@@ -32,3 +32,10 @@ pdf_render_cache/
 test-results/
 playwright-report/
 .test-pdfs/
+
+# Built pages, and what the server setup keeps on the machine
+sites/*/public/
+sites/*/wrangler.local.jsonc
+deploy/.env
+deploy/data*/
+mnfz-data*.tar.gz

@@ -1,0 +1,17 @@
+// The mnfz.tech pages. No domain here on purpose: mnfz.tech belongs to the mnfz-proxy Worker,
+// which keeps the old reader addresses working and passes everything else to this one.
+{
+  "name": "mnfz-tech-site",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "./public", "not_found_handling": "404-page", "html_handling": "auto-trailing-slash", "binding": "ASSETS", "run_worker_first": ["/contact/send"] },
+  // The contact form. CONTACT_TO must be a verified destination address in Cloudflare, which keeps sending free.
+  // It is a private address, so this public copy holds a placeholder. See ../README.md.
+  "main": "../contact.mjs",
+  "vars": { "SITE": "mnfz.tech", "CONTACT_TO": "you@example.com" },
+  "send_email": [{ "name": "EMAIL", "destination_address": "you@example.com" }],
+  "ratelimits": [
+    { "name": "PER_PERSON", "namespace_id": "7101", "simple": { "limit": 3, "period": 60 } },
+    { "name": "OVERALL", "namespace_id": "7102", "simple": { "limit": 20, "period": 60 } }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "sites",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource-variable/google-sans": "^6.0.0",
+    "@fontsource/ibm-plex-sans-arabic": "^6.0.0"
+  }
+}

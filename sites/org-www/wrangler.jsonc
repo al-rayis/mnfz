@@ -1,0 +1,8 @@
+// Sends www.mnfz.org to mnfz.org. Deploy only once the mnfz.org zone is active in Cloudflare.
+{
+  "name": "mnfz-org-www",
+  "main": "index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "www.mnfz.org", "custom_domain": true }]
+}

@@ -1,0 +1,9 @@
+# Certificates, compression and the way in. TLS_MODE is "tls internal" until the addresses point here.
+mnfz.app, www.mnfz.app, mnfz.tech, www.mnfz.tech, mnfz.org, www.mnfz.org {
+	{$TLS_MODE}
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy edge:8080 {
+		flush_interval -1
+	}
+}

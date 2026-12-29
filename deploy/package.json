@@ -1,0 +1,6 @@
+{
+  "name": "mnfz-edge",
+  "private": true,
+  "type": "module",
+  "dependencies": { "nodemailer": "^11.4.1" }
+}

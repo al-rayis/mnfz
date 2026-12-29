@@ -1,0 +1,10 @@
+*
+!deploy/package.json
+!deploy/package-lock.json
+!deploy/edge.mjs
+!worker
+!sites
+sites/*/public
+sites/*/wrangler.local.jsonc
+**/node_modules
+**/.wrangler

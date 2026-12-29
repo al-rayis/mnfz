@@ -156,6 +156,10 @@ modal deploy modal_app.py
 npx wrangler deploy -c wrangler.modal.jsonc
 ```
 
+### Move to Another Provider
+
+[`deploy/setup.sh`](deploy/README.md) puts the reader and both sites (`sites/`) on one ordinary Linux server from any company. Voice cloning still needs a GPU.
+
 ---
 
 ## Quick Start

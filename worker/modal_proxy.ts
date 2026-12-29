@@ -9,6 +9,8 @@ interface Env {
   MNFZ_TECH?: string;
   /** The Worker holding the mnfz.tech site. */
   TECH_SITE?: { fetch(request: Request): Promise<Response> };
+  /** Where the reader itself runs. Only set outside Modal, see deploy/. */
+  READER_ORIGIN?: string;
 }
 
 // Programs keep calling the address they were set up with, and many do not follow a redirect on
@@ -55,15 +57,15 @@ export default {
       return env.TECH_SITE ? env.TECH_SITE.fetch(request) : leavingPage(HOME, "/");
     }
 
-    return toReader(request, incoming);
+    return toReader(request, incoming, env.READER_ORIGIN || MODAL_ORIGIN);
   },
 };
 
-async function toReader(request: Request, incoming: URL): Promise<Response> {
-  const target = new URL(incoming.pathname + incoming.search, MODAL_ORIGIN);
+async function toReader(request: Request, incoming: URL, origin: string): Promise<Response> {
+  const target = new URL(incoming.pathname + incoming.search, origin);
 
   const headers = new Headers(request.headers);
-  headers.set("Host", new URL(MODAL_ORIGIN).host);
+  headers.set("Host", new URL(origin).host);
   headers.set("X-Forwarded-Host", incoming.host);
   headers.set("X-Mnfz-Host", incoming.host); // Modal replaces X-Forwarded-Host with its own
   headers.set("X-Forwarded-Proto", "https");
@@ -82,8 +84,8 @@ async function toReader(request: Request, incoming: URL): Promise<Response> {
   const respHeaders = new Headers(upstream.headers);
 
   const loc = respHeaders.get("location");
-  if (loc && loc.startsWith(MODAL_ORIGIN)) {
-    respHeaders.set("location", loc.replace(MODAL_ORIGIN, incoming.origin));
+  if (loc && loc.startsWith(origin)) {
+    respHeaders.set("location", loc.replace(origin, incoming.origin));
   }
 
   return new Response(upstream.body, {
