@@ -125,8 +125,29 @@ CREATE TABLE IF NOT EXISTS ink_strokes (
 V5_PAUSES = "CREATE TABLE IF NOT EXISTS grant_pauses (grant_id TEXT PRIMARY KEY, paused_at REAL NOT NULL);"
 
 
+V6_TOGETHER = """
+CREATE TABLE IF NOT EXISTS together_books (
+    id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, doc_id TEXT NOT NULL, title TEXT NOT NULL, mode TEXT NOT NULL,
+    first_page INTEGER NOT NULL, last_page INTEGER NOT NULL, invite_digest TEXT NOT NULL DEFAULT '',
+    invite_role TEXT NOT NULL DEFAULT '', seq INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, closed_at REAL);
+CREATE TABLE IF NOT EXISTS together_members (
+    id TEXT PRIMARY KEY, book_id TEXT NOT NULL, user_id INTEGER NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL,
+    joined_at REAL NOT NULL, removed_at REAL, UNIQUE (book_id, user_id));
+CREATE INDEX IF NOT EXISTS idx_together_members_user ON together_members(user_id);
+CREATE TABLE IF NOT EXISTS together_notes (
+    id TEXT PRIMARY KEY, book_id TEXT NOT NULL, seq INTEGER NOT NULL, page INTEGER NOT NULL, start_idx INTEGER,
+    end_idx INTEGER, quote TEXT NOT NULL, text TEXT NOT NULL, parent_id TEXT NOT NULL, actor_kind TEXT NOT NULL,
+    actor_id TEXT NOT NULL, actor_name TEXT NOT NULL, with_name TEXT NOT NULL, member_id TEXT NOT NULL,
+    created_at REAL NOT NULL, deleted_at REAL);
+CREATE INDEX IF NOT EXISTS idx_together_notes ON together_notes(book_id, seq);
+CREATE TABLE IF NOT EXISTS together_grants (
+    grant_id TEXT NOT NULL, book_id TEXT NOT NULL, PRIMARY KEY (grant_id, book_id));
+"""
+
+
 STEPS = ((1, lambda c: _script(c, V1_IDENTITY)), (2, _v2), (3, lambda c: _script(c, V3_MNJM)),
-         (4, lambda c: _script(c, V4_INK)), (5, lambda c: _script(c, V5_PAUSES)))
+         (4, lambda c: _script(c, V4_INK)), (5, lambda c: _script(c, V5_PAUSES)),
+         (6, lambda c: _script(c, V6_TOGETHER)))
 
 
 def _copy(source: str, target: str) -> None:

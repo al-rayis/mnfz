@@ -6,7 +6,7 @@
 const STR = {
     en: {
         menu: 'Menu', close: 'Close', home: 'Home', library: 'Library', mnjm: 'Mnjm', studio: 'Voice Studio',
-        voices: 'Saved voices', connect: 'Connect an Assistant', whatsapp: 'WhatsApp', desktop: 'Desktop app',
+        voices: 'Saved voices', connect: 'Connect an Assistant', whatsapp: 'WhatsApp', together: 'Read together', desktop: 'Desktop app',
         stats: 'Reading stats', settings: 'Settings', help: 'Help and privacy', expand: 'Keep menu open',
         heading: 'What are you reading?', ask: 'Ask Mnfz about a book…', agent: 'Mnfz Agent',
         upload: 'Upload PDF', recent: 'Recent', sample: 'Try a sample', send: 'Send', mic: 'Dictate a question',
@@ -25,7 +25,7 @@ const STR = {
     },
     ar: {
         menu: 'القائمة', close: 'إغلاق', home: 'الرئيسية', library: 'المكتبة', mnjm: 'منجم', studio: 'استوديو الصوت',
-        voices: 'الأصوات المحفوظة', connect: 'ربط مساعد', whatsapp: 'واتساب', desktop: 'تطبيق الكمبيوتر',
+        voices: 'الأصوات المحفوظة', connect: 'ربط مساعد', whatsapp: 'واتساب', together: 'القراءة معًا', desktop: 'تطبيق الكمبيوتر',
         stats: 'إحصاءات القراءة', settings: 'الإعدادات', help: 'المساعدة والخصوصية', expand: 'إبقاء القائمة مفتوحة',
         heading: 'ماذا تقرأ اليوم؟', ask: 'اسأل منفذ عن كتاب…', agent: 'وكيل منفذ',
         upload: 'رفع PDF', recent: 'الأخيرة', sample: 'جرّب مثالًا', send: 'إرسال', mic: 'أملِ سؤالًا',
@@ -45,6 +45,7 @@ const STR = {
 };
 
 const ICONS = {
+    together: 'M4 19v-1a4 4 0 014-4h2a4 4 0 014 4v1M9 11a3 3 0 100-6 3 3 0 000 6M15 5.3a3 3 0 010 5.4M17 14.3a4 4 0 013 3.7v1',
     menu: 'M4 7h16M4 12h16M4 17h16', home: 'M4 11l8-7 8 7M6 10v10h12V10', library: 'M5 4h4v16H5zM11 4h4v16h-4zM17 5l3 .8-3 14.5',
     mnjm: 'M6 6h.01M18 6h.01M12 18h.01M8 7l3 9M16 7l-3 9M9 6h6', studio: 'M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4',
     voices: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
@@ -161,6 +162,8 @@ const ACTIONS = {
     settings: () => { closeAll(); openAccessPanel(); },
     help: () => { closeAll(); openTrustModal('help'); },
 };
+
+if (window.MNFZ_FEATURES?.together) $('menuTogether').hidden = false;      // off unless the server offers it
 
 function toggleMenu() {
     const menu = $('spLeftRail');

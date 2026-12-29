@@ -26,6 +26,8 @@ CODE_TTL = 90
 PENDING_TTL = 600
 PAIR_TTL = 600
 SCOPES = ("books:read", "notes:read", "annotations:suggest", "mnjm:read", "mnjm:suggest", "pdf:add")
+# Shared books only. Kept out of SCOPES because it is never combined with access to a library.
+TOGETHER_SCOPE = "together:join"
 _PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
@@ -40,6 +42,7 @@ class Principal:
     docs: frozenset = field(default_factory=frozenset)
     spaces: frozenset = field(default_factory=frozenset)
     audience: str = ""
+    together: frozenset = field(default_factory=frozenset)
 
     @property
     def actor_id(self) -> str:
@@ -191,24 +194,32 @@ def clean_label(name: str, fallback: str = "Assistant") -> str:
     return re.sub(r"[\x00-\x1f\x7f<>]+", " ", name or "").strip()[:60] or fallback
 
 
-def create_grant(user_id: int, *, scopes, docs=(), spaces=(), audience: str, label: str, client_id: str = "",
+def create_grant(user_id: int, *, scopes, docs=(), spaces=(), together=(), audience: str, label: str, client_id: str = "",
                  ttl: int = GRANT_TTL) -> str:
     """Selected books only. Workspace choices are expanded to the books in them today."""
     owner = f"u:{int(user_id)}"
+    shared: list[str] = []
+    if together:                       # an assistant in a shared book gets that book and nothing else
+        import together as together_books
+        shared, scopes, docs, spaces = together_books.grant_books(user_id, together), (), (), ()
+        if not shared:
+            raise ApiError("BOOK_UNAVAILABLE")
     mine = owned_docs(owner)
     chosen_spaces = [s for s in dict.fromkeys(spaces) if _one(
         "SELECT 1 FROM spaces WHERE id=? AND owner_key=?", (s, owner))]
     chosen = {d for d in docs if d in mine}
     for space_id in chosen_spaces:
         chosen |= space_members(owner, space_id)
-    scope_list = clean_scopes(scopes)
+    scope_list = [TOGETHER_SCOPE] if shared else clean_scopes(scopes)
     if not scope_list:
         raise ApiError("INVALID_INPUT", "Choose at least one permission.")
     grant_id, now = "gr_" + secrets.token_hex(10), time.time()
     with write_tx() as conn:
         conn.execute("INSERT INTO agent_grants VALUES (?,?,?,?,?,?,?,?,?,?,NULL,NULL)", (
             grant_id, owner, int(user_id), client_id, clean_label(label), json.dumps(scope_list),
-            json.dumps({"docs": sorted(chosen), "spaces": chosen_spaces}), audience, now, now + ttl))
+            json.dumps({"docs": sorted(chosen), "spaces": chosen_spaces, **({"together": shared} if shared else {})}),
+            audience, now, now + ttl))
+        conn.executemany("INSERT INTO together_grants VALUES (?,?)", [(grant_id, b) for b in shared])
     return grant_id
 
 
@@ -274,7 +285,8 @@ def authenticate(token: str, audiences) -> Principal:
     return Principal("agent", row["owner_key"], row["user_id"], row["id"], row["label"],
                      frozenset(json.loads(row["scopes_json"])),
                      frozenset(d for d in resources.get("docs", []) if d in owned),
-                     frozenset(resources.get("spaces", [])), row["audience"])
+                     frozenset(resources.get("spaces", [])), row["audience"],
+                     frozenset(resources.get("together", [])))
 
 
 def list_grants(owner_key: str) -> list[dict]:
@@ -285,8 +297,11 @@ def list_grants(owner_key: str) -> list[dict]:
     finally:
         conn.close()
     titles = owned_docs(owner_key)
+    import together as together_books
+    shared = {b["id"]: b["title"] for b in together_books.books_of(int(owner_key[2:]))} if owner_key.startswith("u:") else {}
     return [{"id": r["id"], "label": r["label"], "scopes": json.loads(r["scopes_json"]),
-             "books": [titles.get(d) or d[:8] for d in json.loads(r["resources_json"]).get("docs", [])],
+             "books": [titles.get(d) or d[:8] for d in json.loads(r["resources_json"]).get("docs", [])]
+             + [shared[b] for b in json.loads(r["resources_json"]).get("together", []) if b in shared],
              "issued_at": r["issued_at"], "expires_at": r["expires_at"], "last_used_at": r["last_used_at"],
              "paused": bool(r["paused_at"])}
             for r in rows]
@@ -403,6 +418,7 @@ def exchange_code(code: str, client_id: str, redirect_uri: str, verifier: str, r
     if resource and resource.rstrip("/") != data["resource"]:
         raise ValueError("resource mismatch.")
     grant_id = create_grant(data["user_id"], scopes=data["scopes"], docs=data["docs"], spaces=data["spaces"],
+                            together=data.get("together", ()),
                             audience=data["resource"], label=data["label"], client_id=client_id)
     return issue_tokens(grant_id)
 
@@ -443,13 +459,13 @@ def pairing_by_code(user_code: str) -> dict | None:
 
 
 def pair_decide(user_code: str, user_id: int, allow: bool, *, scopes=(), docs=(), spaces=(),
-                audience: str = "") -> bool:
+                together=(), audience: str = "") -> bool:
     pending = pairing_by_code(user_code)
     if not pending:
         return False
     grant_id = ""
     if allow:
-        grant_id = create_grant(user_id, scopes=scopes, docs=docs, spaces=spaces, audience=audience,
+        grant_id = create_grant(user_id, scopes=scopes, docs=docs, spaces=spaces, together=together, audience=audience,
                                 label=pending["agent_name"], client_id="pairing")
     with write_tx() as conn:
         cur = conn.execute("UPDATE pairings SET status=?, grant_id=? WHERE user_code=? AND status='pending'",

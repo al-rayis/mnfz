@@ -27,7 +27,11 @@ T = {
         "approved": "It shows as connected once the assistant completes its first check.",
         "denied_h": "Not connected", "denied": "No access was granted.", "open": "Open Mnfz",
         "error_h": "This request cannot be used", "pick": "Choose at least one book or workspace.",
-        "enter_h": "Enter your pairing code", "enter": "Continue", "bad_code": "That code was not found or has expired.",
+        "enter_h": "Enter your pairing code", "enter": "Continue",
+        "together": "Or let it into a shared book only",
+        "together_p": "It sees that book, everyone's notes in it, and can answer there. It sees nothing else of yours. "
+                      "Everyone in the book sees what it writes.",
+        "together_btn": "Allow this shared book only", "bad_code": "That code was not found or has expired.",
     },
     "ar": {
         "title": "ربط مساعد", "asks": "يطلب الاتصال بمكتبتك في منفذ.",
@@ -46,7 +50,10 @@ T = {
         "approved": "سيظهر متصلًا بعد أن يُكمل المساعد أول تحقق.",
         "denied_h": "لم يتم الربط", "denied": "لم يُمنح أي وصول.", "open": "فتح منفذ",
         "error_h": "لا يمكن استخدام هذا الطلب", "pick": "اختر كتابًا أو مساحة عمل واحدة على الأقل.",
-        "enter_h": "أدخل رمز الربط", "enter": "متابعة", "bad_code": "الرمز غير موجود أو انتهت صلاحيته.",
+        "enter_h": "أدخل رمز الربط", "enter": "متابعة",
+        "together": "أو أدخله إلى كتاب مشترك فقط",
+        "together_p": "يرى ذلك الكتاب وملاحظات الجميع فيه، ويمكنه الرد هناك. لا يرى أي شيء آخر يخصك. كل من في الكتاب يرى ما يكتبه.",
+        "together_btn": "السماح بهذا الكتاب المشترك فقط", "bad_code": "الرمز غير موجود أو انتهت صلاحيته.",
     },
 }
 
@@ -99,7 +106,7 @@ def enter_code(lang: str, code: str) -> str:
 
 
 def consent(lang: str, *, handle: str, csrf: str, name: str, email: str, scopes: list[str], books: dict[str, str],
-            spaces: list[dict], destination: str = "", user_code: str = "", error: str = "") -> str:
+            spaces: list[dict], destination: str = "", user_code: str = "", error: str = "", together: list[dict] = ()) -> str:
     t = T[lang]
     head = f'<h1>{t["title"]}</h1><p><bdi>{esc(name)}</bdi> {t["asks"]}</p><p>{t["named"]}</p>'
     if user_code:
@@ -129,4 +136,17 @@ def consent(lang: str, *, handle: str, csrf: str, name: str, email: str, scopes:
                       f'<input type="hidden" name="csrf" value="{esc(csrf)}">{library}'
                       f'<fieldset><legend>{t["perms"]}</legend>{switches}</fieldset><p>{t["expires"]}</p>'
                       f'<div class="row"><button name="decision" value="deny">{t["deny"]}</button>'
-                      f'<button class="go" name="decision" value="allow">{t["allow"]}</button></div></form>')
+                      f'<button class="go" name="decision" value="allow">{t["allow"]}</button></div></form>'
+                      + _shared_form(t, handle, csrf, together))
+
+
+def _shared_form(t: dict, handle: str, csrf: str, books: list[dict]) -> str:
+    """A form of its own, so one approval can never open both a library and a shared book."""
+    if not books:
+        return ""
+    items = "".join(f'<label><input type="checkbox" name="together" value="{esc(b["id"])}">'
+                    f'<span dir="auto">{esc(b["title"])}</span></label>' for b in books)
+    return (f'<form method="post" action="/approve"><input type="hidden" name="only" value="together">'
+            f'<input type="hidden" name="request" value="{esc(handle)}"><input type="hidden" name="csrf" value="{esc(csrf)}">'
+            f'<fieldset><legend>{t["together"]}</legend>{items}</fieldset><p>{t["together_p"]}</p><div class="row">'
+            f'<button name="decision" value="allow">{t["together_btn"]}</button></div></form>')

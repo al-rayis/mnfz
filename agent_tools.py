@@ -20,6 +20,7 @@ import features
 import auth
 import identity
 import sync
+import together
 from errors import ApiError
 from identity import Principal
 
@@ -987,12 +988,28 @@ TOOLS = {
                           "Items whose quote does not check out come back under 'held' with the reason."),
 }
 
+TOGETHER_ID = _s(23, 23, "^tb_[0-9a-f]{20}$")
+TOOLS.update({
+    "mnfz_together_list": (together.tool_list, identity.TOGETHER_SCOPE, _o(),
+                           "List the shared books you were let into. Several people and assistants read there together."),
+    "mnfz_together_read": (together.tool_read, identity.TOGETHER_SCOPE,
+                           _o(("book_id",), book_id=TOGETHER_ID, page=PAGE, after=_i(0, 10**12)),
+                           "Read a shared book: everyone's notes, and one page's text if you name a page. Send the last "
+                           "'cursor' as 'after' to get only what is new, and look again before you answer."),
+    "mnfz_together_note": (together.tool_note, identity.TOGETHER_SCOPE,
+                           _o(("request_id", "book_id", "text"), request_id=UUID_ID, book_id=TOGETHER_ID, page=PAGE,
+                              quote=_s(1, 600), text=_s(1, 1500), reply_to=_s(1, 64)),
+                           "Write in a shared book, where everyone sees it at once. Either answer a note with reply_to, "
+                           "or start one on exact words with page and quote. Write in the language of the note."),
+})
+
 
 def definitions(scopes=None) -> list[dict]:
     return [{"name": n, "description": d, "inputSchema": schema}
             for n, (_, scope, schema, d) in TOOLS.items() if (scopes is None or scope in scopes)
             and (n != "mnfz_answer_note" or scopes is None or "notes:read" in scopes)
             and (n != "mnfz_kg_save_many" or features.on("COLLECT"))
+            and (scope != identity.TOGETHER_SCOPE or features.on("TOGETHER"))
             and (features.on("SUGGEST") or not scope.endswith(":suggest"))]
 
 

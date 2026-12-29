@@ -5,6 +5,7 @@ MNFZ_FEATURE_MARGINS=0   the reader falls back to the plain notes list
 MNFZ_FEATURE_FOLLOW=1    offer the 60-second "Follow assistant" window (off until the cost gate is cleared)
 MNFZ_FEATURE_SHARE=0     assistants no longer get word meanings, who saved an idea, or only what is new
 MNFZ_FEATURE_COLLECT=0   assistants save ideas one at a time again
+MNFZ_FEATURE_TOGETHER=1  shared books: people and their assistants in one book, live (off: still a trial)
 """
 from __future__ import annotations
 
@@ -15,7 +16,8 @@ from collections import defaultdict, deque
 
 from errors import ApiError
 
-_DEFAULTS = {"SUGGEST": "1", "MARGINS": "1", "FOLLOW": "0", "SHARE": "1", "COLLECT": "1"}
+_DEFAULTS = {"SUGGEST": "1", "MARGINS": "1", "FOLLOW": "0", "SHARE": "1", "COLLECT": "1",
+             "TOGETHER": "0"}
 # calls allowed per window: one assistant per minute, one reader per hour, the whole service per hour
 BUDGETS = (("grant", 120, 60), ("owner", 1200, 3600), ("all", 6000, 3600))
 _calls: dict[str, deque] = defaultdict(deque)

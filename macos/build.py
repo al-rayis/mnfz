@@ -93,7 +93,7 @@ def web_assets(res, out):
     copy_files(ROOT, res, ["LICENSE", "app.py", "auth.py", "azure_voice.py", "kokoro_voice.py",
                            "tinyvoca_voice.py", "voice_clone.py", "voice_clone_worker.py",
                            "study_buddy.py", "synth_pipeline.py", "index.html", "voice_studio.html",
-                           "durability.py", "features.py", "errors.py", "migrations.py", "identity.py", "anchors.py", "sync.py", "agent_tools.py", "agent_web.py", "consent_pages.py"])
+                           "durability.py", "features.py", "errors.py", "migrations.py", "identity.py", "anchors.py", "sync.py", "agent_tools.py", "agent_web.py", "consent_pages.py", "together.py", "together.html"])
     copy_files(ROOT / "static" / "ui", res / "static" / "ui", [p.name for p in (ROOT / "static/ui").glob("*.*")])
     copy_files(ROOT / "desktop_runtime", res, ["server.py", "THIRD_PARTY.md"])
     copy_files(ROOT / "static", res / "static", [p.name for p in (ROOT / "static").glob("mnfz-logo*.png")])
