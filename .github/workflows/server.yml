@@ -15,11 +15,10 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - run: sudo -E bash deploy/setup.sh
-        env:
-          CONTACT_TO: owner@example.com
-          SMTP_URL: smtp://mailtest:1025
+      - run: sudo CONTACT_TO=owner@example.com SMTP_URL=smtp://mailtest:1025 bash deploy/setup.sh
       - run: |
           sudo docker run -d --name mnfz-mailtest --network mnfz_default --network-alias mailtest axllent/mailpit
           sleep 3
           sudo CHECK_MAIL=1 bash deploy/check.sh
+      - if: failure()
+        run: sudo docker logs mnfz-edge-1; sudo docker logs mnfz-mailtest
